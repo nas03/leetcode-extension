@@ -1,15 +1,12 @@
 // The disk behind three of the seam's deps (src/problemFile.ts, BACKLOG P1-9c, P2-33): what is at a problem's path
 // already, how a new file is written and how an empty one is filled, so that nothing is written over. No `vscode` here — Node's file system
-// only — so that a unit spec runs it against a real folder.
+// only — so that a unit spec runs it against a real folder. Of the seam's module it takes the type `PathKind` and `hasCode`, which reads
+// the code of Node's errors (BACKLOG P2-34).
 import { constants } from 'fs';
 import { mkdir, open, stat, writeFile } from 'fs/promises';
+import { hasCode } from './problemFile';
 import type { PathKind } from './problemFile';
 import { dirname } from 'path';
-
-/** True when `error` carries Node's error `code`, as the file system's errors name theirs. */
-function failsWith(error: unknown, code: string): boolean {
-  return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === code;
-}
 
 /**
  * What is at `path` (BACKLOG P2-33): a folder, an empty file (zero bytes), a file with content — or nothing. Nothing there
@@ -24,7 +21,7 @@ export async function whatIsAt(path: string): Promise<PathKind> {
     // Only a regular file of zero bytes is empty: a device or a pipe reads as zero bytes too, and is no file to fill
     return found.isDirectory() ? 'folder' : found.isFile() && found.size === 0 ? 'empty' : 'file';
   } catch (error) {
-    if (failsWith(error, 'ENOENT') || failsWith(error, 'ENOTDIR')) {
+    if (hasCode(error, 'ENOENT') || hasCode(error, 'ENOTDIR')) {
       return 'nothing';
     }
     throw error;

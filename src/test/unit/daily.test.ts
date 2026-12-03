@@ -11,13 +11,17 @@ import { graphqlResponse, noWait, twoSumQuestion } from './fixtures';
 import paidOnlyResponse from './responses/r07-details-paid-missing-ranges.json';
 import dailyRefusedResponse from './responses/r10-daily.json';
 import sqlProblemResponse from './responses/combine-two-tables.json';
+// Captured by a human on 2026-11-30 (`.claude/loop/live-capture/capture.mjs`, the crawler's own query, unauthenticated, HTTP 200; BACKLOG
+// P2-31a's record names it), byte for byte: LeetCode's answer to the lookup of today's challenge, the one capture of a successful one
+import liveDailyResponse from './responses/live-daily.json';
 
 // BACKLOG P1-2, the lookup half of "LeetCode: Fetch Daily Problem". LeetCode names today's daily coding challenge
 // in `activeDailyCodingChallengeQuestion`: the crawler asks for it, then fetches that problem like a picked one.
 
 /**
- * `data` of an answer to that query. Not captured: written to the fields the query asks for. What was captured
- * is on file: LeetCode's refusal of a lookup that asked for `frontendQuestionId` (responses/r10-daily.json).
+ * `data` of an answer to that query: written to the fields the query asks for, the shape of the one capture of a
+ * successful answer (responses/live-daily.json), which the specs of the captured answer below hold the guard to.
+ * Captured too is LeetCode's refusal of a lookup that asked for `frontendQuestionId` (responses/r10-daily.json).
  * The default is a problem whose slug is not what its title would give (`nameToSlug` makes "pascal-s-triangle"
  * of it): only the slug LeetCode sends finds it (CLAUDE.md, Gotchas).
  */
@@ -249,7 +253,8 @@ describe('fetchDailyProblem', () => {
     expect(transport).toHaveBeenCalledTimes(1);
   });
 
-  // From here on LeetCode answered the lookup; what it says about the problem is reported as for a picked one
+  // From here on LeetCode answered the lookup; what it says about the problem is reported as for a picked one. Whether LeetCode answers
+  // so on a Premium problem's day as the challenge is not captured: BACKLOG P2-31b waits for a capture of such a day
   it('reports a Premium-only challenge (captured answer, problem 163)', async () => {
     const requests: Request[] = [];
     const crawler = new LeetCodeCrawler({ transport: leetCode(requests, graphqlResponse(dailyChallenge('163', 'Missing Ranges', 'missing-ranges')).data, paidOnlyResponse) });
@@ -267,6 +272,60 @@ describe('fetchDailyProblem', () => {
       kind: 'not-found',
       message: 'LeetCode has no problem "Pascal\'s Triangle" (118). It may have been removed or renamed.',
     });
+  });
+});
+
+// BACKLOG P2-31a. The capture imported at the top is the lookup's answer here, as LeetCode sent it: the specs above answer with a shape
+// written after the query; these hold that shape, and the guard, to LeetCode's own
+describe('the lookup as LeetCode answered it (captured 2026-11-30)', () => {
+  const capturedQuestion = liveDailyResponse.data.activeDailyCodingChallengeQuestion.question;
+  /** The answer to the problem query: no capture of problem 1459's own is on file, so the fixture's description and snippets stand under the captured question. */
+  const answer = { data: { question: { ...twoSumQuestion, ...capturedQuestion } } };
+
+  it('holds the three fields the query asks for, each a string, and nothing else', () => {
+    // The fixture's claim: the body is the one BACKLOG P2-31a's record names. The id is a string, as a problem's answer has it
+    expect(liveDailyResponse).toEqual({
+      data: {
+        activeDailyCodingChallengeQuestion: {
+          question: { questionId: '1459', title: 'Apply Discount Every n Orders', titleSlug: 'apply-discount-every-n-orders' },
+        },
+      },
+    });
+  });
+
+  it('is taken as today\'s challenge: that problem is asked for, and linked, by the slug of the lookup', async () => {
+    const requests: Request[] = [];
+    const problem = await new LeetCodeCrawler({ transport: leetCode(requests, liveDailyResponse, answer) }).fetchDailyProblem();
+
+    // The lookup, then the problem by the lookup's slug, and the link by the same. This problem's title gives that slug too, so LeetCode's
+    // own is not told from the title's here: the specs above, on Pascal's Triangle, tell them apart. The problem's title and number are
+    // its own answer's, not the lookup's
+    expect(requests.map(request => request.variables)).toEqual([{}, { titleSlug: 'apply-discount-every-n-orders' }]);
+    expect(problem.url).toBe('https://leetcode.com/problems/apply-discount-every-n-orders/');
+  });
+
+  // Of the lookup, the slug alone reaches a problem LeetCode answers: its title and number are the answer's own. The lookup's title, and
+  // its id read as a number, name the challenge where LeetCode answers without the problem
+  it('names the challenge LeetCode sent, by its title and its id, when LeetCode then has no such problem', async () => {
+    const crawler = new LeetCodeCrawler({ transport: leetCode([], liveDailyResponse, graphqlResponse({ question: null }).data) });
+
+    await expect(crawler.fetchDailyProblem()).rejects.toMatchObject({
+      kind: 'not-found',
+      message: 'LeetCode has no problem "Apply Discount Every n Orders" (1459). It may have been removed or renamed.',
+    });
+  });
+
+  // The guard asks a string of each of the three, and an answer of another shape is refused before any problem is asked for. The table
+  // above makes a number of the id alone: here the capture has each of its three made one
+  it.each(['questionId', 'title', 'titleSlug'] as const)('with `%s` made a number, it is refused as an unexpected shape', async (field) => {
+    const question = { ...capturedQuestion, [field]: 1459 };
+    const transport = vi.fn<Transport>().mockResolvedValue({ data: { activeDailyCodingChallengeQuestion: { question } } });
+
+    await expect(new LeetCodeCrawler({ transport }).fetchDailyProblem()).rejects.toMatchObject({
+      kind: 'blocked',
+      message: 'LeetCode\'s answer about today\'s daily challenge has an unexpected shape — the extension may need an update.',
+    });
+    expect(transport).toHaveBeenCalledTimes(1);
   });
 });
 

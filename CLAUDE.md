@@ -4,7 +4,7 @@
 
 ## What this is
 
-A VS Code extension (`leetcode-problem-fetcher`, publisher `nas03`, v1.0.4). Command
+A VS Code extension (`leetcode-problem-fetcher`, publisher `nas03`; its version is `package.json`'s). Command
 `leetcode.fetchProblem` opens a QuickPick, searches LeetCode's public GraphQL API
 (`POST https://leetcode.com/graphql/`, no auth), and inserts the problem description as a Python
 docstring plus the python3 starter code into the active editor — or, by the setting `leetcode.language` (under `auto`: the
@@ -41,10 +41,15 @@ src/pickProblem.ts      pickProblem(crawler, deps): the list of "LeetCode: Fetch
                         `keptProblemList()`, P2-122, P2-55), as they were kept where it does not hold it; a row's `description` says
                         `(Premium)` of a Premium-only problem beside the difficulty, in plain text — of a favourite as kept, nothing
                         — (P2-55, a human's decision); while a search waits for LeetCode's problem list — the crawler keeps none
-                        (`keepsProblemList()`): the first search of a day downloads it —, one row under the rows shown,
+                        (`keepsProblemList()`): the first search of a day downloads it, so does a search once the list is a day old, and a
+                        search asked while a refresh with nothing kept is on its way shares that download (P2-369: the row's detail names
+                        the first alone, a human's to reword) —, one row under the rows shown,
                         `Downloading LeetCode's problem list`, says so from the moment the search is asked until it answers: the
                         favourites stay above it — those VS Code's filter still lists — and pickable, a failed search's row gives way to
-                        it, it stays through a click on a star and while a newer search waits, and Enter on it closes the list (P2-49);
+                        it, it stays through a click on a star and while a newer search waits, and Enter on it closes the list (P2-49) — as the
+                        command sets them; under typed text that the row's label holds VS Code lists the row among the favourites that match by
+                        its own match, above some, and a later keystroke puts the focus on it where it is listed first (BACKLOG P2-368, pinned,
+                        a human's decision pending; P2-410);
                         pickAndFetchProblem(crawler, deps): reads the editor first (none: the message, no list), then the language from the
                         setting `leetcode.language` and that document (a value naming none: the message, no list), then fetchAndInsert,
                         which asks for the problem in that language (P1-1d)
@@ -84,10 +89,12 @@ src/problemFile.ts      solutionFileName(number, slug, fileEnding) / solutionFol
                         language's extension since P1-1f, by `fileEnding` since P2-80) and the folder of a problem's own file;
                         createProblemFile(problem, deps): the seam that opens that file or fetches the problem and
                         writes it — every effect injected, none defaulted, what ends the file's name among them, told no more of the language than that (P1-9; run by New Problem File, P1-9f); its message
-                        says when the problem came in another language than the one asked for (`otherLanguageNote`; P2-301) (pure)
+                        says when the problem came in another language than the one asked for (`otherLanguageNote`; P2-301); `hasCode(error, code)`: whether an error carries a Node error `code`, read by
+                        the seam for `EEXIST` and by `src/problemFileDisk.ts` since P2-34, one helper for both modules (pure)
 src/problemFileDisk.ts  whatIsAt / writeNewFile / fillEmptyFile: the disk behind three of the seam's deps — a missing file is no
                         failure, a new file is never written over one that is there, an empty one is filled by an append that
-                        creates nothing (Node's `fs`, no `vscode`; P1-9c, P2-33)
+                        creates nothing (Node's `fs`, no `vscode`; P1-9c, P2-33); beside the type `PathKind` it takes `hasCode` from the
+                        seam's module, which reads the code of Node's errors (P2-34)
 src/newFile.ts          pickAndNewProblemFile(crawler, deps): the "New Problem File" command — the language of the setting `leetcode.language`
                         reported when it names none, before the list opens; then pickProblem, then newProblemFile —;
                         newProblemFile(crawler, problem, deps): what runs on a pick — the language from `problemLanguage(setting, undefined)`:
@@ -168,8 +175,9 @@ src/text/python.ts      formatProblemContent (header — title, number, difficul
                         `showHeader` is off (`leetcode.showHeader`) — and the description in the comment syntax of `problem.language`:
                         Python3's docstring, a block or a line comment (P1-1b) — in a line comment every text first takes the path of a description's (`plainIn`;
                         `lineBreaksOfPlainText`, `src/text/html.ts`): a line separator, a carriage return, ends a line and a control character but tab is dropped, a NUL
-                        kept. The description's lines end there; a field of the header keeps its line, its lines joined by a space (`fieldIn`), for the extension reads
-                        the header back by its layout. One path for every language of the line-comment kind, which holds as long as each counts no line break the
+                        kept. The description's lines end there; a field of the header keeps its line, its lines joined by a space, and loses a NUL, in
+                        every kind of comment (`fieldIn`; P2-390), for the extension reads the header back by its layout. One path for every language of the
+                        line-comment kind, which holds as long as each counts no line break the
                         path leaves — their references unread (P2-68; P2-387 needs a human) —, starter code: left out when blank, its shebang kept on the first line, the line breaks at its end left out since P2-66: every file ends with one line break, a line of spaces at a starter's end staying; its line endings made LF since P2-374 — `\r\n`, and a `\r` alone, as `runnableStarter` makes a Python starter's —, the crawler handing the starter on as LeetCode wrote it), docstringUrl (the URL of the header a
                         document's docstring starts with; P1-10c; the examples commands' reader alone, a Python file's being a docstring), problemUrl (the same from the
                         comments a document starts with, in every syntax `LANGUAGES` names — under a line comment's prefix, between a block comment's opener and closer, or in a
@@ -187,7 +195,7 @@ src/text/runnable.ts    runnableCode(code, calls): the text below the docstring 
                         `pass` in every empty body under a one-line `def` or `class`, `if __name__ == "__main__":` with the calls
                         (pure; P1-5a); exampleInputs(text): the input of each example, from the description as htmlToText writes it
                         with its examples kept; sampleCalls(code, inputs): each as a call of the starter's method —
-                        `print(Solution().twoSum(nums=[2,7,11,15], target=9))` — or none (P1-5b); run by the crawler's fetchProblem when `leetcode.makeRunnable` is on — the setting is P1-5c
+                        `print(Solution().twoSum(nums=[2,7,11,15], target=9))` — or none (P1-5b; an input between the single quotes `htmlToText` writes around inline code is read without them — LeetCode states Two Sum's so —, as `src/test/unit/text/capturedInputs.test.ts` holds on the `Input:` lines of nineteen captured descriptions: P2-62); run by the crawler's fetchProblem when `leetcode.makeRunnable` is on — the setting is P1-5c
 src/text/hints.ts        hintRows(hint): the rows a hint becomes for a list — at most 50 characters, wrapped at its spaces —;
                         hintList(hints, shown): the rows of the hints shown so far, the newest on top, the first row of each
                         tagged with its number; problemSlug(url): the slug in the address of a problem's page — the text after the last `problems/` of the
@@ -457,10 +465,12 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   [executed 2026-12-02, macOS arm64, Python 3.10.20] — so a file over such a starter is Python's no earlier than its body; most captured
   Python3 starters end in that empty body —; the spec's control holds that refusal by the type and the first words of the message. A carriage
   return inside a line Python reads as a line break, in a field of the header as in a description handed on as it is. A NUL in a field of the
-  header is kept and Python then refuses the file (`ValueError: source code string cannot contain null bytes`; one KNOWN QUIRK row, BACKLOG
-  P2-390), a description's being dropped by `htmlToText` first. [executed, the same day: `docstringText` returning its text — 9 red titles of
-  the file, Python's among them; plain quotes for the raw docstring — 40, Python's three; a NUL dropped from the title — that one row alone,
-  over the whole unit suite. The extension suite: 317 passing, 2 pending, on VS Code 1.149.0]
+  header is dropped before it is written, in every kind of comment (P2-390, a human's decision; `src/test/unit/text/comments.test.ts` has a
+  spec per language), and the spec's control is the same text with the NUL put back, which Python refuses (`ValueError: source code string
+  cannot contain null bytes`); a description's is dropped by `htmlToText` first. [executed, the same day: `docstringText` returning its
+  text — 9 red titles of the file, Python's among them; plain quotes for the raw docstring — 40, Python's three; a NUL dropped from the
+  title — that one row alone, over the whole unit suite, the row as it was before P2-390 —. The extension suite: 317 passing, 2 pending, on
+  VS Code 1.149.0]
 - Tests tagged `KNOWN QUIRK (pinned, not endorsed)` pin current wrong behaviour; flip them on purpose
   when fixing the defect.
 - A spec that starts a real child over a pipe and closes the reader's end reads the death and no errno [executed 2026-12-03, macOS arm64,
@@ -858,7 +868,10 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   holds the code to what it reads, the specs run from the table), and a number is read only from what a reader's spec
   read in the run — a pattern alone counted before —: a spec deleted, or one that no longer reads its number, leaves
   its reader's numbers red, the reader named; what it asserts is not read — a body that reads and asserts nothing
-  passes (INFRA-71's record); a number with another unit
+  passes (INFRA-71's record); since INFRA-115 the catch-all runs itself the body of a reader's spec — found by its title anywhere in the
+  file, at run time — that the runner has not run when it runs: alone by its title, under `.only`, in a shuffle or declared after it,
+  green on a good tree; a reader with no spec in the file is red by name, and a spec of the file runs the catch-all again with none of
+  their specs run; a number with another unit
   — "10 results", "42 requests" — is read by nothing, and one with none only where a spec knows its place — the
   diagram's "8" (the spec of the diagram), the Settings table's `15` (against `package.json`), the `120` (`downloadSeconds`). The diagram of "How It
   Works" is read box by box (INFRA-42): its four titles in order — `User Input`, `Problem List`, `LeetCode API`, `Format &
@@ -899,6 +912,16 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   not run on Linux or Windows, and whether the window's desktop focus matters was not read. The terminal is a pseudoterminal of the suite's
   own (`focusTerminalBuffer`): the text is fired from its `open` with CRLF line endings and a line break after — a last line printed with
   none did not stand in the buffer.
+- The page of the workbench can be read from the suite, for what no API tells — the scroll of a QuickPick among it [executed 2026-12-03, macOS
+  arm64, VS Code 1.149.0, BACKLOG P2-366; a throwaway since removed]: with `--remote-debugging-port=<port>` among the launcher's `launchArgs` for
+  that run (`src/test/runTest.ts`), the suite — on the ext host's Node, 22 or later: a global `fetch` and a global `WebSocket`, neither on the
+  floor's v16.14.2 — reads `http://127.0.0.1:<port>/json/list`, takes the target whose `type` is `page` and whose `url` holds `workbench….html`,
+  opens its `webSocketDebuggerUrl` and sends `Runtime.evaluate` with `returnByValue`, as the keybinding probe's `connect` does from without. In
+  the page: `.quick-input-list .monaco-list-rows` has `style.top` of `-<scrollTop>px`; a `.monaco-list-row` carries `data-index` — its place among
+  the rows VS Code lists, not its index in `items` —, `aria-label`, `aria-setsize` and `focused`. Read there: VS Code scrolls a list to the top
+  whenever `items` are set, the focus going to the first row as it lists them — in the order set with nothing typed, by its own match score under
+  typed text (BACKLOG P2-410) —; `keepScrollPosition` keeps the top, and `activeItems = [row]` scrolls to that row. The suite's window lists 15
+  plain rows, 8 with a description and a detail, in a list 321 px high. Measured on 1.149.0 alone.
 
 ## Autonomy rules (binding for every session, interactive or `/iterate`)
 
@@ -928,6 +951,7 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   `autonomy` behind `npm run check` + `npm run test:ext`. `scripts/lanes.sh status` shows open,
   blocked and unassigned items. In lane mode `/iterate` sees `LOOP_ITEMS` / `LOOP_LANE`.
 - Reviewer subagent: `.claude/agents/loop-reviewer.md`.
+- The records of Done items are history and stay as written: a pointer to an item a later split renamed is not rewritten (P2-78).
 - Backlog format: `### [ ] P0-3 · Title \`S\`` + **Why:** / **Done when:** / **Notes:** /
   **Attempts:**. Status `[ ]` Ready · `[~]` In progress · `[x]` Done · `[!]` Blocked.
   Sizes `S` ≤ ~100 lines, `M` ≤ ~300, `L` must be split.

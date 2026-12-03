@@ -14,10 +14,18 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   problem fetched last, and the list was titled with that problem's name. The line is now reported by a message that gives the
   address, and LeetCode is asked for nothing, as `LeetCode: Run Examples` and `LeetCode: Debug Examples` refuse such a file. The
   problem fetched last is still used where the active file has no `URL:` line at all (BACKLOG P2-381).
+- **A file made runnable has a call for each example whose input LeetCode states as a whole in one piece of inline code, as Two Sum's
+  are**: LeetCode states Two Sum's examples in paragraphs, each input in one piece of inline code, and in no code block; with
+  `leetcode.makeRunnable` on the file had no main block, for the quotes the extension writes to mark inline code in a description
+  were read as part of the input. Such an input is read without the quotes, and the file has its three calls (BACKLOG P2-62).
 - **In a language of line comments (`//`, `--`, `#`), a line separator in the description ends the comment line there, and in a field of
   the header it is a space**: U+2028 and U+2029, and a carriage return, would have left what follows them as code in a language that counts it a
   line break. A description's line now ends at each of them, each line under the prefix, and a field of the header keeps its line. A control
   character is dropped as a description's is, a NUL excepted. LeetCode sends none in a title or a topic (BACKLOG P2-68).
+- **A NUL in the title, the difficulty, a topic or the URL is dropped, in the comments of every language**: the four are written as
+  LeetCode sends them, and a Python file with one in its header was one Python refuses to read — `ValueError: source code string cannot
+  contain null bytes` —, and its `URL:` line handed the address on with the NUL in it. A description's NUL is dropped already, in the
+  text LeetCode's HTML is made into. LeetCode has not been seen to send a NUL in any of the four (BACKLOG P2-390).
 - **A file ends with one line break, whatever LeetCode's starter ends with**: LeetCode ends some of its starters — SQL and Bash among
   them — with a line break of their own, and a file of such a problem — `LeetCode: Fetch Problem` in MySQL, or `New Problem File` — ended
   with a blank line. The line breaks at a starter's end are left out; a file whose starter ends without one is as it was (BACKLOG P2-66).
@@ -33,9 +41,19 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - **The list says so while it waits for LeetCode's problem list**: the first search of a day downloads the list before it can answer,
   and the list used to sit busy with no row and no word. It now shows one row, `Downloading LeetCode's problem list`, from the moment
   the search starts until it answers. The favourites listed before you typed stay above it and can be picked meanwhile (BACKLOG P2-49).
+- **The row you moved the focus to keeps it while the list waits for LeetCode's problem list**: the row that says the list is downloading
+  comes with the search and goes with the answer, and each time it did VS Code put the focus back on the first row and scrolled the list to
+  the top — while the first search of a day downloaded the list, a user who had walked down the favourites found the focus elsewhere as
+  the answer came. The focus and the list's place now stay where they were as that row comes and goes, as long as the answer holds the
+  problem focused (BACKLOG P2-366).
 - **The list says which problems are Premium-only**: the row of a problem whose description LeetCode gives to subscribers only reads
   `Difficulty: Medium (Premium)`, in the rows of a search and among the favourites the kept problem list holds. It read like a free
   problem's, and the message came only after the pick (BACKLOG P2-55).
+- **Inline tags in uppercase are taken as their lowercase forms, and a self-closing block tag after a list item no longer ends its line**:
+  `<CODE>`, `<SUP>`, `<SUB>`, `<STRONG>`, `<B>`, `<EM>` and `<I>` in a description were removed like any other tag, so `<CODE>x</CODE>` lost the
+  single quotes that mark code and `<SUP>2</SUP>` its `^`, and a `<` that opened no tag inside the bold or the italic passage went with the closing
+  tag. `<li><div/>one</li>` left the marker alone on its line, where `<li><p>one</p></li>` did not. LeetCode has not been seen to send any of these
+  (BACKLOG P2-254).
 
 ### Changed
 
@@ -95,6 +113,18 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   folder complete while the other was still extracting into it. The library is now asked for the cache itself only where the cache holds
   that install complete; runs that start together on one build download it each. Measured on macOS with the library's own download of
   1.74.0, two started together into an empty cache (BACKLOG INFRA-20a). No change to the extension's behaviour.
+- The unit spec that lists every number the README states with a unit runs a reader's spec itself when the runner has not run it
+  before: run alone by its title, under `.only`, in a shuffled order or with a reader's spec declared after it, it was red on every
+  number it lists, each with its reader named. A reader with no spec in the file is named. No change to the extension's behaviour
+  (BACKLOG INFRA-115).
+- A unit spec holds the lookup of today's challenge to LeetCode's own answer, captured on 2026-11-30 (`live-daily.json`, the one capture
+  of a successful lookup): its shape is what the guard takes, and the problem is asked for by the slug of the lookup. The specs written
+  before answered with a shape written after the query. Whether LeetCode describes a Premium problem on its day as the challenge is still
+  not captured (BACKLOG P2-31a, P2-31b). No change to the extension's behaviour.
+- One helper reads the `code` of an error for `New Problem File`'s seam and for the disk behind it: `hasCode`, which the seam kept
+  private, is exported and taken by `src/problemFileDisk.ts`, where a copy of its own had been left. A unit spec reads the sources and
+  fails on a second function that compares an error's `code` as the helper does — for any code or for one (BACKLOG P2-34). No change
+  to the extension's behaviour.
 - A unit spec reads what the README states of a retry in words and holds it to the code: the waits before the first retry and before the
   second — "half a second to a second, then after one to two seconds" — against the backoff, and how many times a request is sent again —
   "twice at most", "three answers" — against the number of retries. A number stated as a rate — "42 requests/second", "5 per second" — is

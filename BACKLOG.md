@@ -1639,7 +1639,7 @@ offline. No capture of a successful answer is under `src/test/` (the loop cannot
 to the queried fields; the captured refusal stands for a rejected lookup. What speaks for that shape: the refusal's own "Did you mean" list
 names `questionId`, it shows that the question there is a `QuestionNode`, and `r07` has such a node's `questionId` as a string (the review).
 Not known either: whether LeetCode gives an anonymous request
-the description of a Premium problem on its day as the challenge (if not, the command reports the Premium message) — P2-31.
+the description of a Premium problem on its day as the challenge (if not, the command reports the Premium message) — P2-31b.
 `npm run check` exit 0 (0 errors / 1 warning, 184/184), `npm run test:ext` 10/10, `npx vsce ls` = the 14 project files (P0-5c's 13 +
 `out/daily.js`) + the axios tree, no test/dev/loop file. Size: raw 529 added + 20 removed — code, manifest and suite registration 141,
 specs 317, the rest this file, CHANGELOG, README and CLAUDE.md; over the ~400 of rule 8, whose measure is still open (P0-1) (2026-11-29).
@@ -3906,7 +3906,7 @@ order, sorted. Not taken, in P2-382: a destructuring assignment's and a `for` he
 entry: nothing a user sees.
 Size: 277 added + 79 removed in the spec, 10 + 5 in `CLAUDE.md`, 76 + 3 in `BACKLOG.md` — about 450 raw lines, past the loop's about 400.
 
-### [ ] P2-322 · `npm run watch` under F5 and on Windows, seen by a human — needs human `S`
+### [x] P2-322 · `npm run watch` under F5 and on Windows, seen by a human `S`
 **Why:** Found in the review of P2-153. `scripts/watch.js` prints TypeScript's own watch lines, after `npm run bundle`'s, so VS Code's
 `$tsc-watch` matcher (`.vscode/tasks.json`, F5's `preLaunchTask`) should end on "Found N errors. Watching for file changes." as it did on
 `tsc -watch` — read in TypeScript 5.9's source and seen in a run outside VS Code, never in a task's terminal. The bundle is run through
@@ -3915,6 +3915,7 @@ Size: 277 added + 79 removed in the spec, 10 + 5 in `CLAUDE.md`, 76 + 3 in `BACK
 preLaunchTask" left spinning, and `out/extension.js` is the bundle after a save under it — and `npm run watch` has run once on Windows (the
 job `windows` of `ci.yml` runs no watch: by hand, or in it); README or the script corrected where it differs.
 **F5, seen by a human (2026-12-02, macOS arm64):** F5 in this repo's window ran the watch task (`node ./scripts/watch.js`), the Extension Development Host opened with no preLaunchTask left spinning, and `out/extension.js` was the bundle afterwards (691344 bytes, axios inside, written 07:26). Left: one run of `npm run watch` on Windows, which no machine here can give — the item stays open for it alone.
+**Decision (human, 2026-12-03):** set aside — the user has no Windows machine. The Windows half is not run; the F5 half stands as recorded. Closed.
 
 ### [x] P2-320 · A list download stopped by its cap or by Cancel does not abort the request it was waiting for `S`
 **Why:** Found while building P2-97. Since P2-97 `sendWithTimeout` aborts a request's signal at its deadline, but the stop of P2-98 (the
@@ -5299,7 +5300,7 @@ folded two into one and named a fifth that was the loop's and the pinned spec's;
 follow-ups, both taken as wording. None returned APPROVE: the third's fixes were not read again, and were held to this record by hand.
 Follow-ups: P2-376 (a human's decision on the focus), P2-377.
 
-### [!] P2-376 · A prefix typed away leaves the focus on the first row — as after every keystroke, by VS Code: does the command give it back? `S`
+### [x] P2-376 · A prefix typed away leaves the focus on the first row — as after every keystroke, by VS Code: does the command give it back? `S`
 **Why:** P2-340's reading. With the focus on the second of two rows, `m: ` typed away leaves the focus on the first, and Enter fetches that one.
 It is VS Code's doing at every value change — also where the command redraws nothing —, and done before `onDidChangeValue` reaches the command:
 what `activeItems` holds there is the first row already. So the star's way (the focused row read before the rows are set and given back after)
@@ -5312,9 +5313,14 @@ keystroke is known.
 among them that a focus asked for by name in a listener of the change lands on 1.74.0 and on 1.149.0, and that one set at every change of the
 active row loops on 1.74.0 — so the question is what the list should do, not whether it can. Whether the scroll goes with the focus was not
 measured (a list of two rows does not scroll).
+**Notes (P2-366, 2026-12-03):** [executed, macOS arm64, VS Code 1.149.0, the page read through its debugging port, in a run since removed] With
+forty plain rows, the focus on the 16th and the list scrolled 38 px, a keystroke put the focus on the first row and the list at the top: the scroll
+goes with the focus. And the first row is the first as VS Code lists them under the typed text — by its own match score (P2-410) —, not the
+command's first.
 **Blocked:** a human's decision — the loop recommends as now; unblocked when a human decides, as P2-296's was (2026-12-02: taken as this lane's
 first item by file order once `scripts/lanes.conf`'s search line held it, and left to the human: nothing here is the loop's to build).
 **Attempts:** 0
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** as now, the loop's recommendation: VS Code puts the focus on the first row at every value change, and the command does not give it back. Closed with this record.
 
 ### [x] P2-377 · Two specs that need the desktop's focus failed once each in P2-340's runs under probes, read whole with their titles `S`
 **Why:** P2-289 asks that a later run read whole be filed with its title. [executed 2026-12-02, macOS arm64, lane search; each while P2-340's
@@ -6540,7 +6546,7 @@ the problems 1 to 100 and 601 to 900.
 P2-306 below, with the space typed away. (b) That 0124 and 0508 are the first two of LeetCode's list for `tree sum`: as known, and
 held over the spec's catalogue alone. 234 raw lines over ten files, 125 of them specs.
 
-### [!] P2-306 · The search and VS Code's own filter disagree about a space: `twosum` lists nothing, and `str str` a row the list hides `S`
+### [x] P2-306 · The search and VS Code's own filter disagree about a space: `twosum` lists nothing, and `str str` a row the list hides `S`
 **Why:** Found in the review of P2-56. Since P2-56 a title is matched by the words typed, and a space typed is where one word ends.
 Typed without it — `twosum` — the text is one word that no title holds, and the search lists nothing, although VS Code's filter,
 matching characters one by one, would show `0001. Two Sum` [read from its rule; not run]. The other way round, `str str` — words
@@ -6584,8 +6590,9 @@ this is unblocked.
 **Blocked:** a human's decision — the loop recommends "it does not", the item closing as now; unblocked when a human decides, having run or read
 what LeetCode's search makes of `twosum`.
 **Attempts:** 0
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** it does not — as now, the loop's recommendation: a title is not matched with the typed spaces done away with. Closed with this record.
 
-### [!] P2-399 · A space typed where the line has none, or two of them: the search lists its rows and VS Code's own list shows none `S`
+### [ ] P2-399 · A space typed where the line has none, or two of them: the search lists its rows and VS Code's own list shows none `S`
 **Why:** P2-306's measurements of 2026-12-03 (VS Code 1.149.0, through the command on VS Code's own QuickPick). The search matches by words, the
 whitespace typed collapsed, and each typed word may end where the title has a hyphen — `n queens` finds `N-Queens` by "n" and by "queens" (P2-56).
 As five readings have VS Code's filter, unread in its source, a space typed matches a space of the line, one for one. So `two  sum` has the
@@ -6604,6 +6611,7 @@ Not measured: how a tab typed between two words is filtered; how often a user ty
 **Blocked:** a human's decision — the loop recommends (b); unblocked when a human decides. Filed blocked: nothing in it is the loop's to build
 before that.
 **Attempts:** 0
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** (b): as now, and README says that two spaces, or a space where the title has none, show nothing; built with specs on VS Code's own QuickPick for `two  sum`, `n queens` and `str str`, README's sentence with it. Ready.
 
 ### [x] P2-307 · An id that is not a number — `LCP 06` — is searched for in the titles and finds nothing `S`
 **Why:** Found in the review of P2-56. `parseSearchQuery` (`src/search/query.ts`) reads leading digits alone as a number (its spec
@@ -6815,7 +6823,7 @@ brought over from the WIP, line for line —; APPROVE at the second, no must-fix
 of the rows after a failed search (`shown` in the `catch`) was held by no spec with favourites — the spec gives a store now. The four
 follow-ups of P2-49a's review are P2-366 to P2-369 (2026-12-02).
 
-### [ ] P2-366 · The row's arrival makes the rows again: on VS Code's own list the focus goes back to the first row and the scroll is lost `S`
+### [x] P2-366 · The row's arrival makes the rows again: on VS Code's own list the focus goes back to the first row and the scroll is lost `S`
 **Why:** Found in the review of P2-49. `showProblems` (`src/pickProblem.ts`) sets `quickPick.items` to a new array when a search begins to
 wait for LeetCode's problem list and when it stops, and on VS Code's own list a new set of rows puts the focus on the first row (CLAUDE.md,
 Gotchas). The row comes 300 ms after the keystroke (50 ms since P2-54) and goes with the answer: a user who had walked down the
@@ -6826,6 +6834,39 @@ the favourite and the focus belongs there.
 scroll: if the focus and the scroll stay, the item closes with that measurement; if not, the row's coming and going leave both where they
 were, as a click on a star does, and the spec holds it.
 **Notes:** Needs a human's say on whether it is worth it: that typing into the list moves the focus anyway was not measured either.
+**Done:** this commit — measured first, then the second road. [executed 2026-12-03, macOS arm64, VS Code 1.149.0, the page read through its debugging
+port in a run since removed — `--remote-debugging-port` among the launcher's `launchArgs`, `fetch` of `/json/list`, a `WebSocket` and
+`Runtime.evaluate`, the ext host's Node having both —] VS Code puts the focus on the first row it lists and scrolls the list to the top whenever rows
+are set, the same rows made again among them: with the focus on the 11th of forty rows and the list scrolled 170 px, the row's coming left the focus
+on the first row and the list at the top; the answer that ended the wait left the focus on VS Code's first row of its own, the problem focused among
+the answer's rows or not. So `showProblems(…, again)` (`src/pickProblem.ts`), told that the rows are made again — by `'wait'`, that row coming or
+going, or by `'star'`, a star clicked —, reads the focused row before the rows are set, looks for its problem among the new ones, and where it is
+found keeps the scroll around the rows and gives the focus to the row made again of that problem. For a star the scroll is kept whatever is focused,
+as before (BACKLOG P1-6: the row clicked must not move under the pointer); for the wait's row only where the focus is given back, and a row that is
+no problem, or whose problem is not among the rows, leaves both to VS Code. It runs where the row comes, where it goes with no answer (a newer search
+asked once the crawler keeps the list) and where the answer ends a wait; a click on a star goes through it since, its two StarList specs unchanged
+and green. After it [executed, the same run]: the row came and the focus was on the 11th row still, the list at 170 px; the answer holding the
+problem focused left it focused, from a list scrolled 698 px; one holding it not left VS Code's first row. Those readings of the page are the session
+cut off's, not run again by the one that finished the item, and on the floor's 1.74.0 the scroll is not measured: there the suite reads the focus
+alone. The Notes' question is answered since by P2-340's: typing moves the focus at every value change, to the first row as VS Code lists them.
+Specs: nine unit (`src/test/unit/pickProblem.test.ts`, where the list of the spec's own now says where the focus is and what `keepScrollPosition`
+was set to; two of them are a star's click, with a problem row focused and with the row itself focused) and one on VS Code's own list
+(`src/test/suite/pickProblem.test.ts`: forty favourites of the captured page, `capturedProblems` in `src/test/unit/capturedList.ts`, walked round
+once, the focus read before the row comes, after it came and after it went; a control list of VS Code's own reads that its first row of the answer
+is not the problem focused before, so the focus read there after the answer is the command's giving it back). [executed 2026-12-03, the finishing
+session, each mutant on the spec as committed] Under mutants, unit red: the flag at the row's coming dropped (4), that at the answer (1), the
+scroll kept for the wait where no row is refocused (4: the two that leave both to VS Code, and the two of a star's click, through the row's
+coming with nothing focused), the focus given to the row of before instead of the one made again (4), a star's click keeping nothing (2), a
+star's click taken as the wait's row (1), a star's click keeping the scroll but giving no focus back (1). The suite under four of them: under
+the first the spec red at "the row came", under the second at "the row went"; under the fourth red with P2-49b's spec of the favourite's focus
+and the two StarList specs — the row of before, not among `items`, is not where VS Code puts the focus —; under a star's click keeping nothing
+the two StarList specs alone. The other three were not run on the suite. Two decisions the loop took, for a human to ratify: (1) where no
+problem row is focused, or the rows made again hold its problem not, the wait's row leaves both to VS Code — its first row, scrolled to —; (2)
+the answer of a search that waited keeps the focus where the answer holds the problem focused, and a search that waited for nothing keeps
+nothing, its answer being VS Code's as at any search. The session cut off had a star's click keep nothing where no problem row is focused;
+undone at the review, the row clicked having to stay under the pointer. Found on the way and filed as P2-410: VS Code lists the rows by its own
+match score once text is typed.
+About 494 raw lines over eight files for an `S` — `L` by its lines: the two specs' 351, BACKLOG's 55 —, past the ~400 by 94 (2026-12-03).
 
 ### [ ] P2-367 · A `keepsProblemList()` that throws leaves the search un-awaited: it is read inside the search's `try` `S`
 **Why:** Found in the review of P2-49. In the search's callback (`src/pickProblem.ts`) `crawler.keepsProblemList()` is called after
@@ -6838,7 +6879,7 @@ the older search's timer, and nothing runs between the callback and that line. B
 search's answer or failure reaches the list as before: the word is read in a `try` of its own or outside the search's; a unit spec for the
 answer and one for the failure.
 
-### [ ] P2-368 · Where VS Code lists the row under typed text that matches its own label — `list`, `problem`, `download` — is not measured `S`
+### [ ] P2-368 · The row stands above some favourites under text its label holds — `list`, `download` —: a human decides whether it stays `S`
 **Why:** Found in the review of P2-49. The row is marked `alwaysShow`, so VS Code lists it whatever is typed; where it lists it under text
 that its own label matches is measured by nothing: P2-49b's suite spec typed `pasc`, which is in no line of the row, and found the row under
 the favourite. With `problem` typed, and a favourite whose line holds the word too, VS Code may sort the row first. The command sets the
@@ -6846,6 +6887,47 @@ rows in its order — the favourites, then the row — and reads none of it back
 **Done when:** a suite spec on VS Code's own list types each of the three words, with a favourite kept by the test whose line holds it, and
 holds the order VS Code gives; where that puts the row above the favourite, a human decides whether that stands — README's sentence then
 says so — or the label is worded so that no word a search is likely to type is in it.
+**Notes:** needs human. Measured and pinned before the decision [executed 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0, the same on both]:
+five specs at the end of `src/test/suite/pickProblem.test.ts`, on VS Code's own QuickPick, each typing a word in two steps while the search
+waits — the word without its last letter, then the word.
+(1) The order. VS Code lists the rows that match what is typed in an order of its own (P2-410), the row among them as its label matches. With
+`list` typed and `0021. Merge Two Sorted Lists` the one favourite kept, the row is listed above it. With five kept — Rotate List, Merge Two
+Sorted Lists, Two Sum, and two of the test's own, `9001. Problem Solver` and `9002. Download Manager`; no title of the five captured pages
+holds "problem" or "download" [read by `git grep -o`] —: `list` lists the row under `0061. Rotate List` and above Merge Two Sorted Lists,
+`download` above Download Manager, the one row matching, `problem` under Problem Solver, and `sum`, in no part of the label, under `0001. Two
+Sum`; the favourites whose line does not hold the word are hidden. So README's "The favourites listed before you typed stay above it" is
+false under `download`, and under `list` for some favourites.
+(2) The focus. When the row comes, it is on a favourite, not on the row: where VS Code lists the row first under the first step's text,
+`download`, the command's giving the focus back to the problem focused before is what keeps it there (P2-366). Typed on, VS Code puts it
+on the first row it lists, as at every value change (P2-340): on the row under `download`, and under `list` with Merge Two Sorted Lists the
+one favourite. [executed, the same day, 1.149.0, by throwaway specs since removed] Typed one letter at a time through the command, the
+favourite named the only one kept: with Download Manager, `d` to `download` — on the favourite at `d`, on the row from `do` on —; with Merge
+Two Sorted Lists, `l` to `list` — on the favourite through `lis`, on the row at `list` —, the same with Two Sum kept too; and in a list of
+VS Code's own with no command, Download Manager and the row, under `d` to `download`: on the row at every letter. Enter on the row closes
+the list and fetches nothing (P2-49), so a user who types `list` or `download` letter by letter, a favourite kept whose line matches worse
+than the label, would close the list at Enter. That is what the decision is about.
+(3) The other road, under a mutant since restored [executed, both versions]: with the label `Waiting for the first fetch of the day` and the
+table of the spec so, the row went under every favourite that matched — the five specs green on 1.149.0 and on 1.74.0 —, the focus after
+typing on the first favourite.
+(4) [executed 2026-12-03, 1.149.0, each on the spec as committed] Under mutants, red: the focus not given back at the row's coming (1: the
+`download` spec, the focus on the row; P2-366's spec red with it); a favourite the table names below the row left out (1: "the favourites VS
+Code lists below the row").
+(5) Seen once [1.149.0, a throwaway since removed], not read why: with the rows of the command's list set again from without before each
+letter, `9002. Download Manager` went from the list under `downlo`, `downloa` and `download`, which list it when nothing is set again.
+The loop's recommendation: the label — the Done when's second road —, a wording that holds no word a search is likely to type, the detail
+saying what is waited for; to decide with P2-369, which asks for the detail's wording. Or P2-410's `sortByLabel` set to false, which keeps
+the command's order under every label. Not README alone: by (2) the row as it is costs a user the list at Enter, and `list` is in the title
+of many a favourite. A label can only be less likely to match, never unable to: VS Code matches the letters typed, a space for a space
+(P2-306).
+Under "it stands" README's sentence and CHANGELOG `[Unreleased]`'s, which says the same of the row, say what VS Code lists, and this closes
+as now. Under the label, the row's constants in `src/test/unit/pickProblem.test.ts` and `src/test/suite/pickProblem.test.ts` follow, with
+the table of the spec — the word's rows with the row under the favourites —, README's two lines and CHANGELOG's, which name the label as
+it is, and the doc comment of `downloadingRow` (`src/pickProblem.ts`), which tells of VS Code's order under text the label holds. Under
+`sortByLabel`, P2-410's build turns the table with its own spec.
+**Blocked:** a human's decision — the loop recommends the label's rewording, or P2-410's `sortByLabel`; unblocked when a human decides.
+**Attempts:** 0
+About 159 raw lines over four files for an `S` — the spec's 92, BACKLOG's 54, `src/pickProblem.ts`'s comment 8, CLAUDE.md's 5 (2026-12-03).
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** the label is reworded so that it holds no word a search is likely to type (not `list`, `problem`, `download`); the suite spec of the Done when holds the order with the new label. Built with P2-369. Ready.
 
 ### [ ] P2-369 · The row's detail says "the first search of the day" where a refresh with nothing kept, or a list gone stale, is what waits `S`
 **Why:** Found in the review of P2-49. The detail of the row (`downloadingRow`, `src/pickProblem.ts`) is `The first search of the day
@@ -6855,6 +6937,57 @@ search. The label is true in each case.
 **Done when:** a human decides the wording — `LeetCode's problem list is being downloaded, before the search can answer` says each case —,
 or that the row stands as it is; with a new one, the row's constants in `src/test/unit/pickProblem.test.ts` and
 `src/test/suite/pickProblem.test.ts` follow.
+**Notes:** needs human. The three cases are told apart by the crawler alone — `keepsProblemList()` (`src/leetcodeCrawler.ts`) is false in
+each, as its own spec holds — and the command makes the same row of that answer (`downloadingRow`), so nothing in this is VS Code's: the
+suite's specs of a crawler that keeps no list hold the row on VS Code's own QuickPick (P2-49's), and no spec was added there. Pinned before
+the decision [executed 2026-12-03, macOS arm64, vitest 5.1.2] in `src/test/unit/pickProblem.test.ts`, each with the real crawler and
+a list of the spec's own: (1) the first search of a day — a spec that stood —; (2) a search typed while "LeetCode: Refresh Problem List"
+waits for its page with nothing kept: the row is on the list alone, the search asks for no request of its own, and its answer comes with
+the refresh's; (3) the list opened with a favourite kept and a day passing meanwhile: nothing is asked until a search is, then the row stands
+under the favourite with the search's own download on its way, and the answer replaces both rows. [executed, under mutants since restored] A
+`keepsProblemList()` that says true while a download is on its way: the three specs red, with two of the crawler's; an `isFresh` that says
+true of any list: (3) red, with twelve of the crawler's, (1) and (2) green.
+(4) The wording, read and not run: the label is true in each case. The detail describes (1) alone; the Done when's — `LeetCode's problem
+list is being downloaded, before the search can answer` — is true in each: a search awaits `fetchProblemList()`, which serves a kept list or
+joins the one download that every call shares (`currentProblemList`, `downloadedProblemList`).
+The loop's recommendation: the Done when's wording; to decide with P2-368, which asks for the label's and whose record tells what a label of
+other words changes.
+Under "it stands as it is" no line of what a user reads changes: README (lines 195 and 808), CHANGELOG `[Unreleased]`'s P2-49 bullet and
+CLAUDE.md name the first search of a day and the label, quote no detail and say nothing false of the other two cases — of the refresh they say
+nothing, and whether README 808's "exception is the first search of a day" should name it is for the same decision. The comments of
+`src/pickProblem.ts` now say whose download it is, `downloadingRow`'s the three cases. What goes stale then: the three lines that say a decision
+is pending — that doc comment's, CLAUDE.md's clause, and the comment over the two specs.
+Under the new wording: the detail (`downloadingRow`, `src/pickProblem.ts`) and the row's constants in `src/test/unit/pickProblem.test.ts`
+and `src/test/suite/pickProblem.test.ts`, one line each — the specs read the constant, so none other changes —; a bullet under CHANGELOG
+`[Unreleased]`, for the detail is a message a user reads; the three lines that say a decision is pending; and nothing in README, which quotes
+the label alone. With P2-368's label, both at once.
+**Blocked:** a human's decision — the loop recommends the Done when's wording, for the detail; unblocked when a human decides.
+**Attempts:** 0
+About 156 raw lines over four files for an `S` — the spec's 97, BACKLOG's 32, `src/pickProblem.ts`'s comments 23, CLAUDE.md's 4 (2026-12-03).
+Review (loop-reviewer, foreground: 8.1 min): APPROVE, no must-fix; three should-fix taken — a comment of the spec fused with its helper's, the
+lines that go stale under "it stands as it is", and a CHANGELOG bullet that follows from the new wording —, one optional not (the suite's
+comment over its constant names the first case alone); the mutants it read, not having one to run with: their counts are the runs' above.
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** the Done when's wording for the detail — `LeetCode's problem list is being downloaded, before the search can answer` —, the row's constants in both `pickProblem.test.ts` following; built with P2-368. Ready.
+
+### [ ] P2-410 · VS Code lists the rows by its own match score once text is typed: the favourites come neither first nor in the search's order `S`
+**Why:** Found in the measurement of P2-366. [executed 2026-12-03, macOS arm64, VS Code 1.149.0, a QuickPick of VS Code's own with no command,
+forty rows of the captured page of the problems 1 to 100 set in reverse order, read by one walk round] With nothing typed VS Code lists the rows
+as they are set. With `0` typed — the first character of every line, so none is hidden — it listed 0015, 0018, 0001, 0016, 0036, 0037, 0038,
+0027 first: by its own match score, the order set gone; with `sortByLabel` set to false it lists them as set under that text too. So README's "the
+favourites among the problems found come first, each part lowest number first" is what the command sets, and not what the list shows once text
+is typed, on 1.149.0. The same order decides which row has the focus after a keystroke and after an answer (P2-376), and where the row of P2-49
+stands (P2-368). `sortByLabel` is in no typings of 1.74.0 — P2-81's Notes say as much —, and the command sets it nowhere.
+**Done when:** measured on the floor; then a human's decision, written: `sortByLabel` set to false — through a cast, or the typings raised — so that
+the list shows the command's order, with README's two sentences held on VS Code's own list by a suite spec; or README says what VS Code lists.
+**Notes:** needs human. The loop's recommendation: set it to false — that the favourites come first is a promise the extension makes, and a sort
+of "0001. Two Sum" against "0015. 3Sum" by VS Code's score is no order a user looks for. Not measured here: which order the floor lists in
+— read since, under the note of P2-368 below; before that only as the control of P2-366's suite spec, that of three rows under `0` its first
+is not the longest line [executed 2026-12-03, macOS arm64, VS Code 1.74.0] —; a spec that rests on VS Code's order and fails by name where
+another platform's differs: not run on CI's Linux or Windows yet; whether a `description` or a `detail` counts in the score.
+**Notes (P2-368, 2026-12-03):** the floor listed as 1.149.0 did in six readings taken on both [executed 2026-12-03, macOS arm64; VS Code 1.74.0
+and 1.149.0; by P2-368's five specs, and by a throwaway probe since removed — eight favourites kept, `0707. Design Linked List` set first of
+them, and `list` typed: VS Code listed 0061, 0143 (Reorder List), 0707, the row, 0021, 0141 (Linked List Cycle), the other three hidden, the
+order set gone —]. Not a rule read: six cases on one platform.
 
 ### [ ] P2-47 · No live run shows that LeetCode's pages come back full to the last `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** 43 requests in a row (`limit: 100`, `skip` 0…4200), all HTTP 200, none refused, the slowest 3.7 s, 2.1 MB in all. `total` was 4128 on every page; 4128 entries fetched, 4128 distinct `frontendQuestionId`s; every page held 100 but `skip: 4100` (28, what `total` leaves) and `skip: 4200` (0: `{"data":{"problemsetQuestionList":{"total":4128,"questions":[]}}}`, captured as `live-list-page-past-end.json`; a full page as `live-list-page-skip100.json`). So no page is short in the middle and P0-10c's decision (1) stands. Left: a spec on the two captured pages; the second review's questions (a page longer than `total` leaves, a `total` that changes between pages) were not seen live.
@@ -7129,7 +7262,7 @@ the specs that need the desktop's focus. The extension suite loads nothing this
 commit changes. The floor, the probe and CI were not run: CI's first run of the spec is its first on another Python (`ubuntu-latest`'s, as
 far as known — read, not run); the IndentationError's message is held by its first words alone, for its end names the line in 3.10's words.
 
-### [ ] P2-390 · A NUL in a field of the header is written into a Python3 docstring, and Python refuses the file `S`
+### [x] P2-390 · A NUL in a field of the header is written into a Python3 docstring, and Python refuses the file `S`
 **Why:** P2-13's check, measured there with Python 3.10.20: `ast.parse` refuses a source that holds a NUL — `ValueError: source code string
 cannot contain null bytes`. A description's never reaches the comments, for `htmlToText` drops every NUL of the HTML first; the title, the
 difficulty, a topic and the URL do not go through it, and in a docstring each is written as LeetCode sent it — `fieldIn` drops nothing there
@@ -7142,6 +7275,33 @@ of comment, with a spec, the KNOWN QUIRK row flipping on purpose; or it stays, a
 **Blocked:** a human's decision — unblocked when a human decides. The loop recommends dropping it in a docstring: none of the four fields
 can hold a NUL that a reader wants, and what the other kinds of comment make of one is P2-387's question.
 **Decision (human, 2026-12-02 — the user asked the integrator to decide for them):** a NUL is dropped from the header's fields (title, difficulty, topics, URL) before they are written, in every kind of comment, not the docstring alone; the KNOWN QUIRK row of P2-13 flips on purpose, with a spec per kind of comment. Ready.
+**Done:** this commit — `fieldIn` (`src/text/python.ts`), the path of the header's four fields, drops a NUL from a field before it is written, in
+every kind of comment (2026-12-03): a docstring and a block comment take LeetCode's text but for that, a line comment its path's. A title that is a
+NUL alone, or NULs and spaces, is blank once they are dropped and gets no title line, as an empty one does (P2-51), in every kind: `hasTitleLine`
+reads it through the same `fieldIn`, so `problemComments` finds the comments by their number line. A description is not touched: every one is
+`htmlToText`'s, which drops the NULs of LeetCode's HTML first (html.test.ts), and one handed on with a NUL is written as it was, as none is — no
+spec holds that, for it would pin a file Python refuses along a path no fetch takes. Before [executed 2026-12-03, macOS arm64, a throwaway probe of
+the spec since removed, Go]: each of the four lines held its NUL, a title that is a NUL alone was a line of its own, and `problemUrl` handed on the
+address with the NUL in it — an address, to a browser and to the clipboard. Specs: the describe "a NUL in a field of the header (BACKLOG P2-390)"
+of `src/test/unit/text/comments.test.ts` — a row per field per row of `LANGUAGES` (19 languages, the kind named in each title: a docstring, a block
+comment, a line comment) asking that no NUL be in the text, that the lines be an ordinary header's, that the comments be found again and the URL
+read, and two rows per language for a title that is a NUL alone and for one that is NULs and spaces: 114 —; and the KNOWN QUIRK row of P2-13
+(`src/test/unit/text/python.test.ts`) flipped on purpose: Python 3.10.20 accepts the text of all four fields with a NUL in them and reads the
+docstring as the fixture's, and the control is that text with a NUL put back into its title, which Python refuses — the premise read, no longer a
+reading of a text the extension writes. Red first, the final specs against the source as it was: 115, every row. Mutants, each on the final tree:
+no drop in a docstring or a block comment — 49 red (the 48 rows of the eight languages of those kinds, and Python's); none in a line comment — 66
+(the 44 field rows and 22 of the blank title); a NUL made a space, in every kind — 77 (every field row and Python's; the 38 blank-title rows are
+green under it, a space alone being blank once trimmed); and, in `problemComments` alone, the number line looked for as under a title — 61 (the
+38 blank-title rows and 23 of P2-51's and P2-68's): the reading is held. Not run: Run Examples' import of such a file, which would refuse it [read:
+the runner imports the file]; another Python. Left as it is, for a file written before this change, none being known: one whose title was NULs
+alone is not found on a fetch again, and its comments go in a second time; one with a NUL in the other three fields is found — the number line is
+read by its start —, and in a docstring or a block comment replaced to its closer; in a line comment its lines are no longer held line for line
+(`lineCommentsEnd`), so its comments are read to their last prefix line, a comment of the user's right under the description with them, as for a
+description LeetCode changed (P2-91) [executed 2026-12-03 by a throwaway probe of the spec's, since removed: Go with a NUL in the title, with a
+title that is a NUL alone and — Python3's too — with it in the difficulty, Java with it in the title; a topic and a URL in a line comment read].
+CHANGELOG's Unreleased and CLAUDE.md's Layout row and
+Testing row say the change. Gate on the final tree, after the review's fixes: `npm run check` 3485 tests in 54 files; `npm run test:ext` on
+1.149.0 336 passing, 4 pending, then 1 passing, exit 0. Size: 150 raw lines.
 **Attempts:** 0
 
 ### [ ] P2-395 · `src/text/literal.ts` keeps three cursors in module-level sticky patterns, which `matched()` sets through its parameter `S`
@@ -7322,13 +7482,54 @@ reference without its semicolon …" in `src/test/unit/text/html.test.ts`, a row
 reference without digits stays as written without its semicolon too. 11 rows red on the old code; 5 mutants red. Review: APPROVE,
 no must-fix; its should-fix (the no-digit row) taken (2026-12-01).
 
-### [ ] P2-254 · The inline tag steps of `htmlToText` know the lowercase tags alone, and a self-closing block tag after `<li>` `S`
+### [x] P2-254 · The inline tag steps of `htmlToText` know the lowercase tags alone, and a self-closing block tag after `<li>` `S`
 **Why:** The review of P2-251 [read]. (1) The steps for `<code>`, `<sup>`, `<sub>`, `<strong>`, `<b>`, `<em>` and `<i>` in
 `src/text/html.ts` have no `i` flag: `<CODE>x</CODE>` loses its quotes and `<SUP>2</SUP>` its `^`, while the paragraph, line-break,
 list, table, image and block-level steps take any case (`<PRE>` is P2-250). (2) `BLOCK_TAG` takes `<div/>`, the list-item step of
 P2-251 does not, so `<li><div/>one</li>` keeps its marker on a line of its own. No captured answer has either.
 **Done when:** the inline steps take any case and the list-item step a self-closing tag, and a row in
 `src/test/unit/text/html.test.ts` states each.
+**Done:** this commit — the seven inline steps of `htmlToText` (`src/text/html.ts`) take their tags in any case: `<CODE>x</CODE>`
+gives `'x'`, `<SUP>2</SUP>` `^2` and `<SUB>i</SUB>` `_i`, and the bold and italic steps keep the text between the tags as the lowercase
+ones do. The list-item step of P2-251 takes a self-closing tag written tight — `<li><div/>one</li>` gives `• one` —; written with a
+space or with attributes before its slash it was taken already, by the attributes. 21 rows in `src/test/unit/text/html.test.ts`: in the
+describe "inline tags in any case" 12 and a control row, and after P2-251's table in "block-level tags" seven, with the `<hr/>` row the
+KNOWN QUIRK of a rule after a list item takes as a second. 13 red on the old code, on the final spec. 8 mutants red: each alone on the
+spec before the review's control row — the flag off each of the seven steps, and the step without its slash: 2, 1, 1, 1, 1, 1, 1 and 5
+—, and on the final spec in three runs of disjoint red sets, 4, 4 and 5. A ninth, the attributes stopped at the slash, is the same
+pattern on every row: green. Beyond the Why's letter: the flags of the bold and italic steps are seen in one input alone — [executed]
+`<B>a < b</B>` gave `a`, the step that removes the tags left taking `< b</B>` for a tag, and gives `a < b` now, as `<b>a < b</b>`
+always did —; four rows hold it. Eight rows state the outcome alone, green on the old code and under the mutants beside them: the
+plain rows of those four steps, two of a self-closing tag with a space or with attributes before its slash, the `<hr/>` row, and the
+control row, which holds that a tag inside the passage is removed after the step as before (`<B>a <span>b</B>` gives `a b`; the
+review's). [executed] `<ul><li><p/>one</li></ul>` gives `• one` before and after: the tag was removed at the end. A CHANGELOG entry;
+README and CLAUDE.md name none of it.
+**Notes:** Seen, not touched: the comment of the image step gives as its reason an italic pattern that takes `<img …>`, which P2-20
+ended (P2-412's Notes). A tag written self-closing and tight elsewhere — the list tags, a paragraph — is P2-412. 153 raw lines over
+four files, 61 of them the spec's, for an `S`.
+**Review:** loop-reviewer, foreground (6.6 min / 99.0k tokens / 19 tool uses): APPROVE, no must-fix; six should-fix, all taken: two
+comments that said more than the rows show, the comment on the rows that state the outcome alone moved above its table, a CHANGELOG
+word ("block tag" for "division"), the `<hr/>` row named among those that state the outcome alone, and P2-412's second pattern, the
+review's prediction run. Its follow-ups: `<p/>` written tight folded into P2-412, the image step's comment into P2-412's Notes. No
+second pass.
+
+### [ ] P2-412 · A tag written self-closing and tight is taken by none of the steps that take it spaced: `<li/>`, `<p/>` `S`
+**Why:** Found while doing P2-254, which made the list-item step take a self-closing tag after `<li>`. Three patterns in
+`src/text/html.ts` take no slash: the list step's, `<(\/)?(ul|ol|li)((?:\s[^>]*)?)>`, the `<li…>` the list-item step opens with,
+`(<li(?:\s[^>]*)?>)`, and the paragraph step's `<p(?:\s[^>]*)?>`. [executed 2026-12-03] `<ul><li/>one<li/>two</ul>` gives
+`onetwo`; `<ol/><li>a</li><li>b</li></ol>` gives `• a` and `• b`, bullets for an ordered list;
+`<ul><li>one<ul/><li>two</li></li></ul>` gives both items at one level; `<ul><li/><p>one</p></li></ul>` gives `one`, no marker.
+[executed, the review's prediction] with the list step's pattern alone taking a slash, that last one gives `• ` and `one` on two
+lines, and `• one` with the list-item step's too: an item needs both. Written with a space or with attributes before its slash a
+tag is taken, as the attributes': `<ul><li />one</li></ul>` gives `• one`, `<ol start="3"/><li>a</li></ol>` `3. a`, and
+`<p />a<p />b` gives `a` and `b` on two lines; `<p/>a<p/>b` gives `ab`, as P2-20's record says. A browser opens an element at
+such a start tag [read, the HTML standard's rules as remembered; not run here]. No captured answer under
+`src/test/unit/responses/` has one.
+**Done when:** `<li/>`, `<ul/>` and `<ol/>` are the tags their forms without the slash are — `<ul><li/>one<li/>two</ul>` gives two
+items, `<ul><li/><p>one</p></li></ul>` `• one` —, and a row in `src/test/unit/text/html.test.ts` states each; whether `<p/>` is a
+paragraph again is a human's to decide, P2-20's record having left it out, and a row says so either way.
+**Notes:** Also from P2-254's session, older than it: the comment of the image step in `src/text/html.ts` gives as its reason an
+italic pattern that takes `<img …>`, which P2-20 ended.
 
 ### [x] P2-253 · The named entities are HTML 4.01's: an HTML5 name stays as written `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** close it. No captured answer and no file of `handoff/` uses a name `htmlToText` does not decode (the scan of 168 files in the Attempts line), and WHATWG's whole table is a data file of about 2,230 names for no case seen. Should an HTML5 name turn up in a capture, it is a new item for that name.
@@ -7517,6 +7718,22 @@ misleads the next loop, as README's three places did (P2-308).
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-178 · The catch-all runs the function the `it` of a reader was given, not the spec the runner holds: a reader's spec marked `.skip` or `.todo` passes as one a title leaves out `S`
+**Why:** The review of INFRA-115. vitest 5.1.2 keeps the function of a spec in a WeakMap of the runner's own, and wraps it when it runs it
+— a timeout, the wait for async expects —; the catch-all of INFRA-41 runs `specOf(reader)`, the function the loop of
+`src/test/unit/readme.test.ts` gives the `it` of each reader. [executed 2026-12-03, macOS arm64] The spec of `runLimit` registered with
+`it.skip`: `53 passed | 1 skipped` — the catch-all ran its body, so the number stays held to the code and the spec's own line is lost;
+before INFRA-115 that tree was red, the spec never running. [read, not run] An `it` given a function that reads nothing is red in the
+file's order — the catch-all names its lines — and green by the catch-all's title and in a shuffle, where the catch-all runs `specOf`
+instead; two readers with one title would both be taken for the first spec of that name, which none are.
+**Done when:** a human says the skipped spec stands — the runner reports `1 skipped`, and the loop skips no spec —, and this closes with
+that sentence; or the catch-all tells a spec skipped by hand from one a title leaves out and is red on the first, seen so by a run. Whether
+the loop's `it` is held to `specOf` is said with it: by a spec that reads the loop's line, or left as a reading.
+**Notes:** not in `scripts/lanes.conf` until the integrator lists it. A spec a title leaves out has mode `skip` and no result, as one
+registered with `it.skip` has (INFRA-115's record): the catch-all reads the two alike. Its self-check proves the bodies ran for the readers
+the list sees alone — a number needs `read` —, and tells nothing of the seven `unlisted`; a spec registered under another title than
+`reader.title` is red as never registered, which it is to the catch-all.
+
 ### [ ] INFRA-176 · An `unlisted` reader whose spec is deleted or emptied leaves nothing red: the catch-all of INFRA-41 sees no number in a phrasing of words `S`
 **Why:** The review of INFRA-117. INFRA-71 made a reader one thing — its phrasing and the spec that holds the code to it — and the catch-all
 of INFRA-41 names a reader whose spec read nothing in the run under each number its phrasing covers. A phrasing `unlisted` states its
@@ -7531,7 +7748,12 @@ assertion says where INFRA-115's catch-all is red alone is said in its message. 
 that sentence.
 **Notes:** of the same class, by design since INFRA-41: a number in digits followed by a word that is no unit of the list — "3 times",
 "3 tries", "3 answers" — is seen by nothing (the review's example). To take such words is to widen `UNITS`, and a number stated with one
-is then read by a reader or named as no code's. Not in `scripts/lanes.conf` until the integrator lists it.
+is then read by a reader or named as no code's. Since INFRA-115 the deleted half is red in every order: a reader's spec the file does not
+declare is named by the catch-all's own line, `unlisted` or not [executed 2026-12-03, macOS arm64: the loop told to skip
+`READERS.rateLimitWait`, `2 failed | 51 passed (53)`, and `1 failed | 52 skipped` by the catch-all's title]. This item is about the emptied
+half: the same reader with `holds: async () => undefined` is `54 passed`, and `1 passed | 53 skipped` by that title, the catch-all running
+the empty body [executed, the same day]; and the Done when's clause on the catch-all alone names a state no longer reached. Not in
+`scripts/lanes.conf` until the integrator lists it.
 
 ### [ ] INFRA-177 · The readers of a retry's waits hold `retryDelayMs` at a literal index: that the crawler's first retry is its index 0 is INFRA-70's specs' alone `S`
 **Why:** The review of INFRA-117. `firstRetryWait` and `secondRetryWait` call `retryDelayMs` with the retry 0 and with 1, as that item's
@@ -7882,7 +8104,7 @@ that the four states name the command; and that every state whose Escape is read
 command after the key, on the first attempt alone, not awaited, a state's `clear` removed, and a list state without it. Not measured: Linux
 and Windows — a human reads CI.
 
-### [!] INFRA-128 · The gate and the extension tests on Windows, asked of the job `windows` since INFRA-64: no run of them has been read `S`
+### [x] INFRA-128 · The gate and the extension tests on Windows, asked of the job `windows` since INFRA-64: no run of them has been read `S`
 **Why:** INFRA-64. The human's decision has the job run `npm run check` and `npm run test:ext` before the probe, and its first result read by a human
 after a push. Neither has ever run on Windows — by hand on macOS arm64 and in CI on `ubuntu-latest` alone —, although the extension writes files
 and folders (`src/problemFileDisk.ts`) and starts a debugger (`src/debugExamples.ts`) for users on Windows too. Three unit specs skip themselves
@@ -7916,6 +8138,7 @@ each spec red on Windows alone is filed by its lane or fixed, the runner's `core
 the reading says whether those runs listed five jobs. The human sets the item back to `[ ]` with the reading here; the loop then
 makes the record of INFRA-64 and CLAUDE.md's CI row say what the run showed.
 **Attempts:** 0 — nothing was built: the blocker is a human's reading.
+**Decision (human, 2026-12-03):** set aside — the user has no Windows machine. No one reads the Windows job as a task of its own; closed. CI's `windows` job still runs on every push, and the integrator looks at its result with the others when a push lands; a red result is filed then.
 
 ### [x] INFRA-129 · No spec of `ci.yml` refuses a `shell:` or a `working-directory:` on the `run` steps of its jobs: a step whose shell gives up the exit code cannot fail the job `S`
 **Why:** The review of INFRA-64. `Step` in `src/test/unit/ciWorkflow.test.ts` reads a step's `run`, `uses`, `with`, `if` and
@@ -8007,7 +8230,7 @@ then makes README's "Keyboard Shortcut" and the row of the probe in CLAUDE.md sa
 records in the Why's last sentence are reconciled with the same reading. The loop's reading, to ratify: the integrator's reading of a
 run stands for the human's, as INFRA-128's block has it. **Attempts:** 0 — nothing was built: the blocker is a human's reading.
 
-### [!] INFRA-119 · CLAUDE.md's "What this is" names the extension "v1.0.4": `package.json` has said 1.0.5 since the release, and nothing holds the line to the manifest `S`
+### [x] INFRA-119 · CLAUDE.md's "What this is" names the extension "v1.0.4": `package.json` has said 1.0.5 since the release, and nothing holds the line to the manifest `S`
 **Why:** The review of INFRA-69. CLAUDE.md's first paragraph names "v1.0.4", as it did through the loop; the release of 1.0.5 (`27cf6ed`, 2026-12-02)
 changed `package.json` and `CHANGELOG.md` alone. No spec reads the line and no item owned it [read, not run, 2026-12-02: `git grep -n -E "v1\.0\.[0-9]"
 -- CLAUDE.md` gives line 7 alone, and `package.json:5` is 1.0.5]. A line that names the version goes stale at every release, and a release is a
@@ -8026,6 +8249,7 @@ alone (no version in it, `package.json` named), as the first road's spec would h
 that names the version goes stale at every release, and under the first road the gate is red from each release until CLAUDE.md's line
 follows it — a release being the human's, that red would be the loop's to clear. **Attempts:** 0 — nothing was built: the blocker is a
 human's decision.
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** the line names no version and points to `package.json` for it; done by the integrator in the same commit. "Up to 1.0.4" in Gotchas stays, as history.
 
 ### [x] INFRA-117 · The README states the waits of a retry in words — "after half a second to a second, then after one to two seconds" — and how many retries there are, "twice at most", "three answers": no reader reads them `S`
 **Why:** The review of INFRA-70. README's Settings say of a request that fails for a cause that may pass that it "is sent again, twice at most:
@@ -8070,7 +8294,7 @@ clock would be counted too few and the count would point at the retries. Its thr
 inbox, the third — a count in digits with a word that is no unit — in the Notes of the first. Not run: the floor suite (no file the
 suite loads changed), CI.
 
-### [ ] INFRA-115 · Run before the specs of the readers — by its title, under `.only`, in a shuffle — the catch-all of INFRA-41 is red on every number `S`
+### [x] INFRA-115 · Run before the specs of the readers — by its title, under `.only`, in a shuffle — the catch-all of INFRA-41 is red on every number `S`
 **Why:** The review of INFRA-71. The catch-all takes a number as read from what a reader's spec read in the run (`READERS`,
 `src/test/unit/readme.test.ts`), and the specs of the five readers are declared before it and run in the file's order: in `npm run check` that
 is right. Alone — `npm test -- src/test/unit/readme.test.ts -t "every number the README states"`: `1 failed | 32 skipped`, INFRA-71's record —
@@ -8081,6 +8305,54 @@ human says the red alone is right, and this closes with that sentence.
 **Notes:** vitest's `describe` gives back the suite it collected and `it` its test: asking the suite covers a spec that is not declared. A
 spec declared and not yet run is told from one that reads nothing only by running it, and a catch-all that runs it makes INFRA-71's mutant
 (2) green. Not in `scripts/lanes.conf` until the integrator lists it.
+**Done:** this commit — the catch-all of INFRA-41 (`src/test/unit/readme.test.ts`) runs, for a reader whose spec has not read in the
+run, the body of that spec. The file is asked for it at run time (`testsUnder` over `task.file.tasks`: every test under the file that
+runs, of a suite and of a suite's suite), so a spec is found by its title wherever it is declared, in a suite after the catch-all
+included. One the file does not declare is red in the catch-all, by its reader — deleted, or never registered. One declared that the
+runner has not run — `ran`: its result says `pass` or `fail` once it has, and nothing while it waits or is skipped — has its body run by
+the catch-all (`specOf`: the one function the catch-all and the `it` of its reader are given), the timers made real after it, as their
+suite's `afterEach` makes them. One that ran and read nothing is not run again, and the message of its lines ends "deleted, emptied, or
+failed before it read": "not run before this spec" is no longer a cause. [executed 2026-12-03, a throwaway `it`, since removed: in the
+file's order a spec's result says `pass`; by a title that leaves it out, no result and mode `skip`; in a shuffle before its turn, no
+result and mode `run`.] Of the Notes: `it` gives back nothing in vitest 5.1.2 — typed `void`, and no `return` in its body [read,
+`run.zBhXlcZQ.js`] — and keeps a spec's function in a WeakMap of the runner's own, so the catch-all calls the function the `it` was
+given; a spec declared and not yet run is told from one that reads nothing by the runner's `result`, not by running it. A spec after the
+catch-all holds the change in the gate: every reader as before its spec read, and each of their specs that has run as one the runner
+has not run — both put back in a `finally` —, and the catch-all run again.
+[executed 2026-12-03, macOS arm64, vitest 5.1.2; `npm test -- src/test/unit/readme.test.ts`, the file alone, one mutant at a time,
+each restored from the index, and each again on the spec as committed] Before the change: by its title `1 failed | 52 skipped (53)`,
+red on every number, as the Why says; in a shuffle (`--sequence.shuffle --sequence.seed=3`) red on every number too. After: by its title
+`1 passed | 53 skipped (54)`; in a shuffle, seeds 1 to 7, `54 passed` each; with `it.only` on the catch-all, `1 passed | 53 skipped`;
+the download's spec taken out of its loop and declared after the catch-all, in the catch-all's own `describe` — the Why's second case
+—: `54 passed` in order and `1 passed | 53 skipped` by its title. The self-check, with the catch-all's call made nothing: `1 failed |
+53 passed`, red on every number. INFRA-71's mutants: (1) the download's `holds` under another name — at run time what its deletion
+leaves —: `3 failed | 51 passed`, its own spec with `TypeError: reader.holds is not a function`, the catch-all on the four "2 minutes"
+as before, and the self-check with the same `TypeError`; (2) the loop told to skip `READERS.download`: `2 failed | 51 passed (53)`, the
+catch-all and the self-check red by `no spec of this file is titled "…": the reader download has none — deleted, or never registered`
+and by the four lines, the reader named; (3) `holds: async () => undefined`: `2 failed | 52 passed`, its own spec green, the catch-all
+and the self-check on the four lines. Each red as it was, and the self-check with it. That declared check keeps (2) red now that the
+catch-all runs specs: with (2) and both its parts gone — the soft line and the `continue` on a spec not found — `53 passed`, the
+catch-all having run the body of a reader that has no spec; with the `continue` alone, red by the four lines; with the soft line alone,
+red by that line and by a `TypeError`, `ran` of no spec. The spec of `runLimit` registered with `it.skip`: `53 passed | 1 skipped` — the
+catch-all ran its body, the number stays held, and the spec's own line is lost; before this, red. `--sequence.concurrent`, no mode of
+this repository: `13 failed | 41 passed`, none with the `TypeError` of a result cleared under a spec still running — the self-check
+clears the finished alone; what else fails there was not read. The loop's readings, to ratify, the first two in INFRA-178: (1) a
+reader's spec is found by its title, the first of that name, and a spec marked `.skip` passes as one a title leaves out; (2) nothing
+holds the `it` of a reader to `specOf`, and the body the catch-all runs has neither the runner's timeout nor its wait for async
+expects; (3) a body that throws when the catch-all runs it fails the catch-all with its own error, and the suite's `afterEach` does not
+run for it — the `finally` makes the timers real; (4) the self-check clears, within itself, what the runner holds for their 17 specs, and
+proves the bodies ran for the readers the list sees alone: of the seven `unlisted` it tells nothing (in INFRA-178's Notes). Size: 153
+raw lines — an `M` by rule 8's count, for an item sized `S` —, 75 of them in `BACKLOG.md`: this record, INFRA-178's item and the note
+under INFRA-176. Gate: `npm run check` 3372 in 54; `npm run test:ext` 336 passing, 4 pending, then 1 passing, exit 0, before the
+change and after. Not run: the floor suite (no file the suite loads changed), `npx vsce ls` (no file of the package changed), CI.
+Review (loop-reviewer, foreground, 7.8 min / 125.4k tokens / 45 tool uses): APPROVE, no must-fix; two should-fix, both taken: a
+reader's spec was looked for in its own `describe` alone, collected before a suite after it, so one declared after the catch-all in
+another `describe` stayed red with a message that was not true — the file is asked at run time now, and the Why's second case is green
+—; and "the 17 specs", where 18 results were cleared — the self-check takes their 17 by title. Its four follow-ups: two in INFRA-178,
+the concurrent one guarded — the self-check clears a finished spec alone — and run, the duplicate titles among the readings.
+Second pass (a fresh reviewer, foreground, 6.4 min / 125.2k tokens / 52 tool uses): APPROVE, no must-fix; two should-fix, both taken:
+the note under INFRA-176 said the catch-all green alone, and its deleted half was left to be read so — that half is red since this, the
+item is the emptied one; and the size, named an `M` by rule 8's count. Its three follow-ups: in INFRA-178.
 
 ### [x] INFRA-73 · Where Python writes no bytecode with nothing set, the two specs of the suite that hold the folder of a solution pass with nothing to prove `S`
 **Why:** The review of INFRA-72. `bytecodeByDefault` (`src/test/suite/runExamples.test.ts`) takes `PYTHONDONTWRITEBYTECODE` and
@@ -8115,6 +8387,29 @@ same script, and `debugConfiguration` gives the interpreter no flag and no varia
 solution after it; or the record says why none can run here — the Python extension is not in the profile of the suite —, and the two places say
 "the same script" where they say both commands. The second way is a human's word.
 **Notes:** the files are the features lane's.
+**Read before the block [executed 2026-12-03, `autonomy-infra` at `5f9ae1f`, macOS arm64; `python3` on the PATH — Python 3.10.20, the
+interpreter the command starts (`interpreterOf`, `src/runExamples.ts`); a throwaway `it` of `src/test/unit/text/pythonReads.test.ts`,
+since removed]:** `import debugpy` ends `ModuleNotFoundError: No module named 'debugpy'`. So no real debugpy session starts here,
+by either way: not through VS Code's debugger, whose type `debugpy` the Python extension contributes and the suite's profile lacks — two
+specs pin that none is in it: `debugExamples.test.ts` ("the default finds no Python extension in the test profile, which has none") and
+`runExamples.test.ts` —; and not through debugpy's adapter alone, a session a spec would start itself, for there is no debugpy to start.
+Each is had from a network the loop does not use (Autonomy rule 9): the extension from the marketplace, debugpy from PyPI. Not read:
+whether CI's `python3` has debugpy on `ubuntu-latest` or on `windows-latest`. The bullet of the Why stands under `## 1.0.5` since the
+release of 2026-12-02 — a published section, which the loop does not edit (rule 3) —, so of "the two places" the loop can reach
+CLAUDE.md's clause alone. What runs today runs under a plain `python3`: `pythonReads.test.ts` starts the runner with what Debug Examples
+gives the interpreter — `PYTHONIOENCODING` of `debugConfiguration`, no argument (P2-300) — and holds the folder after a plain run
+(INFRA-72); under debugpy nothing has.
+**Blocked:** the first road needs what the loop cannot fetch — the Python extension in the suite's profile, or debugpy in its `python3` — and the
+second is a human's word by the Done when's last sentence; unblocked when the human writes the road here and sets the item back to `[ ]`:
+(a) debugpy is installed for the suite's `python3`, here and in CI, and a word says whether a session the spec starts itself — debugpy's adapter
+over its stdio, a `launch` request built from the fields of `debugConfiguration` — is the real session the Done when asks for, the Python
+extension staying out of the suite's profile; the loop then writes the suite spec, which skips itself where `import debugpy` fails, and makes
+CLAUDE.md's clause say what ran. (b) The record says why none can run here, CLAUDE.md's clause says "the same script", and a bullet under
+`## [Unreleased]` says that the claim of 1.0.5 was measured for Run Examples alone. Or a human runs Debug Examples by hand once, on a solution
+beside which a plain import writes bytecode, and writes here what the folder held after: the record and the clause say that run. The loop's
+road, to decide: (b), and the by-hand run with it where the human has the Python extension — a word of what the folder held makes the clause
+a measurement, not a reading. **Attempts:** 0 — nothing was built: the blocker is a human's decision and a network outside the loop's.
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** the second way: the record says why no real debugpy session runs here — the Python extension is not in the suite's profile, and debugpy is not fetched (rule 9) —, and the two places say "the same script" where they name both commands. Ready.
 
 ### [x] INFRA-75 · README's "nothing is written into your project" against an interpreter whose start-up writes into the project: a virtual environment kept inside it `S`
 **Why:** The review of INFRA-72. The runner sets `sys.dont_write_bytecode` in `load()`, after the interpreter's start-up and the script's own
@@ -10528,7 +10823,7 @@ Review: APPROVE, in the foreground (10 min); no must-fix; five should-fix, all t
 before the unbinding and their spec; `writeSync` before an exit; an assertion that the call is bound to a `const`; the probe's
 cause marked as read on a Node of its own; "the second launch's folder" in INFRA-149. Its follow-ups are INFRA-151 and INFRA-152.
 
-### [!] INFRA-149 · On Windows the launcher's SIGINT ends the main process alone and `Code.exe`'s children may outlive it `S`
+### [x] INFRA-149 · On Windows the launcher's SIGINT ends the main process alone and `Code.exe`'s children may outlive it `S`
 **Why:** INFRA-146's third part, handed on: in @vscode/test-electron 3.1.0's `innerRunTests` the handler sends `cmd.kill('SIGINT')` —
 to what a failed output makes the launcher emit too (`interruptRun`, `src/test/brokenOutput.ts`) —, and on Windows that ends
 `Code.exe`'s main process alone; its children may outlive it, holding the profile. Read, not run: the suite has never run on
@@ -10540,8 +10835,9 @@ by Ctrl+C, leave no process of the test's profiles and not the second launch's f
 **Notes:** Filed beside INFRA-146 by the tooling lane, which has no inbox: the integrator lists it under INFRA-64, or in the infra
 lane's line of `scripts/lanes.conf`. A profile whose files `Code.exe`'s helpers still hold is where a removal fails: `removedOnExit`
 names it at the exit instead of throwing (INFRA-146) — read what the run prints.
+**Decision (human, 2026-12-03):** set aside — the user has no Windows machine. No Windows run of the launcher's interrupt is made; closed unmeasured. CI's `windows` job still runs the suite on every push, and a failure there reopens it.
 
-### [!] INFRA-150 · The keybinding probe piped into `head` ends of EPIPE and leaves its profile `S`
+### [ ] INFRA-150 · The keybinding probe piped into `head` ends of EPIPE and leaves its profile `S`
 **Why:** INFRA-146's fourth part, seen: [executed 2026-12-02, macOS arm64, Node v24.22.3] `node scripts/test/keybinding.test.js
 2>&1 | head -3` — `head` left at 5.5 s, and the probe ended at 7.6 s; `ps` found no process of its profile (its handler of `exit`
 sends each instance SIGTERM), and the profile `vsc-kb-*` stayed in the temporary folder. The cause [executed, a Node of its own]: a
@@ -10579,6 +10875,7 @@ is left behind either way.
 `node scripts/test/keybinding.test.js 2>&1 | head -3`, then `ps -ax -o pid,command | grep -- "--user-data-dir=.*vsc-kb-"`, finds no
 process, records it here and marks the item `[x]`.
 **Attempts:** 0 (the build is this commit's; nothing is parked)
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** build it: a failed write of the probe's stdout or stderr is an interrupt, with its unit specs; the `ps` reading of "no process left" is the integrator's after the build lands (its shell may run `ps`). Ready.
 
 ### [x] INFRA-151 · A window that asks before it closes: does the interrupt hold the launcher, and is a second emit due? `S`
 **Why:** INFRA-146's second part closed on "a stall was not seen", and its one run built to provoke a stall did not reach its state:
@@ -10615,7 +10912,7 @@ Review: loop-reviewer, foreground: APPROVE, no must-fix; six should-fix, all tak
 says the Done when's own state was not reached, "no prompt shown" marked as read from the exit and not seen, the floor's run named
 as the signal alone, the library's message of the quit run, INFRA-146's wording. Its follow-up is INFRA-159.
 
-### [!] INFRA-159 · A VS Code whose main process does not take SIGINT: is the launcher held, and is a second emit due? `S`
+### [ ] INFRA-159 · A VS Code whose main process does not take SIGINT: is the launcher held, and is a second emit due? `S`
 **Why:** INFRA-146's second part, what INFRA-151 left. The interrupt of a failed output emits SIGINT once (`interruptRun`,
 `src/test/brokenOutput.ts`), and the library's `killTree` runs on a second alone. A window with a dirty file does not hold the
 launcher (INFRA-151); a main process that hangs, or is stopped, would — read, not run: the signal is not taken, VS Code does not
@@ -10629,6 +10926,9 @@ closes the item.
 **Attempts:** 0
 **Notes:** Filed by the tooling lane, which has no inbox: the integrator lists it in that lane's line of `scripts/lanes.conf`, or
 closes it. The deadline's value is that build's to decide; 1.0 to 1.6 s is what VS Code took when it closed (INFRA-146, INFRA-151).
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** the run is the integrator's: its shell may run `ps` and `kill -STOP`. It stays `[!]` until the integrator records the run here; nothing for a lane to build.
+**Run (integrator, 2026-12-03) [executed, macOS arm64, VS Code 1.149.0, `autonomy` @ `a04ef10` in a throwaway worktree]:** the launcher (`node out/test/runTest.js`) started under a Python driver whose pipe was its stdout and stderr; 12.5 s in, the main process of its VS Code (the one of its profile's eight with no `--type=`, named by `ps`) was given `SIGSTOP`, and the pipe closed. The launcher was still running 90 s later, and all eight processes of the profile were left (the main one in state `T`). After `SIGCONT` and two `SIGINT`s to the launcher, the eight ended and the launcher exited 1 within 6 s — but the profile folder `vscode-test-*` under the temporary folder was left behind. So the read was right: a main process that does not take the signal holds the launcher indefinitely.
+**Decision (integrator, 2026-12-03, on the run):** build the second emit: `interruptRun` emits SIGINT a second time after a deadline (the build picks it, above VS Code's 1.0 to 1.6 s), so the library's `killTree` runs, with a spec of `src/test/unit/brokenOutput.test.ts`; and the profile folder left by such an end is looked at (removed, or named in the message). The integrator repeats the run above once it lands. Ready, for the tooling lane.
 
 ### [x] INFRA-152 · SIGTERM or SIGHUP to the launcher ends it and leaves its VS Code: the library answers SIGINT alone `S`
 **Why:** Review of INFRA-146. The launcher handles SIGINT alone: `innerRunTests` binds `ctrlc1` for it, and `interruptRun`
@@ -10932,6 +11232,7 @@ the job's minutes is what this records; until then the gain is an inference from
 **Blocked:** only a human can read a run, and INFRA-12c has been pushed by none — unblocked when its first runs are on the Actions tab.
 **Decision (human, 2026-12-02 — the user asked the integrator to decide for them):** not a human's to read. The integrator reads the jobs' durations with `gh run view` once INFRA-12c has reached CI through a human's push; the item waits for that push alone.
 **Attempts:** 0 — nothing is the loop's to build.
+**Read (integrator, 2026-12-03, CI run 47013268234 — the first run with INFRA-12c, the user's push of `autonomy` @ `a04ef10`):** the floor job, a cache miss and a save, took 86 s end to end (start 01:38:45, end 01:40:11). Its hit, and the other jobs' durations, come with the next push.
 
 ### [x] INFRA-124 · The floor job under INFRA-12b's step fails in an outage, where today it passes `S`
 **Why:** INFRA-12b's review. The step asks the update service for `stable` in every job it runs in, and ends the process with 1 where the
@@ -11123,6 +11424,21 @@ library), the fourth in words (INFRA-116's family: decision (3)); its Windows re
 **Size:** 161 raw lines over four files — the spec 107, BACKLOG 45, the two documents 9 —, for an `S` whose Done when is four
 sentences: the record is more than a quarter of it.
 
+### [ ] INFRA-185 · The unit specs on Windows: about 88 red in ten files at the first run of the gate there (CI run 47013268234) `M`
+**Why:** INFRA-64 added `npm run check` to CI's `windows` job; its first run (2026-12-03, `windows-latest`, Node 22, on the user's push of
+`autonomy` @ `a04ef10`) failed at that step, so the job's suite and probe did not run. The red specs by file [read: the job's log]:
+`problemFile.test.ts` 32, `node16.test.ts` 31, `runnerPrelude.test.ts` 8, `pythonReads.test.ts` 5, `problemFileDisk.test.ts` 3,
+`brokenOutput.test.ts` 2, `keybindingProbe.test.ts` 2, `untitled.test.ts` 2, `vscodeDownload.test.ts` 1, `python.test.ts` 1 (the last one
+Linux's too, fixed by the integrator: Python 3.12's `SyntaxError`). Read from their titles, not run: POSIX paths expected where `path`
+gives backslashes (`/ws/leetcode`), a `python3` that Windows names `python`, a real SIGTERM/SIGHUP or a closed pipe as POSIX has them, and
+the compile of `node16.test.ts`. Whether any is the extension's own bug on Windows, not a spec's, is to be read per file.
+**Done when:** each red spec is made to hold the same claim on Windows — a path built with `path`, the interpreter by `process.platform`,
+a POSIX-only spec `skipIf` Windows with its reason —, never weakened (rule 4); a spec that shows a real Windows bug in the extension is
+fixed there with it, and CHANGELOG says so. Evidence is CI's `windows` job green at `npm run check`, which only a human's push shows: the
+lane works from the log's titles, and the integrator reads the next run.
+**Notes:** the user has no Windows machine (2026-12-03): no human run is asked; CI is the only Windows evidence.
+**Attempts:** 0
+
 ### [!] INFRA-172 · INFRA-12c's cache on GitHub: whether a run restores its build and saves it once, read from its log alone `S`
 **Why:** INFRA-12c was built offline. What `actions/cache/restore` and `actions/cache/save` do in the three jobs of
 `.github/workflows/ci.yml` was read from the actions' documentation, and no run has shown it; a condition that is never met turns no
@@ -11139,6 +11455,7 @@ INFRA-12c reads the check's script as text alone, and INFRA-12e runs it by bash 
 bash answer as the save reads — and that the gate stays green in the Windows job with INFRA-12e's spec, which is to pass there or to
 be pending with `bash was not found`, never red.
 **Attempts:** 0 — nothing is the loop's to build.
+**Read (integrator, 2026-12-03, CI run 47013268234 — the first run with INFRA-12c, the user's push of `autonomy` @ `a04ef10`):** the floor job printed `[ci] floor=1.74.0`, missed (`Cache not found for input keys: vscode-test-Linux-1.74.0`), downloaded, ran the suite (346 passing, then 1 in its folder run), found the build complete and saved it (`Cache saved with key: vscode-test-Linux-1.74.0`, 125.17 MiB in `gh cache list`); the job took 86 s. The Node 22, Node 24 and Windows jobs failed at `npm run check` (Python 3.12's wording, fixed in `57c2b3e`; Windows: INFRA-185) before their restore ran, so their keys were neither restored nor saved. Still to read: the next run, whose floor job should restore that key and not save it again, and the first run where the other jobs pass the gate.
 
 ### [x] INFRA-13 · Name the audit findings that are left after P2-40 `S`
 **Why:** Found while doing P2-40. With the upgrade, npm's summary of the whole dependency tree went from `5 vulnerabilities
@@ -11866,6 +12183,30 @@ whether that or this item's refusal is the road for the three commands is for th
 ## Inbox — lane features
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
+
+### [ ] P2-411 · No captured lookup names a problem whose title gives not its slug `S`
+**Needs human:** a capture, which the loop cannot make (rule 9).
+**Why:** Review of P2-31a. The six specs it added to `src/test/unit/daily.test.ts` hold the guard to `live-daily.json`, whose problem
+(1459, "Apply Discount Every n Orders") has the slug its title gives: asked for by the title's slug, the captured spec that says the
+problem is asked for is green [executed under a mutant; P2-31a's record]. That LeetCode's own slug is the one asked for is told by five
+written specs, on Pascal's Triangle, alone. A capture of the lookup on a day whose challenge's title gives not its slug (an apostrophe,
+a symbol) would hold it to LeetCode's answer too.
+**Done when:** a human captures the lookup's answer on such a day, byte for byte under `src/test/unit/responses/`, and this record names
+the day and the title; a spec of `src/test/unit/daily.test.ts` gives it as the lookup's answer and holds the slug asked of LeetCode to
+the capture's; a mutant asking for the title's slug is red; `npm run check` exits 0.
+
+### [ ] P2-409 · README's Two Sum is a written snapshot: two examples in code blocks, where LeetCode's page states three in inline code `S`
+**Why:** Found by P2-62. The docstring and the runnable file of README's demo are built from `twoSumQuestion`
+(`src/test/unit/fixtures.ts`: a representative snapshot and no live capture, as its header says), and `src/test/unit/readme.test.ts` holds
+both blocks to it. LeetCode's description, as captured (`src/test/unit/responses/live-two-sum.json`), states three examples in
+paragraphs, each input in one piece of inline code, and in no code block; since P2-62 a file fetched with `leetcode.makeRunnable` on
+gets three calls there, and README's third block shows two. The reader is shown a file the extension does not write for the problem
+it names.
+**Done when:** either README says, in one sentence by its Two Sum blocks, that they show a written snapshot and that LeetCode's page
+states three examples (`readme.test.ts` green); or the snapshot states the examples as the capture does and README's blocks follow —
+the readers of `twoSumQuestion` in the unit specs and in the suite read one by one, red first. The loop recommends the sentence now;
+the snapshot is a change of many specs', and whether it is made is a human's call.
+**Notes:** `src/test/unit/text/capturedInputs.test.ts` holds what the capture gives: three inputs between single quotes, three calls.
 
 ### [ ] P2-405 · `newFile.test.ts`: the teardown of the suite of `leetcode.workspaceFolder` closes the editors only after it checks the setting `S`
 **Why:** Found by the review of P2-65. In `src/test/suite/newFile.test.ts` the suite `the setting leetcode.workspaceFolder` (about line 668) has a
@@ -12707,7 +13048,7 @@ times, which a prefix as short as possible fails too, where a row of twice passe
 JSDoc's "the last `problems/`" made "the last one with text after it", with a row. Its follow-up taken too: the two examples' bullet links
 to "Show Hints" by an anchor, as the README links to its Settings.
 
-### [!] P2-78 · The record of P1-10e still names P1-10f for the command, which a second split made P1-10h `S`
+### [x] P2-78 · The record of P1-10e still names P1-10f for the command, which a second split made P1-10h `S`
 **Why:** Review of P1-10f. An item split in place a second time renumbers what is left of it: the command "LeetCode: Show Hints" was P1-10f, and it is P1-10h since P1-10f
 was cut again, into the pure part, the function and the command. Three live texts were put right with it (the bullet of P1-10e under Unreleased in the CHANGELOG, the comment of
 `src/test/unit/hints.test.ts`, P2-73). The Done record of P1-10e says six times that the command is P1-10f, and that the README rows of its two messages are owed to it. Nothing
@@ -12720,6 +13061,7 @@ rewritten at the split — and its first branch is written into the loop section
 Read and not changed: the six are in P1-10e's Why, the fourth clause of its Done when, its Notes, its Review (twice) and its size line.
 Unblocked when a **Decision** line here says which of the two; then the six pointers of P1-10e's record to P1-10h are the loop's, or nothing is.
 **Attempts:** 0 (not built; no WIP branch).
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** the records of Done items are history and stay as written; the loop section of CLAUDE.md says so (done by the integrator in the same commit). P1-10e's six pointers stay.
 
 ### [x] P2-73 · No capture shows LeetCode's answer to the hints query `M`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture2.mjs`, the crawler's own queries, unauthenticated):** every answer HTTP 200, byte for byte in `src/test/unit/responses/live-hints-*.json`. A problem with hints (`two-sum`): a list of 3 strings, and they hold HTML (`<code>x</code>`). Without hints (`add-two-numbers`, `combine-two-tables`): `"hints":[]`. Premium-only (`meeting-rooms`): `"hints":null` — today refused as `blocked` (an answer of an unexpected shape), so a Premium problem must be read as having no hints or reported as Premium; and the hints' HTML wants `htmlToText`. Left: specs on the captures, and those two fixes.
@@ -12985,7 +13327,7 @@ pending, then 1 passing, exit 0; the floor, `npm run test:ext:floor` on VS Code 
 exit 0. 410 raw lines for an `S` — `L` by its lines, 326 the spec's and 84 the records': past an iteration's ~400 by ten.
 CHANGELOG's Development and CLAUDE.md's Testing name the spec; README not edited, no user-facing change (2026-12-03).
 
-### [ ] P2-62 · No capture shows an example's `Input:` line as LeetCode serves it `S`
+### [x] P2-62 · No capture shows an example's `Input:` line as LeetCode serves it `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** `question` answers with `content`, byte for byte: an ordinary one with lists and strings (`live-two-sum.json`, `live-minimum-window-substring.json`), design ones (`live-lru-cache.json`, `live-find-median-from-data-stream.json`), bits (`live-reverse-bits.json` 190, `live-number-of-1-bits.json` 191), and linked lists / trees (`live-add-two-numbers.json`, `live-merge-k-sorted-lists.json`, `live-binary-tree-maximum-path-sum.json`). Left: a spec runs `exampleInputs` and `sampleCalls` on them.
 **Why:** Review of P1-5b. `exampleInputs` and `sampleCalls` (`src/text/runnable.ts`) read what `htmlToText` makes of a description, and the one description
 with examples under `src/test/` is written (`twoSumQuestion` in `src/test/unit/fixtures.ts`; P2-14). By reading the code, not executed: three inputs would
@@ -12999,7 +13341,70 @@ them; what they show is added to the rules of P1-5b, or recorded here as not Lee
 Python, but Python reads `"a\/b"` with its backslash (a `SyntaxWarning` from 3.12) where JSON reads `a/b` [read from Python's reference; not run]. `pythonLiteral` of the value
 `parseLiteral` reads writes `/`.
 
-### [ ] P2-31 · No capture of a successful daily-challenge answer `S`
+**Done:** this commit (2026-12-03). `src/test/unit/text/capturedInputs.test.ts` (37 specs) reads the twenty-three captures under
+`src/test/unit/responses/` that hold a description — nineteen descriptions: the four `live-examples-*.json` of a `question` capture
+hold its description, byte for byte —: a listing by the folder; the input of each example as `exampleInputs` reads it; and, for the
+twelve whose Python starter the crawler makes runnable, the calls `sampleCalls` makes of them with that starter. The six
+`live-examples-*.json` whose problem has no `question` capture, and Word Frequency (Bash alone), state their inputs alone: no starter
+of LeetCode's is there to make a call with. What they show:
+- **LeetCode states an input in one of three markups**: a code block — the label in the block itself, in fourteen files, twelve
+descriptions —; a span of its own in a paragraph (`example-io`: 94, 190, 191, in no code block); and inline code in a paragraph — Two
+Sum alone, its three examples, in no code block: `htmlToText` writes inline code between single quotes, so `exampleInputs` reads
+`'nums = [2,7,11,15], target = 9'` and `sampleCalls` gave no call: [executed, a throwaway] with `leetcode.makeRunnable` on, LeetCode's
+Two Sum had no main block, where README's file — built from the written fixture (`twoSumQuestion`; P2-14: two examples, in code
+blocks) — has two calls. **The rule of P1-5b is widened,
+the loop's decision, to ratify:** `readInput` reads an input that stands between single quotes without them — the whole input
+alone, as one piece of inline code: a quote at one end is no inline code, and a name alone in `<code>` is in no capture. The spec
+runs the crawler on both captures: three calls for Two Sum, and no main block for LRU Cache.
+- **A design problem's label is `Input` with no colon** (LRU Cache, Find Median from Data Stream): no input is read at all — `[]`,
+where the written text of `runnable.test.ts` (MinStack) has `Input:` alone and reads `['', '']`. No call either way; the doc of
+`exampleInputs` and README say it. `INPUT` of `src/text/examples.ts`, which the removal of the examples reads too, is unchanged.
+- **A database problem's `Input:` stands alone on its line**, a table on the lines below (Combine Two Tables: `['']`; Second Highest
+Salary: `['', '']`): no call, and none for an input written as `name = value` either — the Pandas starter is a function in no class
+—, so a Pandas file fetched with the setting on has no main block. As before this item; README's "Not built yet" says it since.
+- **Not LeetCode's, as far as the nineteen show**, each held by a spec over the forty inputs (thirty-seven `name = value`, three
+empty) and over the code LeetCode states an input in — a control for each search that reads a pattern: a no-break space (every input
+is printable ASCII, and none can hold one whatever LeetCode writes: `decodeEntities` makes a no-break space, raw or written as an
+entity, a plain space on every path a description takes, code blocks and inline code among them [executed, a throwaway] — so the
+Why's second suspect is the code's since P2-16, not LeetCode's to write; the prose of 176 holds one in inline code,
+`null (return&nbsp;None in Pandas)`, which scoped the search); a backslash — no escape in a string, and none for the slash, the
+Notes' case; a boolean (`null` is in four inputs, `true` and `false` in none); an integer with a leading zero: 190 and 191 state a
+decimal (`n = 11`, `n = 43261596`) and write the bits in the explanation — to 32 places in the table of 190, bare (`10000000`) in a
+sentence of 191. The rule of the leading zero stays — a file holding one would not run —; its comment no longer says LeetCode states
+it in an input.
+[read, a throwaway, no spec] With the examples removed, no line of the text starts with `Example`, `Input`, `Output` or
+`Explanation` in any of the twenty-three.
+[mutants, each restored — the cut-off session's run again on the final spec, and two of the reviews'] No unwrapping: 3 red (the rule's
+spec, the row of Two Sum, the crawler's); a quote at the start alone looked for, both ends cut: 1; at the end alone: 1 — none as the
+row first stood, `v = 123'` losing its `v` and reading no way, and 1 once its input starts with a space; a capture left out of the
+listing: 5 (the listing, the three ways, the starter, the forty inputs, the markups) — 2 in the cut-off session's record, 4 before
+the spec of the markups stood, the second review's prediction of 5 run. The first review's: the search for a name alone in `<code>`
+broken to never match, its control line dropped — green, as it predicted: that claim rests on the control, which stays. A first
+reading by tokens gave way to one by the string's ends: no input tells them apart, a string's token never ending in a single quote.
+472 raw lines for an `S` — `L` by its lines: 336 the spec's, 78 this file's, the record and P2-409: past an iteration's ~400, said
+here as INFRA-12c's and P2-65's were.
+The item was begun by a session cut off with the fixes for a first review's wording in its tree — so the unstaged edits read;
+nothing of that review is recorded —, and finished by the next session on the same tree.
+Gate: `npm run check` 3347 in 55, exit 0, on the committed tree; `npm run test:ext:floor` on VS Code 1.74.0 — 337 passing, 3 pending,
+then 1 passing, exit 0; the build was there, no download — and `npm run test:ext` on 1.149.0 — 336 passing, 4 pending, then 1
+passing, exit 0 — each on a tree whose product code is the committed one: the extension suite imports no unit spec, and the edits
+between ran to unit specs and documents alone. `npx vsce ls` the six.
+Review: loop-reviewer, two passes, APPROVE WITH FIXES each, no must-fix. The first, on the tree as the cut-off session left it: ten
+should-fix, all taken — the count of a mutant; a spec comment that misnamed the input a mutant turns red; README and CHANGELOG saying
+"inline code" of what is one whole input in one piece of it; README's reason for a design problem's having no call, its examples
+being lists of calls, and `MinStack` cited there from a written text, `MedianFinder` now from a capture; the Why's stale premise of
+the no-break space; the database problems, unrecorded; the gate line's runs unnamed; the size; "thirty-seven `name = value`",
+asserted since; "in Two Sum alone", read from the inputs since. Beyond it: a spec for the three markups, and one holding that a
+database problem gets no call either way. Not taken, by a run: its follow-up of the integer rule's missing `01.5` — Python 3.10.20,
+this machine's `python3`, takes `01.5` and `00.5` [executed, a throwaway: status 0, `1.5 0.5` printed], so such a file runs. The
+second, on what changed since and on the record as first written: two should-fix, both taken — the listing mutant's count, 5 once
+the spec of the markups stood; P2-409's pointing at P1-5b's Why for the snapshot, the header of `fixtures.ts` now —, and two
+follow-ups taken in words: the CHANGELOG's lead had lost its verb to this session's own edit, and that spec's title says files with
+an `Input:` line. A spec's title in `runnable.test.ts` that said `Input:` stands alone, of a text whose second example has it on the
+label's line, was made true. Follow-up filed: P2-409, README's Two Sum demo a written snapshot of two examples where LeetCode's page
+states three.
+
+### [x] P2-31a · No capture of a successful daily-challenge answer `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** `live-daily.json`: HTTP 200, `{"data":{"activeDailyCodingChallengeQuestion":{"question":{"questionId":"1459","title":"Apply Discount Every n Orders","titleSlug":"apply-discount-every-n-orders"}}}}` — `questionId` is a string. Left: a spec checks `isDailyChallenge` against it.
 **Why:** Found while doing P1-2. Its specs answer the lookup with a shape written to the queried fields: the only captured answer under
 `src/test/` is the refusal of `frontendQuestionId` (`responses/r10-daily.json`), and the loop is offline (P2-14 for `handoff/`). So the
@@ -13007,7 +13412,52 @@ guard `isDailyChallenge` (`src/leetcodeCrawler.ts`) was never checked against wh
 string there, as in the `question(titleSlug:)` answer. Unknown too: whether LeetCode gives an anonymous request the description of a
 Premium problem on its day as the challenge.
 **Done when:** a human captures the answer to the crawler's query (needs human); a spec in `src/test/unit/daily.test.ts` uses it byte for
-byte; whether a Premium problem is described on its day is recorded here, with a spec either way.
+byte.
+**Notes:** P2-31 as filed asked for three things in one Done when: the capture, a spec on it, and whether a Premium problem is described
+on its day as the challenge, "recorded here, with a spec either way". Split here by the loop, in place, for a human to ratify: the first
+two are this item's; the third waits on a second capture, of a day whose challenge is a Premium problem, which only a human can make
+(rule 9): P2-31b's.
+**Done:** this commit. `src/test/unit/daily.test.ts` imports `live-daily.json`, and its header names the source, a human's of 2026-11-30
+(P2-299's convention). Byte for byte is the human's word for the copy, the Done when's: [read] the file's one line is the body the
+record's line names; a copy against the capture's own file nobody proved, the loop reading neither folder. Six specs in a `describe` of
+their own hold the guard to the capture through `fetchDailyProblem`: the fixture's claim, the whole body as the record's line gives it
+(a question with `questionId`, `title` and `titleSlug`, each a string, and nothing else); the capture as the lookup's answer is taken,
+and the problem is asked for and linked by the lookup's slug (for this problem the one its title gives: see below); the challenge's
+title and id, the id read as a number, name it in the error where LeetCode then has no such problem; and the capture with each of its
+three fields made a number is refused as an unexpected shape before any problem is asked for. No source changed. What the capture shows,
+and what is held now: the shape the specs of P1-2 wrote after the query is LeetCode's, `questionId` a string. Not held here, said by a
+run: the day's problem has the slug its title gives, so a fetch by the title's slug passes the captured specs (five of the written ones,
+on Pascal's Triangle, are red under it; P2-411); no capture of problem 1459's own answer is on file, so the problem's answer in these
+specs is the fixture's under the captured question, and the problem's title and number are asserted nowhere in them. Mutants, each run
+once on the final spec and restored: the guard asking a string of `questionId` alone, four red (two written rows, two of the table); the
+capture's id made a number in the file, three red, this file alone of the unit suite; the id not read as a number, two red (the written
+spec of the message and the captured one); the lookup's title dropped, the same two. Red once before the first mutant, by a slip of this
+session's: `liveDailyResponse.data` was given where the transport takes a body, and `responseData` refused it. Gate: check 3415 in 55,
+before the review and after it; ext on VS Code 1.149.0 336 passing, 4 pending, then 1 passing, exit 0, before the review, on a tree whose
+product code is the committed one; the floor not run, nothing of the extension suite having changed. 136 raw lines for the item, the
+block commit's 23 among them (BACKLOG.md, CHANGELOG.md and the spec's), 11 of them P2-411's. README not edited, no user-facing change
+(2026-12-03).
+**Review:** loop-reviewer, foreground, one pass (6.0 min / 106.7k tokens / 49 tool uses): APPROVE, no must-fix; four should-fix, all
+taken. The spec's title, its comment, the CHANGELOG's bullet and this record said "the slug LeetCode sent" where the captured spec
+cannot tell it from the title's; the two placeholders for the size; P2-31b's Why said of 2026-11-28 "an ordinary day", which nothing
+read; P1-2's record pointed at P2-31, a heading gone, and points at P2-31b now. Follow-ups: P2-411 filed, a captured lookup of a day
+whose title gives not its slug (needs human); "byte for byte" said here as the human's word.
+
+### [x] P2-31b · Is a Premium problem described on its day as the challenge? A capture of such a day, and a spec either way `S`
+**Why:** The last clause of P2-31's Done when, which this slice holds: whether LeetCode gives an anonymous request the description of a
+Premium problem on its day as the challenge is not known (P1-2's record says so too). Today one spec of `src/test/unit/daily.test.ts`
+holds the way in which LeetCode withholds it, `reports a Premium-only challenge (captured answer, problem 163)`: a lookup written to
+name problem 163, and the capture of its `question` answer of 2026-11-28 (`r07-details-paid-missing-ranges.json`, `content: null`), asked
+of LeetCode that day; whether that was the problem's day as the challenge was not read. Whether LeetCode answers so on the day is what
+the capture is to show; the way in which LeetCode gives the description has no capture and no spec.
+**Done when:** a human captures, on a day whose challenge is a Premium problem, LeetCode's answers to the crawler's lookup and to its
+problem query, from a request that is not signed in, byte for byte under `src/test/unit/responses/`; what they show is recorded here; a
+spec in `src/test/unit/daily.test.ts` states the daily command's outcome on them: the problem, where LeetCode gives the description;
+`paid-only`, where it withholds it; `npm run check` exits 0.
+**Blocked:** the loop is offline (rule 9), and no capture of such a day is on file. Unblocked when the two captures are under
+`src/test/unit/responses/` and this record names the day.
+**Attempts:** 0 (blocked at selection: nothing built; BACKLOG.md alone)
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** closed unmeasured: no Premium day can be waited for, and the crawler's `paid-only` path — `content: null` reported, never a blank file — already covers a withheld description. A capture of such a day, if one is taken, reopens it.
 
 ### [x] P2-32 · Nothing pins that the daily lookup is not cached `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** the daily lookup is not cached: build the spec as the Done-when says.
@@ -13051,11 +13501,32 @@ size check, fill with `O_CREAT`, `whatIsAt` never `empty`, `whatIsAt` without `i
 should-fix taken: `isFile` (a device or a pipe of zero bytes is no empty file), the seam's docstring on a failed fill, the fake's
 comment. Follow-up: P2-271 (2026-12-01)
 
-### [ ] P2-34 · Two private copies of "does this error carry this code" `S`
+### [x] P2-34 · Two private copies of "does this error carry this code" `S`
 **Why:** Review of P1-9c. `failsWith` (`src/problemFileDisk.ts`) repeats `hasCode` (`src/problemFile.ts`), the seam's own, line for
 line; P1-9c left the seam's module alone, as an item does with a module it does not need to change.
 **Done when:** one exported helper serves both modules, and neither module's behaviour changes: the specs of both pass as they are;
 `npm run check` and `npm run test:ext` exit 0.
+**Done:** this commit — `hasCode` is exported by `src/problemFile.ts` and `src/problemFileDisk.ts` takes it from there: `failsWith`, its
+private copy, is gone; beside the type `PathKind`, the helper is the one value the disk imports of that module. No behaviour changes: the
+specs of both pass as they were, the disk's byte for byte. `src/test/unit/problemFile.test.ts` adds nine rows of `hasCode` on its own —
+exported now, so its answer is pinned: a null error is no throw, which neither module's specs held, for neither passes one. A reader of
+the sources as TypeScript (`codeReaders`) names every function whose own body compares a `.code`, by `===` or by `!==`, with one of its
+parameters or with a string written out, and is held over the `.ts` sources under `src/` outside `src/test` to exactly
+`src/problemFile.ts hasCode`; the disk is held to import it from `./problemFile` and call it, the seam to call it and import it from
+nowhere; 17 fixture rows of the reader. Red first, 12: the nine, the two, and one fixture row — a method's name, not read yet. Mutants,
+the first three run again on the final spec, each once over both modules' specs: the helper inverted — five of the seam's specs red (the
+file that appeared is reported, an error taken for `EEXIST`) and one of the disk's (`ENAMETOOLONG` answered `'nothing'`; its two rows of a
+missing path stayed green, one of the two codes met, inverted), with five of the nine rows —; the guard of null dropped — the row of null
+alone; the copy put back into the disk's module — the two new specs alone, every spec written before green; a copy for one code alone
+(`isEnoent`), beside an import of `hasCode` still used — "declared once" alone red. That last copy is the reviewer's finding: the reader
+read a parameter alone, and the copy passed both specs — the control, run with that reader and the copy in the tree — until the review
+widened it. `npm run check` exit 0 (3443); `npm run test:ext` exit 0 (336 passing, 4 pending, then 1 passing); the floor not run. About
+226 raw lines: 19 of the two sources, 174 the spec, the rest the docs and this record — over the `S` it was filed as. Left as it is: the
+disk loads the seam's module, and through it the text modules, at run time — no cycle (read by the reviewer), no `vscode` (the disk's spec
+loads it with none mocked); a leaf module is for a third module that needs the helper. Review (loop-reviewer): REQUEST CHANGES on one
+number of the record, answered; eight should-fix, seven taken — the reader widened to a code written out, to `!==` and to parentheses, the
+scope of the scan said, `PathKind` named beside the helper in three places, a fixture's title, a dead check, the seam's row in CLAUDE.md,
+CHANGELOG's claim —, one not: three rows of the `typeof` guard, kept, a line each. No second pass (2026-12-03)
 
 ### [x] P2-36 · The workspace half of the problem file's default folder has no spec `S`
 **Why:** Review of P1-9d. `newProblemFile` (`src/newFile.ts`) reads the workspace folders for its default folder — with the setting
