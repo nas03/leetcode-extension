@@ -143,6 +143,20 @@ describe('leetcode.makeRunnable (BACKLOG P1-5c)', () => {
     expect(read('README.md')).toMatch(/`leetcode\.makeRunnable` are read each time a problem is fetched/);
   });
 
+  // BACKLOG P2-72, decided by a human on 2026-12-03: a Pandas starter is made runnable as Python3's is, and gets the typing
+  // import and `pass` alone — no main block, for its `def` stands in no class, so none of its examples becomes a call. The row
+  // and the description named the Python3 starter alone; both say so now. What the crawler writes is held where it always was:
+  // the spec of the captured Pandas starter, in `leetcodeCrawler.network.test.ts`
+  it('says in the README and in its description that a Pandas starter is made runnable too, and that it gets no main block', () => {
+    const row = read('README.md').split('\n').find((line) => line.startsWith('| `leetcode.makeRunnable`'));
+    const description = setting('leetcode.makeRunnable')?.description;
+
+    expect(row).toContain('A Pandas starter is made runnable too');
+    expect(row).toContain('no main block');
+    expect(description).toContain('A Pandas starter is made runnable too');
+    expect(description).toContain('no main block');
+  });
+
   // That the one crawler `activate` makes reads the setting: the spec of `leetcode.keepExamples` above, whose literal
   // names this reader. That this reader reads VS Code's configuration: src/test/suite/extension.test.ts
 });
@@ -332,8 +346,10 @@ describe('the commands LeetCode: Open Problem in Browser and LeetCode: Copy Prob
 });
 
 // BACKLOG P1-10h. The command that shows a problem's hints. It runs inside VS Code (src/test/suite/showHints.test.ts), as
-// src/showHints.ts imports `vscode`, which no unit spec loads. What a unit spec can hold is what the Command Palette runs: the
-// contribution and the registration, which VS Code ties together outside the extension — as above for the commands of a link.
+// src/showHints.ts imports `vscode`. The contribution — the command and its chord — and the registration are VS Code's to tie
+// together, which is what this spec holds — as above for the commands of a link. Unit specs load the module with `vscode` mocked,
+// and hold what they read there: the message with no editor (src/test/unit/keybindingProbe.test.ts); the slug the command asks
+// LeetCode for, and that a `URL:` line naming no problem is reported without asking (src/test/unit/readme.test.ts).
 describe('the command LeetCode: Show Hints', () => {
   // Both matched as statements, so that a commented-out line cannot stand in for them. The command runs `showHintsCommand` with the
   // one crawler `activate` made: it is what remembers the problem fetched last, and a crawler of its own would remember none

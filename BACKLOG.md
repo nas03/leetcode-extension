@@ -7998,7 +7998,7 @@ other specs of the file went red. [read] The first is caught by the spec's own `
 `toEqual`, as the spec above it does for the tree, with the fixture's claim asserted too, the second line of `listSnippet` being
 `# class ListNode:` (the review of P2-71) —, and a run with that step left out turns it red.
 
-### [ ] P2-72 · A Pandas problem made runnable gets an import it does not need, and never a call `S`
+### [x] P2-72 · A Pandas problem made runnable gets an import it does not need, and never a call `S`
 **Why:** Decision left by P1-1c. `isPython` (`src/text/languages.ts`) is true for Pandas, so with `leetcode.makeRunnable` on, a Pandas starter
 gets `from typing import *` above a starter that names nothing of `typing`'s, `pass` in its empty body and no main block: `sampleCalls` makes a
 call of a method alone, and a Pandas starter's `def` stands in no class (`src/text/runnable.ts`). Pinned as it is at the end of
@@ -8051,6 +8051,39 @@ reading of `MADE_RUNNABLE` was one row short: all three name no name of `typing`
 **Blocked:** a human's decision — the loop recommends "as now"; unblocked when a human decides.
 **Attempts:** 0
 **Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** as now, the loop's recommendation. A Pandas starter stays made runnable (`from typing import *`, `pass`, no main block), since leaving it out hands users a file Python refuses. README's row of `leetcode.makeRunnable` and `package.json`'s description of the setting say a Pandas starter is made runnable too and what it gets; a CHANGELOG `[Unreleased]` bullet; the KNOWN QUIRK spec says decided. No source change. The third way (the import only above a starter that names a `typing` name) is not taken now. Ready.
+**Done:** this commit — the decision built, no source changed (2026-12-03). README's row of `leetcode.makeRunnable` and the setting's
+description in `package.json` say that a Pandas starter is made runnable too, and what it gets: the typing import and `pass` alone — no main
+block, for its `def` stands in no class, so none of its examples becomes a call. A bullet under CHANGELOG `[Unreleased]`, "Changed". The
+crawler's spec of the captured Pandas starter (problem 175, `leetcodeCrawler.network.test.ts`) is no longer a KNOWN QUIRK: its comment says
+decided, by a human on 2026-12-03, and names why — with the setting off Python refuses that starter, as `capturedStarters.test.ts` reads
+where a `python3` is present (`describe.skipIf(!hasPython3)`); its assertion is as it was. Held since: a spec in `settings.test.ts` reads the
+row and the description for "A Pandas starter is made runnable too" and "no main block"; each of its four assertions was red on its own — the
+first before the row changed, the other three under a mutant apiece: the row's and the description's "no main block" as "no main guard", the
+description's "starter" as "problem" [executed 2026-12-03, vitest 5.1.2]. Left as they were, and filed as P2-421: the features row "A File That
+Runs" and the Quick Start's two paragraphs — a summary and the demo's file, the decision naming the row alone —, and a second reason the row
+does not name, by which Quick Start's "Not built yet" explains the same want of a main block: a database problem's `Input:` stands alone above
+a table, so no `name = value` input is read (both are pinned, `capturedInputs.test.ts`). Limits: the row's reason is unscoped and rests on the
+two captured Pandas starters, both a `def` in no class. Unread still: what the two examples commands make of a Pandas problem — `LeetCode: Run
+Examples` and `LeetCode: Debug Examples` (above, (3)) — on captures a human takes.
+Gate: `npm run check` 3654 in 56; `npx vsce ls` the six files; the extension suite on VS Code 1.149.0: 349 passing, 5 pending, then 1 passing,
+exit 0.
+**Review:** loop-reviewer, foreground (3.9 min / 117.7k tokens / 44 tool uses; it ran check itself): APPROVE, no must-fix; one should-fix,
+taken — the CHANGELOG bullet's closing clause read as though the extension writes the starter Python refuses; three follow-ups — one item
+filed, P2-421, and two limits above. No second pass.
+
+### [ ] P2-421 · README's features row, Quick Start and the Settings row of `leetcode.makeRunnable` say three things of a Pandas starter `S`
+**Why:** Filed by P2-72 (its reviewer's follow-ups). P2-72's decision — a human's, 2026-12-03 — had the Settings row say that a Pandas starter is
+made runnable too and what it gets: the typing import and `pass`, and no main block, "for its `def` stands in no class". (1) The features row
+"A File That Runs" names the Python3 starter alone, and a main block with a call for each example. (2) Quick Start's "Not built yet" gives a
+database problem's want of a main block another reason — its `Input:` stands alone above a table —, also true and also pinned
+(`capturedInputs.test.ts`: "no call either way"). (3) The row's reason is unscoped and rests on the two captured Pandas starters, each
+`import pandas as pd` and a `def` in no class (`capturedStarters.test.ts`), where "Not built yet" scopes its claim to the captured answers.
+The three places were left as they were in P2-72: its decision names the row alone.
+**Done when:** the features row names Pandas beside Python3; the Settings row and "Not built yet" give the two reasons together, or one points
+to the other; and the row's reason says what it rests on — the two captured starters — unless captures of more Pandas problems let a spec of
+`capturedStarters.test.ts` hold it of every captured one and README say it unscoped; a spec holds each changed sentence.
+**Notes:** needs human, for the captures alone: whether more Pandas problems are captured (rule 9; `.claude/loop/live-capture/`, a script
+numbered higher than the last). Without them the item is `S`, with them `M`.
 
 ### [x] P2-75 · The README shows no file in a language other than Python3 `S`
 **Why:** Filed by P1-1d. Since it, `Fetch LeetCode Problem` writes a problem in the comments of another language, and the README says so in words
@@ -8132,7 +8165,7 @@ at 287 and its row at 718, CLAUDE.md's 27 and 167, the probe's (INFRA-130: none 
 clean — and rewrites `showDocument`, which is left as it was: `showDocumentIn` stands before the `suite(` line, two unchanged lines from that hunk, and its call gives the language
 first, as P2-201b's reading of every call asks. In `defaultMessages.test.ts` this change is line 53 alone; core's are its import and line 85.
 
-### [ ] P2-309 · `src/test/unit/settings.test.ts` says of `src/showHints.ts` that "no unit spec loads" it: two do `S`
+### [x] P2-309 · `src/test/unit/settings.test.ts` says of `src/showHints.ts` that "no unit spec loads" it: two do `S`
 **Why:** From the build of P2-290. The comment above `describe('the command LeetCode: Show Hints')` — "It runs inside VS Code (src/test/suite/showHints.test.ts), as
 src/showHints.ts imports `vscode`, which no unit spec loads. What a unit spec can hold is what the Command Palette runs" — says why that spec holds the contribution and the
 registration alone. The spec of the keybinding probe (`src/test/unit/keybindingProbe.test.ts`) imports `showHintsCommand` with `vscode` mocked, to read the message the command
@@ -8140,6 +8173,20 @@ shows with no editor; since P2-290 `src/test/unit/readme.test.ts` imports `showH
 command is more than the comment says.
 **Done when:** the comment says what is so — that the contribution and the registration are VS Code's to tie together, which is what that spec holds — without the claim about
 the import; no spec changes. An orphan beside P2-290, as the text lane has no inbox: the integrator routes it.
+**Done:** this commit — the comment above `describe('the command LeetCode: Show Hints')` says what this spec holds — the contribution, the
+command and its chord, and the registration, VS Code's to tie together — and, for the module, where unit specs load it and what they hold there:
+with `vscode` mocked, `keybindingProbe.test.ts` for the message with no editor, `readme.test.ts` for the slug the command asks LeetCode for and
+for a `URL:` line that names no problem being reported without asking. The claim about the import is gone. [read 2026-12-03, macOS arm64] Both
+as the Why says, by `git grep` on `src/test/unit`: the first imports `showHintsCommand` under `vi.mock('vscode', …)` and calls it in
+`messagesWithNoEditor`; the second imports `showHints` under its own mock, in its specs of P2-290 and P2-67 and of P2-381. No assertion changed:
+no CHANGELOG entry, and README and CLAUDE.md name none of it. The spec's diff is 6 raw lines (4 added, 2 removed), for an `S`. Gate on the tree
+committed: `npm run check` 3654 in 56; ext on VS Code 1.149.0 349 passing, 5 pending, then 1 passing, exit 0.
+**Notes:** The same claim in two comments more of that file — of `src/pickProblem.ts` and of `src/problemLink.ts` — and a Gotcha's naming a spec
+that holds no `pickProblem` are P2-422, filed below.
+**Review:** loop-reviewer, foreground (5.7 min / 86.1k tokens / 50 tool uses; it ran check itself): APPROVE, no must-fix; one should-fix, taken —
+P2-422's Done when asked of its (1) a registration, which the describe there, a setting's, does not hold; one follow-up taken into the comment —
+the describe holds the chord too, which "what this spec holds" now names —; the Gotcha's line, already P2-422's (3), is to be routed first, the
+reviewer says: CLAUDE.md imports that file into every session. No second pass.
 
 ### [ ] P2-312 · Two comments of the text modules describe the `URL:` line as a docstring's alone: `problemSlug`'s doc and `URL_LINE`'s `S`
 **Why:** From the review of P2-290. `problemSlug`'s doc (`src/text/hints.ts`) says the host is the user's "when it is the `URL:` line of a docstring written by hand", and `URL_LINE`'s
@@ -8148,6 +8195,21 @@ every language, and the link commands and — since P2-290 — the hints command
 misleads the next loop, as README's three places did (P2-308).
 **Done when:** both comments say what is so — the line `formatProblemContent` writes in the comments of any language, read back by `docstringUrl` from a Python docstring and by
 `problemUrl` from every syntax —; no code changes. An orphan beside P2-290, as the text lane has no inbox: the integrator routes it.
+
+### [ ] P2-422 · The claim of P2-309 in two comments more of `settings.test.ts`, and a Gotcha names a spec that imports no `pickProblem` `S`
+**Why:** Filed by P2-309, which found the same claim in three more places. [read 2026-12-03, macOS arm64, by `git grep` on `src/test/unit`] (1) Above
+`describe('leetcode.language (BACKLOG P1-1d)')`: "What a command does with it is in the suite (src/test/suite/pickProblem.test.ts), as
+src/pickProblem.ts imports `vscode`, which no unit spec loads" — `src/test/unit/pickProblem.test.ts` and `src/test/unit/readme.test.ts` import
+`pickProblem` under a mock of `vscode`. (2) Above the describe of the two link commands: "src/problemLink.ts imports `vscode`, which no unit spec
+loads" — `src/test/unit/keybindingProbe.test.ts` imports `openProblemInBrowser` and `copyProblemLink` under its mock, and calls both in
+`messagesWithNoEditor`. (3) GOTCHAS.md, the bullet that holds README to the code: "A unit spec imports `pickProblem` with `vscode` mocked, as
+`src/test/unit/keybindingProbe.test.ts` does" — that spec holds no `pickProblem`, and `git log -S` on it names no commit that held the import. Left
+alone: the header of `refreshList.test.ts` says the same of `src/refreshList.ts`, and it is so — that spec reads the source as text, and no other
+unit spec imports it.
+**Done when:** (1) drops the claim about the import and says what is so — what a command does with the setting is in the suite and in the two unit
+specs that load `pickProblem` with `vscode` mocked, both named; (2) says what its describe holds — the contribution and the registration, VS Code's
+to tie together — without the claim, as P2-309's comment does, and names `keybindingProbe.test.ts`; (3) names the specs that import `pickProblem`
+with `vscode` mocked; no assertion changes. An orphan beside P2-309, as the text lane has no inbox: the integrator routes it.
 
 ---
 
