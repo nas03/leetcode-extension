@@ -3967,6 +3967,68 @@ the heading said `S`.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-418 · The side of a diff shown again is read at the command's answer: not looped, and no spec pins the command's refusal `S`
+**Why:** From the review of P2-197a. `diffShownAgain` (`src/fetchAndInsert.ts`) runs `vscode.diff` and reads the side at its answer
+among `visibleTextEditors`, waiting for nothing. In every run so far it was there — a throwaway probe and the suite's spec, on 1.149.0 and on
+1.74.0 —, but the order of the command's reply and of the report of the visible editors is the workbench's: were the report to come later, the seam
+would report "did not take it" although it brought the diff to the front, now and then. The unit fake bakes the order in (`showDiffAgain` shows the
+sides before it answers), and nothing holds what the seam does when the command is refused — `undefined`, the same message.
+**Done when:** a throwaway suite spec re-shows a hidden diff 200 times on each version and records how often the side is among `visibleTextEditors`
+at the answer; where every run had it, the record says so and the seam is left as it is; where one did not, the seam waits for it as the suite's
+`until` does, bounded, with a unit spec whose fake answers before it shows the sides. In either case a unit spec has the command reject: nothing is
+inserted, the message is shown once, no text editor of the file's own is shown.
+**Notes:** the message's advice holds meanwhile: the diff is in front, and the command run again goes in by the branch of a side that is shown.
+
+### [ ] P2-419 · A diff whose tab is a `TabInputTextDiffSideBySide` still reads as closed: `diffTabOf` asks for `TabInputTextDiff` alone `S`
+**Why:** From the review of P2-197a, by reading and not run. VS Code 1.96 added `TabInputTextDiffSideBySide` to the tabs API, beside
+`TabInputTextDiff`; the floor's typings (`@types/vscode` ~1.74.0) name the first alone, so the seam cannot name the class. A diff shown in such a
+tab would go on reading as closed. Which ways of opening a diff make the other type was not read.
+**Done when:** read in VS Code which inputs open a side-by-side diff's tab; a human decides whether such a tab counts as open; where it
+does, `diffTabOf` knows it without naming a class the floor's typings lack — `original` and `modified` read structurally —, with a unit spec
+whose fake lists such a tab, and README's sentence and CLAUDE.md say so; where it does not, README's Troubleshooting row says it.
+**Notes:** needs human.
+
+### [ ] P2-415 · `editorShowing` compares two `viewColumn`s that may both be `undefined`: the focus is taken on a re-show where none should be `S`
+**Why:** Found building P2-192, by reading; not run. `editorShowing` (`src/fetchAndInsert.ts`) takes the focus on a re-show when VS Code's
+`activeTextEditor` and the editor the command read have one `viewColumn`. Both are `undefined` where no group is named: a side of a diff
+editor's [executed 2026-12-01, both versions: CLAUDE.md, Gotchas] and, as the typings of 1.74.0 say, an editor's of a column larger than
+three; the active editor's where none is active, the corner of P2-191. So, `undefined` being equal to itself, the focus is taken: a command
+run in a side of a diff editor, the diff closed meanwhile, the file still shown by a tab and by no editor — a file shown in another group
+takes the problem there, P2-180 —, and no text editor active afterwards: the file is shown again asked for the focus, where from an editor
+of the first group it is not. The same line hands `viewColumn: undefined` to `showTextDocument`, whose default is the active column and not
+the group the file was in. Whether a file whose diff was closed still has a tab for `hasTab` is P2-197's, a human's.
+**Done when:** a throwaway spec measures it on both versions — the command run in a side of a diff editor, the diff closed meanwhile, the
+file's tab kept —; then the comparison names no focus where either `viewColumn` is `undefined` (a row of the spec P2-192 built, with an
+editor of no column), or the record says why it stands; `npm run check` is green.
+**Notes:** free to take; the lane core's file, the seam's. Read P2-197 first: whether such a file is reported as closed makes the corner
+one or none. The fake of the spec P2-192 built cannot give an editor of no column — `FakeEditor`'s column is the first where none is
+passed, and its `showTextDocument` reads `viewColumn: undefined` so too —: a value of its own for "no column" comes before that row
+(the review of P2-192).
+
+### [ ] P2-416 · The fake's `showTextDocument` leaves the active editor as it was, where VS Code names the editor shown again `S`
+**Why:** The review of P2-192, by reading; not run. In `src/test/unit/fetchAndInsert.test.ts` the mocked `showTextDocument` puts the editor
+it resolves with among the visible editors and leaves `state.active` — what the seam reads as VS Code's active editor — as it was. By
+VS Code, after a show that took the focus the active editor is the file shown again, and after one that took it not it is that file too,
+save where the focus is in a file of another group [executed 2026-11-30, both versions: P2-180's record]. Nothing reads it today: the seam
+reads the active editor before the show alone, and a second attempt finds the editor shown again among the visible ones before it asks
+(P2-204's spec). A row with typing at the step and a second show would read the fake's answer.
+**Done when:** asked for the focus, the fake's `state.active` is the editor shown again; asked without it, it is too, and it stays where the
+focus is in a file of another group; the specs of P2-192 state it, each red once by a mutant; `npm run check` is green.
+**Notes:** free to take; the lane core's file. About eight lines: two in the fake, a column of the four rows' expectations.
+
+### [ ] P2-413 · `showAndClose` where no editor is the active one after the show leaves the document given up shown: not measured `S`
+**Why:** The review of P2-304, by reading; not run. `showAndClose` (`src/test/suite/untitled.ts`) shows a document `openUntitled` gave up and
+closes an editor only where `vscode.window.activeTextEditor` names that document's after the show — the one `workbench.action.closeActiveEditor`
+closes —; where VS Code names none — the focus on a view that is no text editor, as the Settings UI, where `activeTextEditor` reads
+`undefined` (CLAUDE.md, Gotchas) — or another, no editor is closed, a line `[UNTITLED] …` says so, and the document stays shown in its group,
+with a tab. Before P2-304 it stayed unshown and got a tab about 0.8 s later: there the remedy is no worse, and no better. On 1.74.0 a give-up is
+one opening in about 3000; whether a spec of the suite calls the helper with the focus in such a view was not looked for.
+**Done when:** a throwaway spec measures, on both versions, what `activeTextEditor` names after the show with the focus in a view that is no
+editor, and where the document is shown then; and where another road closes that editor, the helper takes it, with a spec; or the record says
+why it does not.
+**Notes:** free to take; the core lane, the helper's file. The decisions P2-304 left to a human — a refusal said and not thrown, the closing
+after the last opening, shown pinned and without the focus — stand until one is made.
+
 ### [ ] P2-404 · A `continue` between the two that closes an `await using` block, or passes a `finally` that awaits, waits uncounted `S`
 **Why:** Found while P2-371 was built: by reading first, then run. The reading (`readSeam`, `src/test/unit/fetchAndInsert.source.test.ts`)
 counts what a `continue` between the step and the edit passes of loops — the waiting ones it leaves and the one it goes on with, and a
@@ -4340,7 +4402,7 @@ other shapes not seen stay so by the review's reading too — an honest limit, o
 belong, `callsOf` serving both readings. The reviewer ran `npm run check` (3290 in 53) and the spec (47); the mutants it read.
 About 50 raw lines over two files — BACKLOG.md 26, the unit spec 24 —: an `S` by its lines.
 
-### [ ] P2-304 · A document `openUntitled` gave up stays open: whether it gets a tab with no diff editor open, and in which group, is not measured `S`
+### [x] P2-304 · A document `openUntitled` gave up stays open: whether it gets a tab with no diff editor open, and in which group, is not measured `S`
 **Why:** The reviewer's follow-up to P2-201a. On 1.74.0, in about one open of 3000, the document a spec asks for is closed as it comes to life
 and an empty `Untitled-1` opens in its place; `openUntitled` reads that and opens again, and the empty one is left open — nothing in the API
 closes an untitled document that no editor shows. Untitled documents left open and never shown got a text tab within 1.5 s where a diff editor
@@ -4353,6 +4415,47 @@ which failed its own spec every time.
 `activeTextEditor` names then, in an empty group and in one with editors —; and where that can take a spec's reading of no editor, the helper
 shows what it gave up and closes that editor (`workbench.action.closeActiveEditor`), with a spec for it; or the record says why it does not.
 **Notes:** free to take. The helper's module comment (`src/test/suite/untitled.ts`) says the same.
+**Done:** this commit — measured, and built (2026-12-03). [executed 2026-12-03, macOS arm64, throwaway specs of the suite since
+removed, both versions] An unshown untitled document gets a tab, with no diff editor open and nothing else done: one opened by the API with text
+(python, plaintext, markdown, java) gets one 0.26 to 0.88 s after its making, and an empty one opened by the API none in 6.5 s. In a group left
+empty the tab is the group's active one and `activeTextEditor` names it; in a group with an editor it is inactive and `activeTextEditor` names
+the shown one until that is closed alone — then 1.74.0 names the last tab at once, where 1.149.0 reads `undefined` at once and names it 1.5 s
+later —; with a second group, empty and active, the tab went to the group with the editor (1.74.0 alone). The leftover the helper gives up gets
+its tab too, though it read empty as the helper gave it up — by what it was opened, and whether it was empty still when the tab came, were not
+looked for: on 1.74.0, two give-ups in 15000 openings of a loop — the helper, its document shown, all editors closed —, and in each the
+leftover, in `plaintext` and named as the document closed before it, got its tab 811 and 818 ms after the helper resolved, in the group left
+empty, and was the active editor 2.5 s on. So the first branch of the Done when. `showAndClose(document)` (`src/test/suite/untitled.ts`) shows
+a given-up document that is open — pinned, the focus left where it is — and closes that editor (`workbench.action.closeActiveEditor`);
+`openUntitled` calls it for each document given up after its last opening, before it resolves and before it rejects, so that no closing of the
+helper's comes right before an opening of its own. A document closed, or gone, is left alone; the rejection names the third as VS Code gave it,
+read before its editor is closed. A show VS Code refuses, a close VS Code refuses, and another editor's being the active one after the show —
+then no editor is closed, for the command would close that one —, are said on a line of the run (`[UNTITLED] …`) and not thrown: the document is
+left shown where the show was done, and the active editor where the close was refused. Three decisions for a human: the not throwing, the
+closing after the last opening, and shown pinned and without the focus. [executed, 1.74.0, the helper's loop under the change: three give-ups in
+9053 openings, each leftover closed and gone once the helper had resolved, no tab and no active editor 1.5 s after] On 1.149.0 no give-up was
+seen (1500 openings; none in the loops of P2-201a). Specs: 31 in the helper's `describe` of `src/test/unit/untitled.test.ts` and four of the
+suite in `extension.test.ts`: an unshown document with text gets its tab within 3 s and in a group left empty is the active editor, and skips
+itself where none comes; `showAndClose` before the tab comes leaves no tab, no editor and the document closed and gone; in a group with an
+editor shown, that one is the active editor again at once, its tab the only one, and the document closed and gone; and a key typed after goes
+into the editor shown before, pending where no key reaches the window — in both runs of the final tree it passed. The suite closes the editors
+in its `teardown`, as the others of the file do. Mutants of the helper under the unit spec on the final tree, each restored from the index: the
+cleanup never run — the helper as it was —, 15 red; the third named after its editor was closed, 5; shown as a preview that takes the focus,
+11; closed after each give-up, before the opening that follows, 11; `closeAllEditors` for `closeActiveEditor`, 10; closed before shown, 8; a
+closed document not left alone, 2; the editors closed in the reverse order, 1; no reading of the active editor after the show, 1. On VS Code
+1.149.0, `closeAllEditors` for `closeActiveEditor`: the suite's third and fourth specs red, no active editor where the one shown before was
+expected, the first two and the suites after green — 339 passing, 3 pending, 2 failing. The gate on the final tree: check 3380 in 54; on
+1.149.0 341 passing, 3 pending, then 1 passing; the floor 344 passing, none pending, then 1 passing. Not run: Linux and Windows; a show
+refused and a close refused on VS Code; the other mutants on VS Code; a give-up where the focus is in a view that is no editor (P2-413). Not
+looked for: what opens the tab — P2-199's Done when is answered in its Notes; a guard against closing the document the helper resolves with,
+which no opening was seen to hand back. A given-up document is dirty with text by no road seen — nothing shows it before the closing —, and
+the leftover, which reads dirty as an empty untitled document does (CLAUDE.md, Gotchas), was closed without a prompt in the three give-ups.
+Review: the iteration cut off had one, its findings lost but for the two suite specs they prompted; a second on the tree it left
+(loop-reviewer, foreground: 9.9 min, 138.7k tokens, 23 tool uses): one must-fix taken — the rejection named the third after its editor was
+closed, `closed as it opened` whatever VS Code gave, on the one version where give-ups were seen —; five should-fix taken (the suite's
+`teardown`; the comment and the record on what a refused close leaves; the stale counts; `by its text`, which the leftover contradicts; the
+size); of five follow-ups one is held by a spec now (the order of the closing), one filed (P2-413), three in this record and P2-199's
+Notes. The fixes were not reviewed a second time. 544 raw lines over five files — over the ~400, said plainly: an `S` by its heading, an
+`M` by its lines (the unit spec 286, the suite 112, BACKLOG 64, the helper 56, CLAUDE.md 26).
 
 ### [ ] P2-401 · A source that parses but the checker refuses for a grammar error alone is read as the seam's: shall `readSeam` ask the checker? `S`
 **Why:** The review of P2-372, by reading; not run. `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) refuses a source with a
@@ -5046,7 +5149,7 @@ line of `editorShowing` would cover it; the decision's letter was kept for its s
 **Notes:** needs human. Measured with the Settings UI alone; the Welcome page, an image preview and a Markdown preview are to be expected
 to behave the same, and were not shown.
 
-### [ ] P2-192 · Where keys do not reach the window, nothing states which focus the seam asks for on a re-show: a unit spec with `vscode` mocked `S`
+### [x] P2-192 · Where keys do not reach the window, nothing states which focus the seam asks for on a re-show: a unit spec with `vscode` mocked `S`
 **Why:** From the review of P2-185. Its spec and the P2-180 spec of another group read where a key typed goes through VS Code's `type` command,
 and skip themselves where keys do not reach the window: in the reviewer's first of two runs on 1.148.0 three specs were pending, in its second
 none (2026-12-01); in CI's runner (xvfb) it is not known (INFRA-1). In such a run both mutants of P2-185's record pass: nothing states the focus.
@@ -5054,8 +5157,31 @@ none (2026-12-01); in CI's runner (xvfb) it is not known (INFRA-1). In such a ru
 the document among `textDocuments` and with a tab —, and asserts that `showTextDocument` is asked for `preserveFocus: false` when
 `activeTextEditor` is in the document's group, and for `true` when it is in another group and when it is `undefined`; red by the two mutants
 of P2-185's record.
+**Done:** this commit — the spec; the seam is not changed. `src/test/unit/fetchAndInsert.test.ts`, the file P2-204 started with `vscode`
+mocked — not there when the Done when was written, which names `readme.test.ts`'s way —, has a describe of its own, "a file shown again:
+which focus it asks for". A file switched away from before the seam runs — not shown, another file in front of its group, its document
+among the documents and with a tab —, and four specs, each reading the whole options of the one `showTextDocument` the seam asked for: with
+VS Code's active editor a file of the document's group, `{ viewColumn: 1, preserveFocus: false }` (P2-185); the same with the document in
+the second group, `{ viewColumn: 2, preserveFocus: false }` — the review's spec: the relation is to the document's group, not to the
+first —; a file of another group, `{ viewColumn: 1, preserveFocus: true }` (P2-180); none, the corner of P2-191, the same. Each holds too
+that the problem went in through the editor shown again and through no other, above the first line, and that the information message
+came and no error did. For the second group the fake's editor takes a column (`FakeEditor(document, viewColumn)`, the first by default)
+and its `showTextDocument` leaves what another group shows; its tabs are listed under the first group, `hasTab` asking no column.
+Mutants [executed 2026-12-03], each on one of the two lines of `editorShowing`, this file alone run: the focus never taken —
+`preserveFocus: true` always, the code of P2-180 — two red, the first and the fourth; always taken, `false` always: two red, the second
+and the third; the first group named for the document's, `=== 1`: one red, the fourth; `viewColumn: 1` in the show: one red, the fourth.
+Before the fourth spec the last two left the file green, 7 of 7 each, as the review said, and the first two counted 1 and 2 red; P2-204's
+two specs are green under all four. Gate: `npm run check` 3603 unit tests in 55 files; `npm run test:ext` on 1.149.0 345 passing, 5
+pending, then 1 passing, exit 0 — the specs that need the desktop's focus pending in that run, the window without it; the baseline on the
+clean tree, with the focus, read 350 passing, none pending. CLAUDE.md (Testing, Gotchas). No CHANGELOG entry and no README line: nothing a
+user sees changed. 183 raw lines in 3 files by `git diff --numstat`. Review (loop-reviewer, foreground: 3.8 min, 92.0k tokens, 21 tool
+uses; no mutant and no extension run of its own): APPROVE, no must-fix; two should-fix, both taken — the fourth spec, with the two
+mutants it is red by, and two phrases of this record, "the two messages" for the one asserted and "the specs of keys" for three pending of
+which those were two. Follow-ups, both filed in the core inbox: P2-415 — two `viewColumn`s that are both `undefined` compare equal in the
+seam, by reading —, whose Notes say the fake cannot give an editor of no column; P2-416, the fake's `showTextDocument` leaves the active
+editor as it was, where VS Code names the editor shown again.
 
-### [ ] P2-197 · A file open in a diff editor alone, switched away from meanwhile, is reported as not taking the problem, although it is open `S`
+### [x] P2-197a · A file open in a diff editor alone, switched away from meanwhile, is reported as not taking the problem, although it is open `S`
 **Why:** Found building P2-186, measured after it. A file can be open in a diff editor alone — as its modified side, with no text tab of its
 own —, and a command run from that side reads it as its editor: `activeTextEditor` is that side [executed 2026-12-01, VS Code 1.74.0 and 1.148.0].
 With the diff in front, the problem goes in [executed 2026-12-01, both versions]. Shown over meanwhile by another file of the group, the diff is
@@ -5078,6 +5204,45 @@ active, the file in front of the diff's own group included, where P2-185's rule 
 be made for a command run in a diff editor.
 **Notes:** needs human.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** a diff's tab that holds the file counts as the file being open, as P2-198's decision counts either side. The seam shows that diff again and inserts into the file's side; the focus follows P2-185's rule (taken when `activeTextEditor` is a file of that group). A suite spec states it, and README's sentence covers it.
+**Done:** this commit — built as decided; the focus stated on VS Code by keys is the slice P2-197b. `editorShowing` (`src/fetchAndInsert.ts`): a
+document that no text tab shows and a diff's tab holds as either side counts as open (`diffTabOf`), and that diff is shown again by VS Code's
+`vscode.diff` — its two URIs, the tab's label, the group read from the tab —, the file's side taking the problem (`diffShownAgain`); the focus by
+P2-185's rule with the diff's group standing for the file's. Measured first with a throwaway spec of the suite, on a file on disk [executed
+2026-12-03, VS Code 1.149.0 and 1.74.0]: the diff's one tab is shown in front of its group again and no second one opens; the side is among
+`visibleTextEditors` when the command answers, as an editor of its own and not the one the command read; asked for in its group with the focus kept —
+the focus in a second group's file —, the diff went to its own group, not the active one. An untitled document cannot stand for the file: its text
+tab keeps it alive, and closing that tab with the diff open closes the document, the diff's tab left (both versions). A suite spec
+(`openDiffAlone`): the file takes the problem in the diff shown again, its other side and the other file untouched, one diff tab and no text tab of
+the file's own; red first at the "did not take it" message on the seam before the change [executed 2026-12-03, 1.149.0]. A unit describe with
+`vscode` mocked, four specs, states the options the seam hands the command — the two URIs, the label, the group and the focus —, as P2-192's
+does for `showTextDocument`. Mutants [executed 2026-12-03, that file alone run]: `preserveFocus: true` always — three red (the first, the third
+and the fourth); `false` always — one (the second); `1` for the group in the comparison — one (the third); `viewColumn: 1` — one (the third);
+the modified side alone — one (the fourth). README (Quick Start 6, Troubleshooting), CHANGELOG `[Unreleased]`, CLAUDE.md (Data flow, Gotchas).
+Gate: `npm run check` 3607 unit tests in 55 files; `npm run test:ext` on 1.149.0 346 passing, 5 pending, then 1 passing, exit 0. The floor was
+not run again on this tree: on the tree of `wip/P2-197b`, this one's code and specs and two more, 350 passing, 3 pending, then 1 passing, exit 0.
+Not measured: a diff opened from Source Control (a `git:` original); a tab's description where it had one — the command is handed the label
+alone —; the side's being visible at the command's answer in every run, which each run of the suite's spec reads once. Review (loop-reviewer,
+foreground: 9.3 min, 146.3k tokens, 40 tool uses; it ran check and the suite on 1.149.0 itself, both as above): APPROVE, no must-fix; four
+should-fix, three taken — a comment line left twice in the suite file, the fake's comment that said the text tabs lie in the first group, and
+CLAUDE.md's bracket, wider than the record —; the fourth, the side read at the command's answer with no wait, is P2-418, which asks for a loop
+of re-shows first. P2-419 filed too: the tab of a side-by-side diff. About 410 raw lines in 7 files by `git diff --numstat`: 386 before the
+review's two follow-up items were filed.
+
+### [ ] P2-197b · The focus on a diff shown again, stated on VS Code by keys: P2-185's rule and P2-180's, two suite specs `S`
+**Why:** The seam of P2-197a shows a hidden diff again by VS Code's command `vscode.diff`, asking for the focus by P2-185's rule with the diff's
+group standing for the file's. The unit describe of P2-197a states the options the seam hands the command; what VS Code does with them was measured
+by a throwaway probe alone [executed 2026-12-03, a file on disk]: with `preserveFocus: false` the diff took the focus, and on 1.74.0 the key typed
+after went into the file's side; with `true`, the focus being in a second group's file, the diff went to its own group and not the active one, and
+on 1.74.0 the key typed after went on into that file; on 1.149.0 keys reached no file in that run.
+**Done when:** two suite specs in `src/test/suite/fetchAndInsert.test.ts`, on `openDiffAlone`, as the specs of P2-185 and P2-180 are — where keys
+go is read from VS Code's `type` command, and each skips itself where keys do not reach the window (P2-377) —: over the focused file of the diff's
+group, the diff shown again takes the focus and the key typed after the problem goes into the file's side; with the focus in a second group, the
+diff is shown again in its own group without the focus, the keys going on into that file. Red by the seam's two mutants of the focus in its command.
+**Notes:** the two specs are written and were taken out of P2-197a for its size: the tree of P2-197a with them is parked on `wip/P2-197b` (`0dfc2bd`,
+its parent `74b5bea`), green on 1.74.0 — 350 passing, 3 pending — and pending on 1.149.0, where keys did not reach the window — 346 passing, 7
+pending. `git diff <P2-197a's commit> wip/P2-197b -- src/test/suite/fetchAndInsert.test.ts` is theirs: take them by hand onto the file as it stands.
+Not measured either, from the review of P2-197a: with the file as the diff's original side, which side has the focus once the diff is shown again
+with it — README's "the focus as just said" was read on the file as the side with the changes alone.
 
 ### [x] P2-198 · Two layouts the decision of P2-186 does not name: the file as the original side of a diff, and a diff over the file's own group `S`
 **Why:** Found building P2-186, measured after it. (1) The seam finds the editor by document, whichever side holds it: with the file as the
@@ -5118,6 +5283,14 @@ nothing is red today.
 **Done when:** a throwaway spec says what starts the tabs — a timer after the document's making, a diff editor's opening, a group's, something
 else — and how long it takes at least, on both versions; the fact replaces the guess in CLAUDE.md's Gotchas; and whether a spec can do away with
 such a document is stated, with its run.
+**Notes:** [executed 2026-12-03, macOS arm64, both versions; P2-304's record and the Gotcha on unshown documents in CLAUDE.md] What starts
+the tabs is the document's text where the API opened it, and no diff: an unshown untitled document opened by the API with text gets a tab
+0.26 to 0.88 s after its making, with nothing else done, and an empty one opened by the API none — the empty leftover `openUntitled` gives up
+gets one too (P2-304's record); in a group left empty the tab is the active editor, in a group with an editor it is inactive. A spec can do
+away with such a document: shown and closed alone it is gone (with text, on both versions), and `closeAllEditors` after its tab came makes
+it gone too. Left to this item: the Gotcha's paragraph on the diff editor, rewritten on that fact; what in VS Code opens the tab, and what
+makes the leftover's tab come; and where the tab goes in a window of two groups on 1.149.0 — P2-304's record says `1.74.0 alone` and does
+not say whether 1.149.0 was read.
 
 ### [x] P2-161 · Closing the search's list does not stop the first list download of a day `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** closing the search does not cancel the first list download of the day: the list is kept and the next search uses it; P2-98's 2-minute cap bounds it. Closed.
@@ -7666,13 +7839,41 @@ written. [executed] Five mutants, each red: expired entries evicted before a set
 tests), `npm run test:ext` exit 0 (292 passing, VS Code 1.148.0) (2026-12-02). Review (loop-reviewer): CHANGES_REQUIRED for this record alone;
 its should-fix taken — the name, not `.clearCache(` alone, is looked for —, and the exact text of `deactivate` is deliberate, said in the spec.
 
-### [ ] P2-71 · The first spec of `uncommentClassDefinitions` stays green while the class is still a comment `S`
+### [x] P2-71 · The first spec of `uncommentClassDefinitions` stays green while the class is still a comment `S`
 **Why:** Found by a mutation while building P1-1c. `uncomments class definitions in the returned snippet`
 (`src/test/unit/leetcodeCrawler.network.test.ts`) asserts `toContain('class TreeNode:')`, which the commented line `# class TreeNode:` of
 LeetCode's starter satisfies. With `uncommentClassDefinitions` never called, that spec passed; two others went red — the runnable code of a tree
 problem, and since P1-1c the spec over every row of the table.
 **Done when:** the spec asserts what only the uncommented starter meets — `toContain('\nclass TreeNode:')`, or the text of
 `uncommentClassDefinitions(treeSnippet)` — and a run with the call left out turns it red.
+**Done:** this commit — the spec `uncomments class definitions in the returned snippet` (`src/test/unit/leetcodeCrawler.network.test.ts`)
+holds the starter to nine lines written out: the definition comment kept, `class TreeNode:` uncommented with its five lines, the rest as
+LeetCode sent it; the two `toContain`s are gone. The fixture's claim is an assertion of its own: the second line of `treeSnippet` is
+`# class TreeNode:`, so the nine are not LeetCode's. [executed 2026-12-03, macOS arm64] The Why, once more before the change: with the
+crawler's call left out (`processedCode` the starter as sent, in `src/leetcodeCrawler.ts`) the old spec passed and the two the Why names
+went red. After it, on the final spec, the same mutant turns it red with them, 3 of the file's 328, the table's diff starting at `class
+TreeNode:`. [executed, a second mutant] the fixture's class uncommented whole beside the call left out: the nine lines are then the
+starter's own, read by a throwaway `it` that passed, so the table would pass; the fixture's assertion alone is red, `expected
+'class TreeNode:' to be '# class TreeNode:'`. [read, the review's] `toBe(uncommentClassDefinitions(treeSnippet))` in place of the nine
+lines would be green under the first mutant whenever the function is the identity too: the two defects mask each other at this seam.
+No source changed: no CHANGELOG entry, and README and CLAUDE.md name none of it. Gate on the committed tree: check 3590 in 55; ext on
+VS Code 1.149.0 342 passing, 4 pending, then 1 passing, exit 0. 52 raw lines over two files (the spec's 22, BACKLOG's 30), for an `S`.
+**Notes:** The same defect in the function's own second spec is P2-414, filed below.
+**Review:** loop-reviewer, foreground (3.7 min / 86.8k tokens / 40 tool uses): CHANGES_REQUIRED on the record's placeholders alone, filled
+once the final gate had run; three should-fix, all taken: the gate in the record; the comment on the fixture's assertion, worded to the
+claim it makes; the nine lines kept against `toBe(uncommentClassDefinitions(treeSnippet))`, the reason above. Its follow-ups: P2-414's
+Done when asks for its fixture's claim too; the item is named in the lane's handoff for the integrator. No second pass.
+
+### [ ] P2-414 · The second spec of `uncommentClassDefinitions` stays green while the ListNode's lines are still comments `S`
+**Why:** Found while doing P2-71, the same defect one file over: `uncomments the ListNode block and stops at the first non-comment line`
+(`src/test/unit/text/python.test.ts`) asserts `toContain('class ListNode:')` and `toContain('        self.next = next')`, and LeetCode's
+commented starter satisfies both — `# class ListNode:` holds the first, and `#         self.next = next` the second, its nine spaces
+holding the eight. [executed 2026-12-03, macOS arm64] With the function's step for a class's indented lines made never to match
+(`/^# {4}/` read as `/^NEVER/`), that spec passed with `#     def __init__…` and `#         self.next = next` still comments, while 36
+other specs of the file went red. [read] The first is caught by the spec's own `not.toMatch(/^#\s*class/m)`, the second by nothing in it.
+**Done when:** the spec asserts what only the uncommented starter meets — the lines of `uncommentClassDefinitions(listSnippet)` by
+`toEqual`, as the spec above it does for the tree, with the fixture's claim asserted too, the second line of `listSnippet` being
+`# class ListNode:` (the review of P2-71) —, and a run with that step left out turns it red.
 
 ### [ ] P2-72 · A Pandas problem made runnable gets an import it does not need, and never a call `S`
 **Why:** Decision left by P1-1c. `isPython` (`src/text/languages.ts`) is true for Pandas, so with `leetcode.makeRunnable` on, a Pandas starter
@@ -7683,6 +7884,50 @@ call of a method alone, and a Pandas starter's `def` stands in no class (`src/te
 needs what a table's input becomes in Python, a `DataFrame` LeetCode does not write; README's row of the setting says which.
 **Note (from P2-60, 2026-12-02):** reachable at `auto` since P2-60 — a `.py` file gets a problem LeetCode offers in Pandas alone in Pandas —, and no
 longer by the setting alone. Whether `LeetCode: Run Examples` and `LeetCode: Debug Examples` take such a file was not looked at.
+**Notes (2026-12-03, the text lane):** needs human: the Done when is a decision, so no code changed. The behaviour is pinned by the
+crawler's KNOWN QUIRK spec; the facts around it by two more, true under every way but the second — `sampleCalls` giving no call for
+either captured Pandas problem (`capturedInputs.test.ts`), and Python's readings of the twelve (`capturedStarters.test.ts`).
+[executed 2026-12-03, macOS arm64, Python 3.10.20, vitest 5.1.2; throwaway specs since removed] (1) Nothing of it is Pandas' alone.
+Of the twelve captured Python starters — ten of Python3, two in Pandas — no word outside its comments is a name `typing` exports, by
+`dir(typing)` of that Python (171 names, `cast` among them; a control starter naming `List`, `Optional` and `cast` is read so). The
+Python3 ones annotate with builtins and the classes of the starter's own (`list[int]`, `TreeNode | None`), the Pandas ones with
+`pd.DataFrame` alone: the import is as little needed above a Python3 starter made runnable. The fixture's starters name `List` and
+`Optional` (`src/test/unit/fixtures.ts`), as README's demo shows. A Python3 design problem made runnable gets no main block either
+(`capturedInputs.test.ts`, LRU Cache). (2) What each way gives a file. Left out of the setting: the starter as LeetCode sent it —
+`uncommentClassDefinitions` changes nothing in it, and the LF step is `runnableStarter`'s —, whose empty body Python refuses:
+`IndentationError: expected an indented block after function definition on line 3` of the starter alone, for each of the two, as it
+refuses a Python3 starter's with the setting off. As now: `from typing import *`, `pass` in the body, no main block, and Python
+accepts the file. (3) The Note's question: `LeetCode: Run Examples` and `LeetCode: Debug Examples` take such a file — both read
+`document.languageId`, and a `.py` file is `python` [read: `src/runExamples.ts`, `src/debugExamples.ts`, `PYTHON`'s
+`editorLanguages`] —; what `exampleCases` then makes of a Pandas problem is not read: no capture holds its `metaData` or its
+`exampleTestcases` — the two Pandas captures hold neither, and the eleven `live-examples-*.json` are of other problems [read
+2026-12-03].
+The loop's recommendation: as now — the first half of the title is not Pandas' (1), and the first way hands users a file Python refuses
+(2). Under it README's row of `leetcode.makeRunnable` says that a Pandas starter is made runnable too and what such a file gets, and so
+does `package.json`'s description of the setting, which names Python3 alone too; a bullet under CHANGELOG `[Unreleased]` with them; the
+pinned spec's `KNOWN QUIRK` says decided. No source changes.
+Under "left out": the crawler makes Python3's starter alone runnable; the KNOWN QUIRK spec flips on purpose; and what says a Pandas
+starter is made runnable follows the build — CLAUDE.md's Layout row of `src/leetcodeCrawler.ts`, and the specs of
+`capturedInputs.test.ts` and `capturedStarters.test.ts`, which read `isPython` and call the twelve "the starter the crawler makes
+runnable". README's row and `package.json`'s description name Python3 alone already.
+Under "its examples become calls": a feature of its own, to split — a description's tables read into `pd.DataFrame(…)`, and for Run
+Examples the `metaData` and test cases of a Pandas problem —, on captures yet to be taken (a human's, rule 9).
+A third way the Done when does not name, for a human to weigh: the typing import above a starter that names a name of `typing`'s
+alone. Under it no captured starter gets the import, Python3's neither, and README's demo keeps it because the fixture's starter names
+`List`, as no captured one does. What flips, as far as read: the KNOWN QUIRK spec, the three rows of `MADE_RUNNABLE`
+(`capturedStarters.test.ts`), the LRU Cache spec's first lines (`capturedInputs.test.ts`), README's sentence that the import "stands
+above it".
+Gate on this tree: check 3590 in 55; the extension suite not run again — no file it loads changed, and the baseline's run on the same
+code passed (342 passing, 4 pending, then 1 passing, exit 0). 45 raw lines over one file, BACKLOG alone, for an `S`.
+**Review:** loop-reviewer, foreground (15.5 min / 138.9k tokens / 66 tool uses; it ran check itself): APPROVE, no must-fix; seven
+should-fix, all taken — the opening's "pinned on every side, so no code changed" a non sequitur, as only the KNOWN QUIRK spec pins
+what a way changes; under "left out" the twelve "become ten" was wrong for `capturedStarters.test.ts`, whose readings read
+`runnableCode` and stay true; "line 3" is the starter's; the pointer P2-59 was of the language slugs; `package.json`'s description
+of the setting and a CHANGELOG bullet under "as now"; the third way's cost; how (1) was read, which ran `dir(typing)` after. Its
+reading of `MADE_RUNNABLE` was one row short: all three name no name of `typing`'s, by reading. No second pass.
+**Blocked:** a human's decision — the loop recommends "as now"; unblocked when a human decides.
+**Attempts:** 0
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** as now, the loop's recommendation. A Pandas starter stays made runnable (`from typing import *`, `pass`, no main block), since leaving it out hands users a file Python refuses. README's row of `leetcode.makeRunnable` and `package.json`'s description of the setting say a Pandas starter is made runnable too and what it gets; a CHANGELOG `[Unreleased]` bullet; the KNOWN QUIRK spec says decided. No source change. The third way (the import only above a starter that names a `typing` name) is not taken now. Ready.
 
 ### [x] P2-75 · The README shows no file in a language other than Python3 `S`
 **Why:** Filed by P1-1d. Since it, `Fetch LeetCode Problem` writes a problem in the comments of another language, and the README says so in words
@@ -7786,6 +8031,54 @@ misleads the next loop, as README's three places did (P2-308).
 ## Inbox — lane infra
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
+
+### [ ] INFRA-189 · Older readers match a literal space: a README sentence wrapped elsewhere is red as stating no number `S`
+**Why:** The review of INFRA-40. `delay` ("A search starts (\d+) ms after you stop typing"), `hours`, `minutes`, `download`,
+`requestTimeout`, `runLimit`, `retryAfter`, `worstRateLimitWait` and `reportedAfter` are written with a space between their words. The README
+wraps its lines at about 120 characters: a line break put before the `ms` of that sentence [executed 2026-12-03, macOS arm64] turns three
+specs red: the reader with `a number stated where /A search starts (\d+) ms after you stop typing/g reads one: expected 0 to be greater
+than 0`, and the catch-all with `README.md:810 states "50` followed by a line break — its own `\s+` reads the break and no reader's match does.
+`limit` (`at\s+most`), and in one place each `firstRetryWait` and `rateLimitWait`, read a line break, and the three of INFRA-40 do; the rest do
+not. A red is loud, not a pass: the item is small.
+**Done when:** every reader's pattern reads the whitespace between its words as `\s+`, or the item says why one does not; a line break put before
+one number of each reader leaves the spec file green.
+**Notes:** Found by the review of INFRA-40, out of its Done when. No product code.
+
+### [ ] INFRA-188 · A number in a unit the list does not have — `characters`, `requests` — is nobody's outside one phrasing: a human's call `S`
+**Why:** The review of INFRA-40. The catch-all of INFRA-41 lists every number the README states with one of `UNITS` — the search's and the
+seconds —, and each must lie in a reader's match or in `NO_CODE`. "At most 50 characters" it does not see, so `hintWidth` is `unlisted`, and a
+second phrasing of the width — "rows of 50 characters", "50-character rows" —, or any number in characters, requests or results anywhere in
+the README, is nobody's: INFRA-176's hole, and here by the list's own choice. CLAUDE.md's Gotcha of the README says: "a number with another
+unit — "10 results", "42 requests" — is read by nothing".
+**Done when:** a human decides whether `characters` joins `UNITS` — then `hintWidth` drops `unlisted`, and a row of the table of forms reads
+"50 characters" and "50-character" —, or that those units stay out; either way the Gotcha says so, beside INFRA-176's hole.
+**Notes:** Found by the review of INFRA-40, out of its Done when. With `characters` in the list, every number in characters the README states
+needs a reader: the decision is a human's.
+
+### [ ] INFRA-187 · `readBy` takes a word `NUMBER_WORDS` lacks as `NaN`, and a reader of one place passes its one-number check on it `S`
+**Why:** The review of INFRA-40 asked that its record carry what the final spec prints under a mutant. With the README's "ten minutes" made
+"eleven minutes" its reader `downloadDeadline` failed at its second check — `one millisecond before the README's minutes, its download being
+over: expected 'pending' to be 'resolved'` — where the code's deadline of ten minutes has it fail at its first: with "11 minutes" in digits,
+`two milliseconds before the README's minutes: expected 'rejected' to be 'pending'` [executed 2026-12-03, macOS arm64, each a run]. The table
+stops at `ten`: `NUMBER_WORDS.get('eleven')` is `undefined` and `Number('eleven')` is `NaN`, and `readBy` passes — one place, one value as `String`
+writes it —, so the download is given `NaN` milliseconds and the fake clock is advanced by none. INFRA-117's record says that a word the table
+lacks "is red by the reader's one-number check": so it is where the reader reads the word in more than one place and another place is a number
+(`retries`: `one number where the README states NaN; 2; 2; 2`), and not where the place is one.
+**Done when:** `readBy` refuses a number that is not one — `NaN` — in a message that names the word and the phrasing, and a spec of it is red for
+a word the table lacks in one place and for digits that are none, and green for each word of the table and for digits. The readers that read a
+word: the four of INFRA-117, `aboutAMinute`, and `downloadDeadline` of INFRA-40.
+**Notes:** Red either way today, so no change to the README passes; the message is what is wrong. No product code.
+
+### [ ] INFRA-186 · README's "Debug Examples" says nothing of what it writes to disk: its kept folder, and nothing beside the solution `S`
+**Why:** The review of INFRA-74. README's "Run Examples" says: "A script of the extension is written to a folder of its own in the system's temporary
+folder and removed after: nothing is written into your project — the runner has Python write no bytecode, so no `__pycache__` folder is left beside
+your solution." Its "Debug Examples" says of neither: it says the command runs "the same script", and that nothing goes into `.vscode/launch.json`.
+The script's folder, `<tmp>/leetcode-debug-*`, stays until the next run of the command or the deactivation of the extension (CLAUDE.md's Layout,
+`src/debugExamples.ts`); what is left beside the solution is the same script's doing, measured under a plain `python3` alone (INFRA-74's record).
+**Done when:** README's "Debug Examples" says where its script is written and how long it stays, and what is left beside the solution, in words a
+human ratifies: the second as the same script's doing, with what is not measured said or left out; or a human says the second waits for a real
+debugpy session, and the first alone is written. A README sentence changed is checked by `src/test/unit/readme.test.ts` as far as it reads it.
+**Notes:** Found by the review of INFRA-74, out of its Done when ("the two places"). No product code.
 
 ### [ ] INFRA-178 · The catch-all runs the function the `it` of a reader was given, not the spec the runner holds: a reader's spec marked `.skip` or `.todo` passes as one a title leaves out `S`
 **Why:** The review of INFRA-115. vitest 5.1.2 keeps the function of a spec in a WeakMap of the runner's own, and wraps it when it runs it
@@ -8448,7 +8741,7 @@ strips the two itself, and the item's "skipped, not green" is met by the simulat
 (loop-reviewer): APPROVE, the deviation judged right; should-fix taken (the control's own 10 s, the specs' 30 s, the run with the variable
 recorded, the guard against a folder with a `__pycache__`) (2026-12-02)
 
-### [ ] INFRA-74 · Debug Examples is said to leave no `__pycache__` folder beside the solution on the strength of the shared script: no run under a real debugger holds it `S`
+### [x] INFRA-74 · Debug Examples is said to leave no `__pycache__` folder beside the solution on the strength of the shared script: no run under a real debugger holds it `S`
 **Why:** The review of INFRA-72: the bullet under "Fixed" in CHANGELOG and a clause of CLAUDE.md's Layout say it of both commands; it was measured
 for Run Examples alone, whose suite starts a real `python3` — `debugExamples.test.ts` fakes `startDebugging`. Read, not run: debugpy runs the
 same script, and `debugConfiguration` gives the interpreter no flag and no variable but `PYTHONIOENCODING`.
@@ -8479,6 +8772,28 @@ beside which a plain import writes bytecode, and writes here what the folder hel
 road, to decide: (b), and the by-hand run with it where the human has the Python extension — a word of what the folder held makes the clause
 a measurement, not a reading. **Attempts:** 0 — nothing was built: the blocker is a human's decision and a network outside the loop's.
 **Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** the second way: the record says why no real debugpy session runs here — the Python extension is not in the suite's profile, and debugpy is not fetched (rule 9) —, and the two places say "the same script" where they name both commands. Ready.
+**Done (2026-12-03; the second way, the Decision above):** no real debugpy session runs here, and nothing is fetched to start one (rule 9). The
+suite's profile has no Python extension, which contributes the debugger type `debugpy`, and `debugExamples.test.ts` holds it ("the default finds
+no Python extension in the test profile, which has none"): its specs fake `startDebugging`, and the file starts no interpreter. debugpy's
+adapter, which a spec could start itself, is not in the suite's `python3` (the Read above). New, and measured: the runner started as
+`debugConfiguration` has VS Code start it, its `program`, its `args` (none), its `cwd` and its `env` read from the function, under a plain
+`python3`, on a solution beside which a plain import had just written `__pycache__`, leaves `runner.py` and `solution.py` alone and puts the
+report on the error output. The spec of INFRA-72 is a row of a table of two now, Run Examples's start the other, its assertions as they were
+(`STARTS`, `holdsFolderAfter`, in `src/test/unit/text/pythonReads.test.ts`). [executed, macOS arm64, Python 3.10.20] Mutants: the runner's
+line off (`sys.dont_write_bytecode = False`) red in both rows, the listing holding `__pycache__`; the Debug Examples start given the report as
+an argument, red in its row alone, the error output empty. That the script is the same is the suite's to hold: the script the seam writes is
+`runnerScript(cases, file)`, and the configuration is held whole (`debugExamples.test.ts`, `src/test/unit/debugConfiguration.test.ts`). Not
+measured: what debugpy's own start of the interpreter and of the script leaves beside the solution, in a session by hand or where debugpy is
+installed for the suite's `python3`, here or in CI. The two places: the clause of CLAUDE.md's Layout says what was measured for which command,
+and that Debug Examples runs the same script; the bullet of 1.0.5 stands in a published section, which the loop does not edit (rule 3), so one
+under `## [Unreleased]` says that, and that Debug Examples runs the same script. CLAUDE.md's Testing bullet counts the unit spec's two rows. A
+limit: the row follows the configuration's `cwd` and `env` and would not see a change of them, absolute paths and an environment that already
+holds `PYTHONIOENCODING`; they are `debugConfiguration.test.ts`'s to hold. 93 raw lines for an `S`. Gate on the final tree: check 3591 in 55;
+ext 342 passing, 4 pending, then 1 passing, exit 0 (346 passing, none pending, on the tree before the review's wording; the pending differ from
+run to run, which specs were pending not read); `npx vsce ls` the six. Review (loop-reviewer, foreground: 4.0 min / 90.1k tokens / 41 tool
+uses): APPROVE, no must-fix; three should-fix, all taken (the subject of CLAUDE.md's clause; the words "the same script" in the CHANGELOG's
+bullet; the spec's staged comment, the older wording); four follow-ups: one filed in the lane's inbox (INFRA-186), one the limit above, two
+the human's bullet in the memory (the by-hand debugpy run; whether CI's `python3` has debugpy).
 
 ### [x] INFRA-75 · README's "nothing is written into your project" against an interpreter whose start-up writes into the project: a virtual environment kept inside it `S`
 **Why:** The review of INFRA-72. The runner sets `sys.dont_write_bytecode` in `load()`, after the interpreter's start-up and the script's own
@@ -9722,7 +10037,7 @@ Size: 249 raw lines — BACKLOG.md 110 (this record, the heading, INFRA-70, INFR
 178 as the cut-off iteration left them (`S` was the estimate, and held for those); the resumed one added the sentence in the message and its record.
 Follow-ups: INFRA-70, INFRA-71; INFRA-72, which is not this item's (the red `npm run test:ext` above).
 
-### [ ] INFRA-40 · Three more numbers of the README are the code's, and the README's for none: 10000, 50 characters, ten minutes `S`
+### [x] INFRA-40 · Three more numbers of the README are the code's, and the README's for none: 10000, 50 characters, ten minutes `S`
 **Why:** Found while doing INFRA-35, which listed every line of the README that states a number (`git grep -n -i -E
 "most|hours|minutes|[0-9][0-9][0-9][0-9]" -- README.md`). Three more are the code's, and no spec reads any of them from the README: the
 Troubleshooting row of `LeetCode says it lists` says "this version of the extension reads (10000)" — `PROBLEM_LIST_MAX`,
@@ -9736,6 +10051,37 @@ the most is read whole, and one it counts above is refused at its first page; a 
 one row; a download that ends before the deadline resolves and one that does not rejects (`downloadVSCode`, on a download of the test's
 own) — each seen red on its number changed in the README alone and in the code alone. The third is written in words, "ten": the README
 writes the digits, or the reader has a table of the words.
+**Done:** this commit — three readers more in `READERS` (`src/test/unit/readme.test.ts`), each `unlisted`: `listMax` reads "(10000)" in the
+Troubleshooting row of `LeetCode says it lists` and holds `PROBLEM_LIST_MAX` both ways: a list LeetCode counts at exactly that many comes back
+whole (`leetCodeListing(count)`, a LeetCode of the spec's own, paging `count` problems), and one it counts above is refused at its first page,
+one page asked for, with the row's message; `hintWidth` reads "at most 50 characters" in its two places and holds `ROW_WIDTH` through
+`hintRows`: a hint as wide is one row, one character more is wrapped at its space, a word one wider is cut to the width, a shorter one is one
+row; `downloadDeadline` reads "ten minutes" — the table of words has had `ten` since INFRA-70, so the README keeps its word — and holds the
+module's default deadline through `downloadVSCode` under the fake clock, on a folder and an emitter of the spec's own: a download that ends
+one millisecond short resolves, and one still going at the deadline fails with its message. The deadline itself was nobody's before: the
+Why's "each is held to the code by a spec that states its number by hand" was true of the first two alone — `vscodeDownload.test.ts` tries
+deadlines of its own and holds the probe's `DOWNLOAD_DEADLINE` to the module's constant. README's Contributing sentence names the three
+without their digits; CLAUDE.md's Gotcha and the CHANGELOG say the same. Mutants [executed 2026-12-03, macOS arm64, `npm test --
+src/test/unit/readme.test.ts`, one a run, each restored from the index after, the six on the final spec]: the README alone — (9000), 49
+characters in both places, "nine minutes": `listMax` `promise resolved "[ { questionId: '1', …(4) }, …(9000) ]" instead of rejecting`,
+`hintWidth` `expected [ Array(1) ] to deeply equal [ …(2) ]`, `downloadDeadline` `the download had not failed at the README's minutes:
+expected 'pending' to be 'rejected'`; (11000), 51 characters, "11 minutes" in digits: `LeetCode says it lists 11000 problems, more than
+the 10000 …`, `expected [ …(2) ] to deeply equal [ Array(1) ]`, `two milliseconds before the README's minutes: expected 'rejected' to be
+'pending'`; the code alone — `PROBLEM_LIST_MAX` at 90 pages, `ROW_WIDTH` 49, `downloadDeadlineMs` 540_000: `LeetCode says it lists 10000
+problems, more than the 9000 …`, `expected [ …(2) ] to deeply equal [ Array(1) ]`, `two milliseconds before the README's minutes: expected
+'rejected' to be 'pending'`; at 110 pages, 51 and 660_000: `promise resolved "[ …(10000) ]" instead of rejecting`, `expected [
+Array(1) ] to deeply equal [ …(2) ]`, `the download had not failed at the README's minutes: expected 'pending' to be 'rejected'`. In the
+first four the INFRA-115 spec is red too: it runs their bodies. The cut of a long word slicing `ROW_WIDTH + 1` — the reviewer's, by reading:
+57 passed before the assertion it asked for, `hintWidth` red after it; two README lines broken inside `hintWidth`'s and `downloadDeadline`'s
+phrases: 57 passed, the three patterns reading `\s+`. "Eleven minutes" is no mutant of this item: INFRA-187. Size: 205 raw lines for an `S`, 37
+of them the three items filed in the lane's inbox. Gate: `npm run check` 3594 in 55; `npm run test:ext` on VS Code 1.149.0 342 passing, 4
+pending, then 1 passing, exit 0 — before the review and after it. Review (loop-reviewer, foreground, 7.6 min / 133.5k tokens / 36 tool
+uses; it ran check itself and no mutant): APPROVE, no must-fix; three should-fix, all taken — a mutant's message to be the final spec's
+own, for the one recorded was another number's — "eleven" is no word of the table; the "held by hand" of the Why, true of two numbers
+alone; and the cut of a long word held to the width too. Its three follow-ups are INFRA-187, INFRA-188 and INFRA-189 in the lane's inbox,
+the first from the mutant it asked to see again. Beyond the Done when, to ratify: `listMax` asks one page of the list above the most and
+reads nothing of the row's "No list was kept"; `downloadDeadline` leaves the probe's constant to `vscodeDownload.test.ts`, as its Done
+when names `downloadVSCode` alone. Not run: the floor suite (no file the suite loads changed), CI.
 
 ### [ ] INFRA-39 · No spec of the tree asks VS Code what it shows of the search's fallback: the README's two examples are pinned by hand `S`
 **Why:** Found in the review of INFRA-34a. README's row for "841. Keys" says that VS Code hides a line of the fallback unless it matches what was
@@ -10906,7 +11252,7 @@ lane's line of `scripts/lanes.conf`. A profile whose files `Code.exe`'s helpers 
 names it at the exit instead of throwing (INFRA-146) — read what the run prints.
 **Decision (human, 2026-12-03):** set aside — the user has no Windows machine. No Windows run of the launcher's interrupt is made; closed unmeasured. CI's `windows` job still runs the suite on every push, and a failure there reopens it.
 
-### [ ] INFRA-150 · The keybinding probe piped into `head` ends of EPIPE and leaves its profile `S`
+### [!] INFRA-150 · The keybinding probe piped into `head` ends of EPIPE and leaves its profile `S`
 **Why:** INFRA-146's fourth part, seen: [executed 2026-12-02, macOS arm64, Node v24.22.3] `node scripts/test/keybinding.test.js
 2>&1 | head -3` — `head` left at 5.5 s, and the probe ended at 7.6 s; `ps` found no process of its profile (its handler of `exit`
 sends each instance SIGTERM), and the profile `vsc-kb-*` stayed in the temporary folder. The cause [executed, a Node of its own]: a
@@ -10945,6 +11291,11 @@ is left behind either way.
 process, records it here and marks the item `[x]`.
 **Attempts:** 0 (the build is this commit's; nothing is parked)
 **Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** build it: a failed write of the probe's stdout or stderr is an interrupt, with its unit specs; the `ps` reading of "no process left" is the integrator's after the build lands (its shell may run `ps`). Ready.
+**Status (lane tooling, 2026-12-03, INFRA-159's commit):** `[!]` again, the Decision above standing: the build it asks for was in the tree
+before it — `**Done:**` above is the build's, and `endWhenOutputFails` is in the script with its four specs —, so nothing is left to a
+lane. What is left is the `ps` reading, the integrator's, and `ps` is in no allowlist of the loop; the lane's rule of file order took the
+item as Ready before INFRA-159 and found nothing to build, and left it so for the next lane's session. **Blocked:** as above — unblocked
+when the integrator's `ps` is recorded here and the item is marked `[x]`. **Attempts:** 0.
 
 ### [x] INFRA-151 · A window that asks before it closes: does the interrupt hold the launcher, and is a second emit due? `S`
 **Why:** INFRA-146's second part closed on "a stall was not seen", and its one run built to provoke a stall did not reach its state:
@@ -10981,7 +11332,7 @@ Review: loop-reviewer, foreground: APPROVE, no must-fix; six should-fix, all tak
 says the Done when's own state was not reached, "no prompt shown" marked as read from the exit and not seen, the floor's run named
 as the signal alone, the library's message of the quit run, INFRA-146's wording. Its follow-up is INFRA-159.
 
-### [ ] INFRA-159 · A VS Code whose main process does not take SIGINT: is the launcher held, and is a second emit due? `S`
+### [x] INFRA-159 · A VS Code whose main process does not take SIGINT: is the launcher held, and is a second emit due? `M`
 **Why:** INFRA-146's second part, what INFRA-151 left. The interrupt of a failed output emits SIGINT once (`interruptRun`,
 `src/test/brokenOutput.ts`), and the library's `killTree` runs on a second alone. A window with a dirty file does not hold the
 launcher (INFRA-151); a main process that hangs, or is stopped, would — read, not run: the signal is not taken, VS Code does not
@@ -10998,6 +11349,81 @@ closes it. The deadline's value is that build's to decide; 1.0 to 1.6 s is what 
 **Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** the run is the integrator's: its shell may run `ps` and `kill -STOP`. It stays `[!]` until the integrator records the run here; nothing for a lane to build.
 **Run (integrator, 2026-12-03) [executed, macOS arm64, VS Code 1.149.0, `autonomy` @ `a04ef10` in a throwaway worktree]:** the launcher (`node out/test/runTest.js`) started under a Python driver whose pipe was its stdout and stderr; 12.5 s in, the main process of its VS Code (the one of its profile's eight with no `--type=`, named by `ps`) was given `SIGSTOP`, and the pipe closed. The launcher was still running 90 s later, and all eight processes of the profile were left (the main one in state `T`). After `SIGCONT` and two `SIGINT`s to the launcher, the eight ended and the launcher exited 1 within 6 s — but the profile folder `vscode-test-*` under the temporary folder was left behind. So the read was right: a main process that does not take the signal holds the launcher indefinitely.
 **Decision (integrator, 2026-12-03, on the run):** build the second emit: `interruptRun` emits SIGINT a second time after a deadline (the build picks it, above VS Code's 1.0 to 1.6 s), so the library's `killTree` runs, with a spec of `src/test/unit/brokenOutput.test.ts`; and the profile folder left by such an end is looked at (removed, or named in the message). The integrator repeats the run above once it lands. Ready, for the tooling lane.
+**Done:** this commit — built as decided. `interruptRun` (`src/test/brokenOutput.ts`) emits SIGINT again `forcefulCloseMs` after its
+interrupt where the launcher still runs, and says so on stderr; 5 s, three times the longest close measured on the first signal (1.6 s,
+INFRA-146). It is a second Ctrl+C: the library's `ctrlc2` runs `killTree` with 9, and once VS Code has closed the launcher's status is 1,
+as after the first. Emitted once: a third would find the library's second handler gone, which removes itself. Where nothing listens by
+then, the launcher ends with status 1, as at the first. The timer is `unref`'s: it keeps no process up by itself. A second SIGTERM or
+SIGHUP while VS Code closes is still the library's forceful close at once (INFRA-162). `interruptRun` takes the launcher's time where what
+it is given is none: it is handed on as a callback, and a listener of a signal is called with the signal's name. Specs in
+`src/test/unit/brokenOutput.test.ts`: nine new, and the two older ones of its first group under a fake clock now — a real timer would run
+in the spec's own process —, saying besides that no second signal is due where nothing listened at the first. Under that clock: the two
+signals at the stated time and once, with the line on stderr; after the time it is given; the launcher's time where what it is given is
+none (the review's); the launcher ended with 1 where nothing listens by then; the time above the close measured. In a Node of the spec's
+own — the compiled module, the library's two handlers as its `innerRunTests` binds them, a Node with a helper for VS Code, each ended by
+its stdin's end where the one that started it is gone, the library's own `killTree.sh` —: a VS Code that takes no notice is asked again
+once the time is past and its tree is killed, the launcher ending by itself with status 1 and what its exit removes gone, with the
+control the integrator's run (the second not due for long: the launcher is held, and a watchdog, counted from the signal, ends it); a
+VS Code that closes on the first is asked nothing more; the timer alone keeps no launcher up; and what the second stands on, read in the
+library's source. Red before the build, the spec as it stood then against the source as it stood: 4. [executed 2026-12-03, macOS, Node
+v24.22.3] Eight mutants on the final spec, each restored by `git restore` in the command that ran the file: no second signal (5 red, the
+four of the clock and the Node's; 4 on the spec before the review's row); the timer not `unref`'s (1); one that arms itself again (2); a
+second that ends nothing where nothing listens (1); nothing said on stderr (4, and 3 before that row); a timer after the exit path (1);
+the time at 1.6 s (1); no guard on the time (1, the review's).
+[executed 2026-12-03, macOS arm64, VS Code 1.149.0, a throwaway under vitest since removed: the compiled module around the library's
+own `runTests`, both launches as `src/test/runTest.ts` makes them, each in a profile of the throwaway's own; the real VS Code started
+through a wrapper that named its main process — `$$`, then `exec` —, which the throwaway stopped with SIGSTOP, as `ps` is not the
+loop's; then SIGTERM to the launcher, for with the main process stopped nothing is written that could fail] (A) The first launch, the
+suite 3 s under way: `Closing VS Code gracefully. Press Ctrl+C to force close.`, this module's line on stderr 5.0 s on, `Closing VS Code
+forcefully.`, `Exit code: SIGKILL`; the launcher status 1 5.16 s after the signal, the main process gone. Twice, 5165 and 5163 ms. (B)
+The second launch, its main process stopped 600 ms after it started, before its suite's end: the same three lines, status 1 at 5077 ms;
+that launch's folder and its profile gone, the first launch's profile kept, as every run keeps it. (C) The second launch, its main
+process stopped at its birth: it died of the first SIGINT — `Exit code: SIGINT`, status 1 in 4 ms —, no handler being installed yet: no
+stall. Left by the forceful close, VS Code's own: five `vscode-git-*.sock` in the temporary folder after (A) and (B), none after the
+graceful run between them; and each of the three starts left a folder `vscode-ah-*` there (INFRA-181). The profile folder of the
+integrator's run, `vscode-test-*`, is the first launch's (`profileDir`, kept after every run for the next): left because that run's was a
+throwaway worktree's. Neither removed nor named: it is no leftover of the interrupt. Not read: the helpers of a killed VS Code (`ps`; the
+library's script kills each child first), the launcher's output closed as the integrator had it, Linux, Windows and VS Code 1.74.0. Gate
+on the committed tree: check 3615 in 55; ext on 1.149.0 342 passing, 4 pending, then 1 passing, exit 0; the floor on 1.74.0 343 passing,
+3 pending, then 1 passing, exit 0.
+Not built, and not filed: a real Ctrl+C with the main process stopped holds the launcher still — the library's own road, on which it says
+to press again —; the timer is not cancelled when the launch it was for ends, harmless while the library ends the launcher on every path
+a listener was on, which the last spec pins; a launch in the profile of one killed before it — the two (A) were each in a profile of
+their own. Not measured: the close on Linux, where one slower than 5 s is killed, not asked, with the same status.
+472 raw lines for an `M`, past its ~300 and at rule 8's ~400: the stand-ins, this record and CLAUDE.md's rows, said here for a human.
+**Review:** loop-reviewer, in the foreground, 2026-12-03 (12.9 min, 139.2k tokens, 36 tool uses; it ran the file's spec four times and
+`npm run check`, no mutant and no extension run): APPROVE, no must-fix. Four should-fix, all taken: the control's watchdog counted from
+the signal, and each stand-in ended by its stdin's end where the one that started it is gone — a run cut off before its ready line left
+two Nodes behind; the count of the specs, nine new and two rewritten, where the record said eight; CLAUDE.md's "a second signal" of
+INFRA-152's clause, which is a SIGTERM or SIGHUP; the size, said here. Of its follow-ups one was built in the same commit, the guard on
+the time — were `interruptRun` bound as a listener of a signal, a timer asked for the signal's name would not wait —, with its row and
+its mutant; INFRA-162 got a note on reading what is left without `ps`, and INFRA-181 the sockets of a killed instance. No second pass:
+the fixes are the session's own, with the mutants above run again on the final spec.
+
+### [ ] INFRA-181 · Each VS Code the extension tests start leaves a folder `vscode-ah-*` in the temporary folder `S`
+**Why:** Found doing INFRA-159: [executed 2026-12-03, macOS arm64, VS Code 1.149.0, the throwaway of its record, the temporary folder listed
+before and after] three starts of VS Code, two killed and one closed by itself, left three folders `vscode-ah-<12 hex>`; 1066 stood before.
+None of the launcher's names (`vscode-test-*`, `vscode-ws-*`, `leetcode-ws-*`): the agent host's, by its name, which the log of each
+launch shows starting (`AgentHostStarter`, `agent-host-copilotcli`). Not read: what is in them, and whether a VS Code of the user's own
+leaves them as well. Of a killed instance alone VS Code left sockets too, `vscode-git-*.sock`, five after two (INFRA-159's record).
+**Done when:** what starts the agent host in the test host's window is read, and whether the launcher can keep it from starting — an
+argument, or a setting of the profile it hands VS Code —; if so, it does, with a spec; if not, the item is closed as VS Code's own, with a
+line for a human on the folders standing.
+**Notes:** Filed beside INFRA-159 by the tooling lane, which has no inbox; the integrator routes it.
+
+### [ ] INFRA-190 · Two calls of the download helper in one process share the first one's temporary folder, which that one removes at its end `S`
+**Why:** Review of INFRA-20b. `underDeadline` (`src/test/vscodeDownload.ts`) sets `TMPDIR` to a temporary folder of the run's own for
+the call's duration, and a call that finds `TMPDIR` naming a folder of this process's own (`held`) stages there and manages nothing:
+the launcher makes one call, and the spec of INFRA-20a starts two together. So the holder's end removes the folder with the other
+call's archive in it, and that call stages from there in the folder the runs share — a spec's case alone —; and a `TMPDIR` of the
+user's that happens to be named `download-<this pid>-<six>` makes the first call skip the staging. The review's design: the root read
+once when the outermost call begins, a sibling folder for each call, and `TMPDIR` put back to what the call found where that stands
+and to what the outermost found otherwise — a count kept by the module.
+**Done when:** each call of one process has a temporary folder of its own and removes that alone, whatever order they end in; a spec
+starts three and ends them in each order, and holds `TMPDIR` to what stood before the first; the `held` rule is gone, with its spec;
+no folder of the spec's is left in the machine's temporary folder.
+**Notes:** Filed beside INFRA-181 by the tooling lane, which has no inbox; the integrator routes it. INFRA-20c ports to the probe what
+the launcher's helper is: read this with it.
 
 ### [x] INFRA-152 · SIGTERM or SIGHUP to the launcher ends it and leaves its VS Code: the library answers SIGINT alone `S`
 **Why:** Review of INFRA-146. The launcher handles SIGINT alone: `innerRunTests` binds `ctrlc1` for it, and `interruptRun`
@@ -11133,6 +11559,10 @@ INFRA-152's session: leave it at 1.
 library prints, what is left and the launcher's status are recorded here and in CLAUDE.md's row of `npm run test:ext`.
 **Notes:** Filed beside INFRA-157 by the tooling lane, which has no inbox; the integrator routes it. SIGHUP on Windows, where a console's
 closing generates it and the new listener runs [read, not run], is the Windows job's to read once it runs the suite (INFRA-128).
+**Notes (INFRA-159's session, 2026-12-03):** the forceful close has run with the real VS Code since, by the second SIGINT of INFRA-159
+(its record: `Closing VS Code forcefully.`, `Exit code: SIGKILL`, status 1, the second launch's folder and profile gone). What is left
+can be read without `ps`: a wrapper for the executable — `echo $$`, then `exec` — names the main process, and `process.kill(pid, 0)`
+says whether it lives; the helpers alone need `ps`.
 
 ### [x] INFRA-11 · Dependabot: the ignore rules are tied to nothing (its two reference questions went to INFRA-147) `S`
 **Why:** Review of P2-6, left out of it. (1) `pinned` in `src/test/unit/dependabot.test.ts` is a table of its own: nothing
@@ -11646,7 +12076,7 @@ whether a spec should hold those is for that change to decide. A comment at the 
 233 (this item added one), so trimming the Gotchas is a job of its own. INFRA-15 is not in the infra line of `scripts/lanes.conf` either
 (needs human).
 
-### [ ] INFRA-20 · Two runs that download the same VS Code extract into one folder of the shared `.vscode-test` `M`
+### [x] INFRA-20a · The launcher's download goes into a folder of the run's own and is moved into place once it is complete `M`
 **Why:** Found while doing INFRA-18a, which is why its helper and INFRA-18b's remove no folder under `.vscode-test`.
 @vscode/test-electron extracts into `cachePath/vscode-<platform>-<version>`, starts every attempt by removing that folder, and writes
 `is-complete` when its own extraction ends [read, its `download.js`]. The lanes share `.vscode-test` through a symlink
@@ -11655,13 +12085,187 @@ it into that one folder: each removes what the other wrote, and the first to fin
 still extracting into it, or removing it. The temporary folder has the same gap, smaller: the sweep of INFRA-18 removes every
 `vscode-test-<ms>.zip` that appeared in it since its own call began, another run's archive in progress among them, whose unzip then
 fails and is tried again.
-**Done when:** decided and built: the launcher and the probe hold a lock in the cache folder while one of them downloads and the
-others wait for it within their own deadline, or a download goes into a folder of the run's own and is moved into place once it is
-complete; two runs started together against an empty folder end with one complete install and neither fails; a spec tries the rule
-without a VS Code; INFRA-18's helpers then remove an unmarked folder too, and tell their own archive from another run's.
-**Notes:** Not seen: read from the library and from how the lanes are set up, and no run has caught it. A lock that a killed run
-leaves behind must not block for ever (the pid in it, and a lock whose process is gone counts as stale). Needs its line in
-`scripts/lanes.conf`.
+**Decision (the loop's, 2026-12-03 — INFRA-20's Done when left the road open, "decided and built"; to ratify):** the second road, a folder
+of the run's own. A lock has to be broken once its holder is killed, and two runs that break one stale lock together can each take it:
+no way of files that is exact was found inside an `M` — reading a lock's pid and removing it are two steps, and between them another run's
+lock can be the one removed; every way round it that was read keeps a holder on a grace period. A lock held through a local port is exact,
+the system letting it go with the process, and is not "in the cache folder". A folder of the run's own needs none: the cache's folder of an
+install is put there by one rename, so it exists whole or not at all, and no run waits on another. The cost: runs that start together on one
+build download it twice — the library's retries aside, as many times as there are runs. INFRA-20 was one item and is split here, in place:
+its four ends are 20a's — the rule, the two runs, a spec without a VS Code, an unmarked folder removed —, the archive of one run told from
+another's is 20b's, with what a run that is gone leaves, and the probe's copy is 20c's, which has the same gap.
+**Done when:** `downloadVSCode` (`src/test/vscodeDownload.ts`) asks the library first for the version it resolved — stopped by a reporter of
+its own before the library looks in the cache, removes anything or downloads — and hands it the cache itself only where the cache holds
+that install complete; else the library downloads into a folder of the run's own under the cache and the install is moved into place by
+one rename — another run's install found there complete is kept, and this run's removed with its folder —; two runs started together
+against an empty folder end with one complete install and neither fails; a spec tries the rule without a VS Code, and what the rule
+reads of the library is pinned to the library's source; the folder of the run's own is removed when the call did not finish and on a
+signal, and a folder of that version in the cache that holds no mark — left by the code before this, which extracted into the cache
+— is removed before the install is moved into place; the launcher hands the helper the cache; CLAUDE.md's row and the README say so.
+**Notes:** Not seen: read from the library and from how the lanes are set up, and no run has caught it. `INFRA-20` in `scripts/lanes.conf`
+covers the three slices.
+**Done:** this commit — `downloadVSCode` (`src/test/vscodeDownload.ts`) hands the library a cache path. Asked first with a reporter of the
+helper's (`stopping`), which throws at the library's first report — `ResolvedVersion`, read in its `out/download.js` to come once the version
+is resolved and before the library looks in the cache, removes anything or downloads —; asked again with the cache itself where the cache
+holds a folder named for that version with the library's `is-complete` (`installHeld`: by the suffix alone, no platform named), else with
+`mkdtemp`'s `download-<pid>-…` under the cache, from which `intoPlace` moves the install by one rename. A folder of that name found complete
+is another run's and stays, this run's going with its folder; one without the mark, left by the code before this, is removed first; an answer
+from outside the folder given is refused. The deadline, the signals and the staged archive are `underDeadline` now, around the rule, with one
+option more — `unmarked`, folders removed with the archive when the call did not finish or a signal came: the folder of the run's own. The
+launcher (`src/test/runTest.ts`) names the cache, `<repo>/.vscode-test`, where the library's default is the working directory's. The deadline's
+message says the folder is removed — and that where the library is still writing into it the removal can fail and is named. On the road of the
+cache the library resolves the version anew, its answer being its own (INFRA-179). `src/test/unit/vscodeDownload.test.ts`: the specs of INFRA-18
+and INFRA-21 try `underDeadline`, as before; 16 more try the rule without a VS Code, on a stand-in for the library — an install held complete:
+the cache itself, twice, the first call stopped; none held: stopped at the version, a folder of the run's own under the cache, the install
+moved and the folder gone; the cache folder made where there was none; two runs started together against an empty folder: one install, both
+answered, neither failing; another run's install kept and this run's gone; a folder without the mark removed; the folder of the run's own
+removed past the deadline, by the library's own failure and on each of the three signals; an answer from outside refused; the folder the run
+gave refused as the answer, the cache keeping what it holds; a folder that ends in the version and holds the mark, but is not named as the
+library names an install, ignored; a removal of the folder of the run's own that fails, named, and the deadline's error thrown all the same; a
+library naming no version answered as before; the library's own failure thrown, asked once — and one reads in the library what the rule stands
+on: the first report and what precedes it, in `download` and in the functions it asks for the version; the version as `Version.toString()`
+beside the folder's name by `version.id`; the mark's name and when it is written; the removal before each download; the folder's name; the
+executable under it. Red before the rule was built: 23 of 28 [the cut-off session, on its spec]; red first on the final spec, the two sources
+as committed: 26 of 32 [executed 2026-12-03, the session that finished the item]. [executed, the same session, on the final spec] 18 mutants,
+each red: no stopping reporter handed (11 red) and none thrown (11); no version read from the report (10); the folder of the run's own whatever
+the cache holds (1); an install held without the mark (1); an install known by the suffix of the version alone (1 — the review's); no rename
+(5); a failed rename thrown though another run's install is there (2) — the rename does fail on macOS against a folder that is not empty —;
+the unmarked folder left (1); the empty name alone not refused (1 — the review's, which read it green on the spec before); no refusal of an
+answer from outside (2); the folder not among `unmarked` (6); `underDeadline` removing nothing of `unmarked` (6); the library's own failure
+swallowed (1); the first call's answer not taken (1); the folder left after the move (5); the cache folder not made (2); the library's answer
+returned for the cache's path (6 — the review's control). Before the review's three specs and two pins the cut-off session counted, for the
+like mutants, 8, 8, 1, 1, 4, 2, 1, 4, 4, 7, 1, 1, 4, 1 and 1.
+[executed 2026-12-03, macOS arm64, @vscode/test-electron 3.1.0, by a throwaway spec since the shared cache was not to be emptied] The library
+itself, through the rule: two `downloadVSCode` calls started together for 1.74.0 against an empty cache under the temporary folder — each
+asked twice, the cache itself first and a `download-<pid>-…` folder then — answered in 64 s with the same executable in the cache, the cache
+holding `vscode-darwin-arm64-1.74.0` alone, 1086 files, whose `bin/code --version` printed `1.74.0 / 5235c6bb189b60b01b1f49062f4ffa42384f8c91 /
+arm64`; asked again, both were answered from the cache in 4 ms, four calls, each with the cache itself. `npm run test:ext` on the shared
+cache as it was: `Validated version: 1.149.0`, `Found existing install in …/.vscode-test/vscode-darwin-arm64-1.149.0`, no download, 336
+passing, 4 pending, then 1 passing, exit 0; the floor the same on 1.74.0: 337 passing, 3 pending, then 1 passing, exit 0. [executed
+2026-12-03, macOS arm64, the session that finished the item] On the tree as the cut-off left it: check 3384 in 54; ext 340 passing, then
+1 passing, exit 0. On the final tree: check 3387 in 54; ext on the shared cache 340 passing, none pending, then 1 passing, exit 0; the floor
+on 1.74.0 340 passing, then 1 passing, exit 0; `npx vsce ls` the six.
+Not run: the launcher itself on a cold cache (the folder is the lanes'); Linux and Windows — a rename over a folder that is not empty is
+refused there too, as read (INFRA-180); a run of the code before this beside one after it, in the window in which a folder without the mark
+is removed from the cache — the probe's copy of the helper is that code until INFRA-20c.
+[executed 2026-12-03, macOS arm64, a throwaway spec since removed, a stand-in for the library's `unzip` — the review's reading, run] The
+removal of the folder of the run's own is not sure while the library writes into it: a zip of 3000 files in 50 folders, `unzip -q <zip> -d
+<folder>/vscode-…` spawned as the library spawns it, with `stdio: 'pipe'`; once 21 of the 50 folders were there, `rmSync(folder, { recursive:
+true, force: true })` — and it failed `ENOTEMPTY`, unzip having written into the folder again between its emptying and its removal. unzip went
+on, warning that it could not set the times of folders gone, exited 1, and left 29 folders there, without the mark. So it is on the deadline —
+the launcher exits after its report —, on `kill -TERM` of the launcher alone and on a failed output: the folder is named (`left …: remove it
+by hand`) and the child writes on until it ends; a Ctrl+C at a terminal takes the child too, it being the group's signal [read, not run].
+INFRA-20b's sweep is what removes what is left. Read, not run: a version the library reports with a suffix — `x.y.z-unreleased`,
+`insiders` — names no folder for `installHeld`, the folder being named by `version.id`, so it is downloaded into the folder of the run's own
+at every run and kept or lost by the rename; the launcher asks for neither. An install is known by the suffix of the version alone, no
+platform named: a complete folder of another platform would hand the library the cache, which then downloads this platform's build into it,
+as before INFRA-20a. The stage test of the reporter is pinned by no spec: a first report of another stage carries no `version` in the library
+read.
+**Left to a hand:** a VS Code 1.74.0 may be left running from a folder of the system's temporary folder — a first throwaway asked the app's
+own binary for `--version`, which on macOS shows a window instead of printing, and blocked; the task was stopped by the harness, and `ps` and
+`pkill` are denied to the loop. The throwaway removed two folders `vscode-download-*` of the temporary folder older than ten minutes: one of
+that run, the other's run not known.
+676 raw lines for an `M` — the cut-off session's count was about 540 —, past the ~400: the helper's comments, the spec's stand-in for the
+library and this record, said here for a human to read.
+**Review:** loop-reviewer, in the foreground, 2026-12-03 (8.4 min, 138.6k tokens, 27 tool uses; it ran the file's spec and `npm run check`, no
+mutant and no extension run): APPROVE, no must-fix. Eight should-fix: seven taken — a spec for the refusal of an empty name (the folder given as
+the answer, under whose mutant the cache itself was removed); one for the name of an install; the two pins of the library, `toString()` beside
+`version.id` and the functions `download` asks for the version; "answers at once" out of the helper's doc comment, the road of the cache as it
+is; "a folder under `.vscode-test`" for the cache's own folder of the install; the message of the deadline and CLAUDE.md's row qualified by the
+run above, and INFRA-20b's Why given that road; the size counted again —, and one not built, filed INFRA-180: a retry of the rename and of the
+removal for Windows. Its last, mutants green and harmless: one taken, the name of an install; the stage test of the reporter left as said
+above. No second pass: the fixes are the session's own, with the mutants above.
+
+### [x] INFRA-20b · The download's helpers tell their own archive from another run's, and remove what a run that is gone left `M`
+**Why:** INFRA-20a lets two runs download at once by design, so the sweep of INFRA-18 — every `vscode-test-<n>.zip` that appeared in the
+temporary folder since its own call began — now meets another run's archive in progress more often than before: it removes it, that run's unzip
+fails, and the library tries again. The library names the archive by the time of its making alone, so a run cannot tell its own by the name.
+And a run killed with SIGKILL leaves its folder under the cache for ever: before INFRA-20a the library removed the unmarked folder of the cache
+before its next download of that version, and now nothing removes the folder of the run's own. Not by SIGKILL alone [executed 2026-12-03,
+macOS, INFRA-20a's record]: the library's `unzip`, a child, goes on writing into the folder of the run while the helper removes it, the removal
+fails `ENOTEMPTY`, and the folder stays with a part of the install in it — after the deadline, a `kill -TERM` of the launcher alone and a
+failed output alike; a spec of INFRA-20a pins that the failure is named. CI's save of the cache would keep such a folder beside the build.
+**Done when:** the library stages its archive in a temporary folder of the run's own — `TMPDIR`, for the call's duration, which
+`os.tmpdir()` reads as the library calls it; not run on Windows, where it stages none —, removed whole, so that another run's archive in the
+temporary folder the runs share is not touched; the folders a run that is gone left — the pid is in the folder's name — are removed from the
+cache and from the temporary folder by the next run; a spec tries each without a VS Code; the message of the deadline says what is removed.
+**Done:** this commit — the library stages its archive in a temporary folder of the run's own. `underDeadline` (`src/test/vscodeDownload.ts`)
+makes one under `tmp` — the system's temporary folder by default —, `mkdtemp`'s `download-<pid>-…`, and for the call's duration `TMPDIR`
+names it, which `os.tmpdir()` reads at each call [executed 2026-12-03, Node v24.18.0, macOS: set twice and read twice, and `/tmp` once
+deleted]. The folder goes whole when the call is over — after a download that finished, by the library's own failure, past the deadline
+and on each of the three signals —, and `TMPDIR` is what it was: as it was written, and unset where it was not. INFRA-18's sweep by name
+is gone: nothing of the launcher looks in the folder the runs share. The folders of the runs that are gone — `download-<pid>-` and six
+letters and digits, under the cache and under the temporary folder — are removed before each call where no process has the number
+(`process.kill(pid, 0)`; `EPERM` is a process there, not this one's to signal): from the cache by `downloadVSCode`, from the temporary
+folder by `underDeadline`. The message of the deadline says what is removed: the archive with the folder of the run's own, that folder
+empty where the library stages none, the folder under `.vscode-test`, and what is left of it by the next run. README and two rows of
+CLAUDE.md say so. The probe's copy of the helper is INFRA-20c's, and sweeps by name until then.
+**Specs** (`src/test/unit/vscodeDownload.test.ts`): eight new; INFRA-18's and INFRA-21's stand-ins stage where the library does, in
+`tmpdir()` as it is read then, and the message's two pinned sentences are changed with it; four of them read `TMPDIR` after a call that
+did not finish, at their own line. INFRA-20a's group gives the launcher's call, which names no temporary folder, a machine's of the
+spec's own (`beforeEach` sets `TMPDIR`): without it each of its fifteen calls staged in this machine's temporary folder and swept it —
+the review's. The helper was written before its specs this time, so the red is the mutants', each restored after: INFRA-18's sweep by
+name back in `tmp` — 5 red, another run's archive among them; the code as it was —; `TMPDIR` not set — 5 —; not put back when the
+call is over — 32, the worker's temporary folder gone after the first call —; not put back when the call did not finish alone — the
+four, each at its line —; not put back before the end on a signal — 28 —; the folder kept after a download that finished — 4 —; kept
+when the call did not finish — 10 —; a second call of one process given a folder of its own — 18, from the two runs INFRA-20a starts
+together —; `removeGone` not called on the temporary folder — 2 — and on the cache — 1 —; the living taken for the gone — 2 —; the name
+read by its prefix alone — 1 —; `EPERM` read as gone — 1 —; the folder under the cache not named with the pid — 1 —; `TMPDIR` put back
+over what another set it to — 1.
+[executed 2026-12-03, macOS arm64, @vscode/test-electron 3.1.0, a throwaway spec since removed, its cache a folder of its own under the
+temporary folder, removed after] The library itself through the helper, 1.74.0 asked for, four runs: in the last the archive was first
+seen 1255 ms after the start in `<the temporary folder>/download-<pid>-…/vscode-test-<ms>.zip` and grew to 123,893,025 bytes; the call
+answered in 18.7 s with the executable under the cache, which held `vscode-darwin-arm64-1.74.0` alone; the folder the runs share held
+no archive of the library's naming and no folder of a run after the call, and `TMPDIR` was what it had been. The three before said the
+same of the path (16.8 s, 17.1 s, and a first of 32.5 s whole). Unlooked, the sweep once: the mutant that kept the folder after a
+download that finished left one per call of INFRA-20a's specs in this machine's temporary folder, and the throwaway's last two runs
+found none; a `vscode-test-1.zip` of 16 bytes that the mutant which set no `TMPDIR` left in the shared folder was read and removed.
+Not run: Windows — the library stages none there and `os.tmpdir()` reads `TEMP`; `process.kill(pid, 0)` is Node's as read, and the
+review reads libuv's `uv_kill` there as answering `ESRCH` where it may not open the process, so a process of another account's would
+read as gone; the six of `mkdtemp` are libuv's on every platform as read —; Linux's Node 22, where the spec reads `os.tmpdir()` in CI;
+the launcher itself on a cold cache, as INFRA-20a's; a run that is gone by a real kill. **Left open:** past the deadline `TMPDIR` is
+what it was at once, and the library's call goes on until the launcher exits at its report: an archive the library stages from there,
+asked again, is in the folder the runs share, under its own name, and nothing removes it — not seen; the review's way is not to put
+`TMPDIR` back on that road, so that a library asked again stages nowhere and fails at once — a human's call. Two calls of one process
+— a spec's; the launcher makes one — stage in the first one's folder, which the holder removes when it ends (INFRA-190). A number the
+system gives to a new process keeps a gone run's folder until that process ends, and a folder of another program's so named would go.
+578 raw lines for an `M` — the heading said `S` —: the spec's 348 among them, and BACKLOG's 64.
+Gate on the committed tree: check 3623 in 55; ext 342 passing, 4 pending, then 1 passing, exit 0; the floor not run (no suite source
+changed).
+**Review:** loop-reviewer, in the foreground, 2026-12-03 (6.9 min, 125.9k tokens, 25 tool uses; it ran the file's spec and
+`npm run check`, no mutant and no extension run): APPROVE, no must-fix. Three should-fix, all taken — INFRA-20a's group staging in the
+machine's temporary folder; `TMPDIR` read after a call that did not finish by the cascade alone, four specs given the reading at their
+own line, and the mutant of that road run; the heading's `S` for an `M`. Three follow-ups: INFRA-190 filed (two calls of one process);
+the Windows reading of `uv_kill`, in Not run; `TMPDIR` on the road of the deadline, a human's call in Left open.
+
+### [ ] INFRA-20c · The probe's copy of the download gets INFRA-20a's rule and INFRA-20b's `M`
+**Why:** `downloadVSCode` in `scripts/test/keybinding.test.js` is a second copy of the launcher's helper, written before INFRA-20a: the probe
+extracts into the cache the lanes share, beside the launcher, and its sweep of INFRA-18 is the one INFRA-20b names.
+**Done when:** the probe's `downloadVSCode` does what the launcher's does since INFRA-20a and INFRA-20b, its specs in
+`src/test/unit/keybindingProbe.test.ts` with them; the message of its deadline says what is removed; CLAUDE.md's row of the probe says so.
+Needs INFRA-20a and INFRA-20b.
+
+### [ ] INFRA-179 · On the road of the cache the library resolves the version anew: the version the first call resolved is not handed on `S`
+**Why:** INFRA-20a asks the library first for the version it resolved and, where the cache holds that install complete, asks it again with the
+cache itself — and no version. On that second call the library resolves the version again (`fetchTargetInferredVersion`, its `out/download.js`):
+by the update service's answer, kept from the first call where it answered (`onceWithoutRejections`, `out/util.js`), or asked for again where it
+did not — a second wait of 15 s where the service stays unreachable —, and else by the newest folder of the cache, marked or not
+(`fallbackToLocalEntries`). So a run that may answer from the cache waits for the service twice; and one that resolved by the fallback while the
+cache holds a newer folder without the mark downloads into the cache itself, the road before INFRA-20a with its race. INFRA-20a's review read
+it; not run. The floor run gives its version and is not on this road.
+**Done when:** `DownloadWhere` carries the version the first call resolved, and the second call is asked with it and the cache: the library
+looks for the folder of that version alone and asks the service for nothing where it is there (its `else if (inputVersion)`); a spec tries it
+without a VS Code, and that branch is pinned to the library's source; INFRA-20a's record and the helper's doc comment say the road is closed.
+
+### [!] INFRA-180 · The rename into place on a cold cache of the `windows` job: its first result is a human's to read `S`
+**Why:** INFRA-20a moves an install into place by one rename and removes a folder without the mark before it, one try each (`intoPlace`,
+`src/test/vscodeDownload.ts`). On Windows the rename of a folder just written can fail for a moment — `EPERM` or `EBUSY` while another program
+holds a file of it open, as an antivirus does [as remembered, not run] —; nothing was run on Windows (the user has no machine, and CI's job
+`windows` covers it), and a failure there ends the run after the build's download.
+**Done when:** the `windows` job's first run on a cold cache after INFRA-20a is read: green — the item closes with the run's number; red at the
+rename by `EPERM` or `EBUSY` — a bounded retry of the rename and of the removal is built, a spec for each, and the launcher's message names
+what is left.
+**Blocked:** a human's push and reading of that run — unblocked when its log is in this record. **Attempts:** 0 — nothing was built.
 
 ### [x] INFRA-21 · An interrupt during a download leaves what it staged `S`
 **Why:** Found while doing INFRA-18a. The deadline of INFRA-18 removes the archive a failed download staged; an interrupt does not.
@@ -13570,12 +14174,39 @@ red once and reverted: a case's `runs` renamed (the default it named is listed);
 `src/refreshList.ts` (listed). Review (loop-reviewer): APPROVE; should-fix taken (a `const` arrow named, `?` refused, quoted keys read).
 Two defaults of one message function in one function are one key, by design (2026-12-02)
 
-### [ ] P2-38 · CLAUDE.md is past its own 200-line note `S`
+### [x] P2-38 · CLAUDE.md is past its own 200-line note `S`
 **Decision (human, 2026-11-30):** move the Gotchas section into a file of its own that CLAUDE.md points to; the 200-line note stays. Do not touch "Autonomy rules".
 **Why:** Review of P1-9d. Line 3 of `CLAUDE.md` says "keep this file under 200 lines. Detail belongs in BACKLOG.md."; at `fc3cc24`
 the file has 228 lines, and each slice's "Done when" adds to its Layout, Data flow or Gotchas (P1-9d adds nine).
 **Done when:** a human decides — raise or drop the note, or move the Gotchas into a file of their own that `CLAUDE.md` points to —
 and the file or the note is changed to match. The loop only proposes: it changes neither the note nor "Autonomy rules".
+**Done:** this commit — the human's decision, carried out: the Gotchas are `GOTCHAS.md`, beside `CLAUDE.md`, the list moved bullet for
+bullet (37 bullets, 428 lines) under its heading, `# Gotchas (verified 2026-11-28)`, and four lines that say where the list was and where
+a new one goes. `CLAUDE.md` keeps a `## Gotchas` heading, the pointer alone: it imports the file, `@GOTCHAS.md`, which Claude Code reads
+outside code spans and blocks [read 2026-12-03: docs.claude.com/docs/en/claude-code/memory, "CLAUDE.md imports"; that a session's context
+then holds the list was not read from this session], and it says that where the list is not so loaded the file is read before a spec is
+written or an extension run is read. The note of line 3 and "Autonomy rules" are untouched. `CLAUDE.md` went from 953 lines and 157,546
+bytes to 533 and 102,935: past the note still, 99,486 of them in the 490 lines before the pointer. `.vscodeignore` keeps the file out
+of the package, with its `**/` twin (INFRA-145), and `manifest.test.ts` names the file among the docs kept out.
+`src/test/unit/claudeMd.test.ts` (7 specs): the heading is there and imports the file outside code spans and backtick fences; the file is
+at the root, its first line the heading the section had, with its 37 bullets as the list was moved, or more; no bullet is under the
+heading; four readings on text of the spec itself. Red first 3. Mutants, each restored by `git restore` or `git mv` in the command that
+ran the spec: the import dropped, 1 red; the import in a code span, 1; a bullet under the pointer, 1; the file renamed away, 1; the
+heading retitled, 2; the file's first line changed, 1; the two lines of `.vscodeignore` removed, 2 red in `manifest.test.ts`
+(`GOTCHAS.md` among the listed, and not in the spec's list). The move, by git: `git diff --numstat HEAD~1:CLAUDE.md HEAD:GOTCHAS.md`,
+read at this commit, is `5 523`, three hunks (line 1; lines 3 to 491 against the four lines; lines 921 to 953) and none among the
+bullets;
+`git diff -U0 HEAD~1 HEAD -- CLAUDE.md` has three: the row of the Layout, the heading, the 428 lines against the pointer's six.
+SIZE 999 raw lines for an `S`, `L` by its lines, past the ~400 by OVER: 864 are the move, the list typed twice through `Edit` (the rule of
+the Gotchas, copy via Read → Edit), which no allowlisted command cuts. **To ratify: the name of the file; that the pointer is an
+import, so every session's context holds the list as it did — to have it read on demand alone, drop the `@`.** For the integrator: a
+lane that changes a bullet of the old section in `CLAUDE.md` before this is merged into it meets a conflict, the bullet being deleted
+here; its new text goes into `GOTCHAS.md`, at its bullet. At this commit `autonomy` (`d21115d`) holds eight such hunks, at the old lines
+612, 622 (a bullet added), 724, 731, 737, 753, 862 and 878.
+Review (loop-reviewer): APPROVE, no must-fix. Should-fix taken: the floor of the spec's bullets 30 to 37, so that a bullet lost is red, and
+the eight hunks named above; a follow-up of its taken here in one line, `manifest.test.ts` naming the file among the docs kept out.
+Not taken, by its reading too: the spec strips fences of backticks alone, so a fence of tildes or an indented code block put around
+the import would not be seen — over-engineering for a pointer of six lines.
 
 ### [x] P2-44 · Two suite files hold a list of the test's own `S`
 **Why:** P1-9f. `FakeList` (`src/test/suite/pickProblem.test.ts`) and `TestList` (`src/test/suite/newFile.test.ts`) are the

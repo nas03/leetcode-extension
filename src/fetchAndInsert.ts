@@ -76,13 +76,61 @@ export const noEditorMessage = 'No active editor found. Please open a file first
 const editRejectedMessage = 'Could not insert the problem: the file that was active when you ran the command did not take it. Open that file and run the command again.';
 
 /**
- * Whether a tab of some group shows `document` as a text editor: whether the user still has it open. A diff editor's tab is not one, so
- * a file open in a diff editor alone reads as closed (BACKLOG P2-197).
+ * Whether a tab of some group shows `document` as a text editor: whether the user still has it open. A diff editor's tab is not one: a file
+ * open in a diff editor alone is `diffTabOf`'s (BACKLOG P2-197).
  */
 function hasTab(document: vscode.TextDocument): boolean {
   const uri = document.uri.toString();
   return vscode.window.tabGroups.all.some((group) => group.tabs.some((tab) =>
     tab.input instanceof vscode.TabInputText && tab.input.uri.toString() === uri));
+}
+
+/** A diff editor's tab as `diffShownAgain` asks VS Code for it: its two URIs, its label and the group it is in. */
+interface DiffTab {
+  original: vscode.Uri;
+  modified: vscode.Uri;
+  label: string;
+  viewColumn: vscode.ViewColumn;
+}
+
+/**
+ * The tab that holds `document` as a side of a diff editor — either side, as P2-198's decision counts them —, for a file no text editor's
+ * tab shows: one the user has open in a diff editor alone. `undefined` when none does.
+ */
+function diffTabOf(document: vscode.TextDocument): DiffTab | undefined {
+  const uri = document.uri.toString();
+  for (const group of vscode.window.tabGroups.all) {
+    for (const tab of group.tabs) {
+      const input = tab.input;
+      if (input instanceof vscode.TabInputTextDiff && (input.original.toString() === uri || input.modified.toString() === uri)) {
+        return { original: input.original, modified: input.modified, label: tab.label, viewColumn: group.viewColumn };
+      }
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The editor of the file's side once the diff editor it is open in alone is shown again (BACKLOG P2-197, a human's decision: a diff's tab
+ * that holds the file counts as the file being open, and the seam shows that diff again and inserts into the file's side). Shown again by
+ * VS Code's own command `vscode.diff`, with the diff's two URIs and its label, in the group its tab is in — read from the tab, as a side's
+ * `viewColumn` is `undefined` —: [executed 2026-12-03, VS Code 1.74.0 and 1.149.0, a file on disk] the diff's one tab is shown in front of
+ * that group, no second one opens, and the side is among the visible editors when the command answers — as an editor of its own, not the
+ * one the command read. The focus as for a text editor shown again, the diff's group standing for the file's (P2-185, P2-180): taken when
+ * VS Code's active editor is a file of that group, else not. The rule's limits carry over (BACKLOG P2-190, P2-191), and a side of another
+ * diff that is the active editor has no column, so it is no file of any group. `undefined` when no diff editor holds the document, when VS
+ * Code does not show it again, and when the command is refused.
+ */
+async function diffShownAgain(editor: vscode.TextEditor): Promise<vscode.TextEditor | undefined> {
+  const diff = diffTabOf(editor.document);
+  if (diff === undefined) {
+    return undefined;
+  }
+  // `Thenable` has no `catch`
+  return vscode.commands.executeCommand('vscode.diff', diff.original, diff.modified, diff.label, {
+    viewColumn: diff.viewColumn,
+    preserveFocus: vscode.window.activeTextEditor?.viewColumn !== diff.viewColumn,
+  }).then(() => vscode.window.visibleTextEditors.find((visible) => visible.document === editor.document), () => undefined);
 }
 
 /**
@@ -94,7 +142,9 @@ function hasTab(document: vscode.TextDocument): boolean {
  * in — with the focus when VS Code's active editor is a file of that group, else without taking the focus (P2-185, P2-180) —;
  * undefined when the document was closed, or when VS Code does not show it again. Still open is both:
  * `vscode.workspace.textDocuments` holds the document — it holds a hidden one and no
- * longer a closed untitled one [executed 2026-11-29, VS Code 1.74.0 and 1.148.0] — and a tab shows it. The tab is asked too because
+ * longer a closed untitled one [executed 2026-11-29, VS Code 1.74.0 and 1.148.0] — and a tab shows it: a text editor's, or a
+ * diff editor's that holds the document as either side, which is then what is shown again, in the group its tab is in (`diffShownAgain`;
+ * BACKLOG P2-197, a human's decision). The tab is asked too because
  * VS Code may keep the document of a file on disk after its tab was closed, and such a file is not opened again.
  */
 async function editorShowing(editor: vscode.TextEditor): Promise<vscode.TextEditor | undefined> {
@@ -107,8 +157,13 @@ async function editorShowing(editor: vscode.TextEditor): Promise<vscode.TextEdit
   if (visibleElsewhere !== undefined) {
     return visibleElsewhere;
   }
-  if (!vscode.workspace.textDocuments.includes(editor.document) || !hasTab(editor.document)) {
+  if (!vscode.workspace.textDocuments.includes(editor.document)) {
     return undefined;
+  }
+  if (!hasTab(editor.document)) {
+    // Open in a diff editor alone, hidden behind another file of its group (BACKLOG P2-197, a human's decision): the diff is shown again and
+    // its side takes the problem, or no diff editor holds the document and nothing does
+    return diffShownAgain(editor);
   }
   // Shown again in front of its own group, over what is in front there. Over the file of that group that has the focus, the file shown again
   // takes the focus: a key typed afterwards goes into the file with the problem, as before P2-180 (P2-185, a human's decision). That file
@@ -136,7 +191,7 @@ async function editorShowing(editor: vscode.TextEditor): Promise<vscode.TextEdit
  * before anything is fetched. When another file was shown in front of the editor's while LeetCode answered, the problem goes into the
  * editor that shows its document: the one in another group when the document is shown there — as either side of a diff editor too, in
  * that group or in the file's own (P2-186, P2-198) —, else the one that shows it again in its
- * own group, in front: with the focus when VS Code's active editor is a file of that group, otherwise without taking it (`editorShowing`;
+ * own group, in front — the diff editor it is open in alone, where that is so (P2-197) —: with the focus when VS Code's active editor is a file of that group, otherwise without taking it (`editorShowing`;
  * BACKLOG P2-41, P2-180, P2-185). An edit VS Code refuses — the document changed between the seam's read and it, by a keystroke —
  * is tried once more on the document as it is then, the place read anew (BACKLOG P2-188) — unless the first would have replaced the comments
  * and the second would not, when nothing is written (BACKLOG P2-203). A failed fetch is reported as an error message,

@@ -194,6 +194,67 @@ function diffInFront(original: vscode.TextDocument, modified: vscode.TextDocumen
     return sides.length === 2 && sides.every((side) => side.viewColumn === undefined);
 }
 
+/**
+ * The tabs that show `document` as a text editor's — a `TabInputText` —, in any group (BACKLOG P2-197).
+ */
+function textTabsOf(document: vscode.TextDocument): vscode.Tab[] {
+    const uri = document.uri.toString();
+    return vscode.window.tabGroups.all.flatMap((group) => [...group.tabs]).filter((tab) =>
+        tab.input instanceof vscode.TabInputText && tab.input.uri.toString() === uri);
+}
+
+/**
+ * The tabs of diff editors that hold `document` as either side — a `TabInputTextDiff` —, in any group: the file's only tab when it is open in
+ * a diff editor alone (BACKLOG P2-197).
+ */
+function diffTabsOf(document: vscode.TextDocument): vscode.Tab[] {
+    const uri = document.uri.toString();
+    return vscode.window.tabGroups.all.flatMap((group) => [...group.tabs]).filter((tab) =>
+        tab.input instanceof vscode.TabInputTextDiff && (tab.input.original.toString() === uri || tab.input.modified.toString() === uri));
+}
+
+/** What `openDiffAlone` leaves. */
+interface DiffAlone {
+    /** The folder of the two files: removed once the spec is done (`closeDiffAlone`). */
+    folder: string;
+    document: vscode.TextDocument;
+    /** The diff's other side, a file the specs hold unchanged. */
+    original: vscode.TextDocument;
+    /** The editor a command reads when it runs in the diff: the file as the side with the changes. */
+    side: vscode.TextEditor;
+    /** The column of the group the diff is in. */
+    column: vscode.ViewColumn | undefined;
+}
+
+/**
+ * The file of BACKLOG P2-197: a file on disk, open in a diff editor alone — as the side with the changes, with no text tab of its own —, in the
+ * group that is active. An untitled document cannot be had so: its text tab keeps it alive, and closing that tab with the diff open closes the
+ * document [executed 2026-12-03, VS Code 1.74.0 and 1.149.0]. The diff is opened by VS Code's own command `vscode.diff`, as in the specs of
+ * BACKLOG P2-186, and waited for as there.
+ */
+async function openDiffAlone(): Promise<DiffAlone> {
+    const folder = await mkdtemp(path.join(os.tmpdir(), 'leetcode-diff-'));
+    const file = path.join(folder, 'solution.py');
+    const before = path.join(folder, 'before.py');
+    await writeFile(file, 'x = 1\n');
+    await writeFile(before, 'before\n');
+    const document = await vscode.workspace.openTextDocument(vscode.Uri.file(file));
+    const original = await vscode.workspace.openTextDocument(vscode.Uri.file(before));
+    await vscode.commands.executeCommand('vscode.diff', original.uri, document.uri, 'the file');
+    await until(() => diffInFront(original, document), 'the diff is in front');
+    const side = vscode.window.visibleTextEditors.find((visible) => visible.document === document);
+    assert.ok(side !== undefined, 'the file is the diff\'s modified side');
+    assert.strictEqual(vscode.window.activeTextEditor, side, 'the file\'s side is the active editor');
+    assert.deepStrictEqual(textTabsOf(document), [], 'the file has no text tab of its own');
+    return { folder, document, original, side, column: diffGroupColumn(document) };
+}
+
+/** Closes what `openDiffAlone` left open and removes its folder. */
+async function closeDiffAlone(folder: string): Promise<void> {
+    await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+    await rm(folder, { recursive: true, force: true });
+}
+
 function pause(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -654,6 +715,49 @@ suite('fetchAndInsert', () => {
         assert.strictEqual(vscode.window.activeTextEditor?.document, modified);
         assert.deepStrictEqual(shown.fetched, [selection]);
         assert.deepStrictEqual(shown.information, ['Successfully fetched problem: Binary Tree Inorder Traversal (Easy)']);
+    });
+
+    // BACKLOG P2-197 (decided by a human, 2026-12-02): a diff's tab that holds the file counts as the file being open, as P2-198's decision
+    // counts either side. A file open in a diff editor alone — no text tab of its own — and hidden behind another file meanwhile: the seam
+    // shows that diff again, and the problem goes into the file's side. Up to it `hasTab` asked for a text tab alone, and the file was
+    // reported as one that "did not take it", although `vscode.workspace.textDocuments` still held it [executed 2026-12-01, VS Code 1.74.0
+    // and 1.148.0]; red at that message before the seam was changed [executed 2026-12-03, 1.149.0]. The diff is shown again by VS Code's own
+    // command `vscode.diff`, with the diff's URIs and the options of a show (`src/fetchAndInsert.ts`): its one tab is shown in front of the
+    // group it is in, no second one opens, and the file's side is then an editor of its own — not the editor the command read
+    // [executed 2026-12-03, both versions]
+    test('open in a diff editor alone and hidden behind another file meanwhile: the diff is shown again and the file takes the problem there, as its side, and the diff\'s other side does not', async () => {
+        const { folder, document, original, side, column } = await openDiffAlone();
+        try {
+            const other = await openUntitled('python', 'other\n');
+            const shown = nothingShown();
+
+            await fetchAndInsert(side, selection, fetchedMeanwhile(shown, async () => {
+                // Another file in front of the diff's group: the diff is hidden
+                await vscode.window.showTextDocument(other);
+                // The premises: the side read is hidden; the file is open still, shown by no editor, its one tab the diff's
+                assert.ok(!vscode.window.visibleTextEditors.some((visible) => visible.document === document), 'the side read is hidden');
+                assert.ok(vscode.workspace.textDocuments.includes(document), 'the file is open');
+                assert.deepStrictEqual(textTabsOf(document), [], 'the file has no text tab of its own');
+                assert.strictEqual(diffTabsOf(document).length, 1, 'the diff\'s tab is the file\'s one');
+            }));
+
+            assert.deepStrictEqual(shown.errors, []);
+            assert.strictEqual(document.getText(), [...problemLines, 'x = 1', ''].join('\n'));
+            // The diff's other side is another document, and got nothing; so did the other file
+            assert.strictEqual(original.getText(), 'before\n');
+            assert.strictEqual(other.getText(), 'other\n');
+            // The diff is in front of its group again — the same one tab, over the other file, which is still open behind it —, and the
+            // file is shown as its side alone
+            assert.strictEqual(diffTabsOf(document).length, 1, 'no second diff was opened');
+            assert.strictEqual(diffGroupColumn(document), column, 'the diff is in the group it was in');
+            assert.ok(diffInFront(original, document), 'the diff is in front again');
+            assert.deepStrictEqual(textTabsOf(document), [], 'the file has no text tab of its own');
+            assert.strictEqual(textTabsOf(other).length, 1, 'the other file is still open behind the diff');
+            assert.deepStrictEqual(shown.fetched, [selection]);
+            assert.deepStrictEqual(shown.information, ['Successfully fetched problem: Binary Tree Inorder Traversal (Easy)']);
+        } finally {
+            await closeDiffAlone(folder);
+        }
     });
 
     // A file on disk, whose document VS Code may keep after its tab is closed: closed is closed, and it is not opened again

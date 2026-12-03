@@ -134,7 +134,9 @@ add the line for your platform (only the Mac line was measured):
    in another group or over the file's own —, it takes it there too: the problem goes into that file, and the diff's other
    side is left alone. Shown nowhere, it is shown again in front of its own group,
    over the file you switched to when that is the one in front there — and it takes the focus when that file had it, so what
-   you type next goes into the problem's file; with the focus in another group, it does not. A focus that moved on from that
+   you type next goes into the problem's file; with the focus in another group, it does not. A file open in a diff editor alone —
+   no tab of its own, as a changed file opened from Source Control has — counts as open too: the diff is shown again in front of
+   its group, and the problem goes into the file's side; the focus as just said. A focus that moved on from that
    file to the terminal or a QuickPick meanwhile is not told apart: the file shown again takes it there too. A file you closed
    meanwhile is not opened again, and that is reported. Something typed into the file as the problem goes in is no
    obstacle by itself: the problem is put in once more, by the file as it is by then — above what you typed, or by the
@@ -708,9 +710,14 @@ npm run check            # Compile, compile:node16, lint + unit tests
 ```
 
 A download of VS Code that has not finished after ten minutes fails the run — `npm run test:ext`, the floor run and the
-keybinding probe alike — instead of waiting for ever, and the archive the download staged in the temporary folder is removed where it
-stages one: a zip on macOS. On Linux a `.tar.gz` is streamed into `tar` as it comes, and on Windows a zip is read into memory, so
-neither stages a file.
+keybinding probe alike — instead of waiting for ever, and the archive the download staged is removed where it stages one: a zip on
+macOS. `npm run test:ext` stages that archive in a temporary folder of the run's own and removes the folder whole, so that a run
+never touches another run's archive in the temporary folder they share. On Linux a `.tar.gz` is streamed into `tar` as it comes, and
+on Windows a zip is read into memory, so neither stages a file.
+A download goes into a folder of the run's own under `.vscode-test` and is moved into place once it is complete, so that two runs
+that start on one build at the same time — the lanes share the folder — end with one whole install: the library is asked for the folder
+itself only where the cache holds that install complete. The folders of a run are named with its process id, and the next run removes
+those of a run that is gone.
 `npm run check` must pass before a change is committed. One of its unit tests, `src/test/unit/readme.test.ts`,
 reads this README: it checks it against `package.json`, its error messages against the code (each way: every piece of a
 message the Troubleshooting table names occurs in the code, and every error of LeetCode's the code can raise has its row),
@@ -719,7 +726,8 @@ examples against what the search finds, the diagram of "How It Works" against se
 search, of the problem picked and of the starter code —, and the numbers it states for the search — the pause after a keystroke, how many
 problems are listed, how long a problem and the list are kept, how long the download of the list is given — and the seconds it states for a
 request's deadline, for the waits before a failed request is sent again, for what LeetCode's rate limiting adds to a request, for
-"Run Examples" and for that download — against what the code does, each way: a number changed in this README alone, or in the code
+"Run Examples" and for that download; and the most problems this version reads, the width of a row of a hint and how long the
+download of VS Code may take — each against what the code does, and each way: a number changed in this README alone, or in the code
 alone, fails it; and so does a number stated anywhere in this README with one of their units (`ms`, `s`, `problems`, `hours`,
 `minutes`; `seconds` too, and each in any form: singular, abbreviated, hyphenated, behind an entity, behind a slash or after "per")
 that nothing reads — the spec's message says which line, and what to do.
@@ -773,7 +781,7 @@ it closes the list and fetches nothing. Before, a failed search left the list em
 | `LeetCode rejected the query` or `has an unexpected shape` | LeetCode's API changed in a way this version does not know | Update the extension |
 | `LeetCode says it lists` | LeetCode counts more problems than this version of the extension reads (10000). No list was kept | Update the extension |
 | `No active editor found` | No file was active when you ran `LeetCode: Fetch Problem` or `LeetCode: Fetch Daily Problem`. The first then opens no list, and neither asks LeetCode. `LeetCode: New Problem File` needs no file | Open a file and run the command again |
-| `Could not insert the problem` | The file that was active when you ran the command did not take it: it was closed while LeetCode answered, or the file changed at that moment and once more as the problem was put in again — something typed into the file as the problem goes in is no obstacle by itself: the problem is put in once more, by the file as it is by then — save where it would have replaced its description and would no longer by the file as it is then (a line typed above the description, say): nothing is written then, rather than a second description and starter. A file that is still open takes the problem all the same, even when another file was shown in front of it meanwhile: shown nowhere, it is shown again in front of its group, with the focus when the file in front there had it, and without it when the focus is in another group | Nothing was inserted. Open that file and run the command again |
+| `Could not insert the problem` | The file that was active when you ran the command did not take it: it was closed while LeetCode answered, or the file changed at that moment and once more as the problem was put in again — something typed into the file as the problem goes in is no obstacle by itself: the problem is put in once more, by the file as it is by then — save where it would have replaced its description and would no longer by the file as it is then (a line typed above the description, say): nothing is written then, rather than a second description and starter. A file that is still open takes the problem all the same — one open in a diff editor alone too, whose diff is shown again —, even when another file was shown in front of it meanwhile: shown nowhere, it is shown again in front of its group, with the focus when the file in front there had it, and without it when the focus is in another group | Nothing was inserted. Open that file and run the command again |
 | `No problem link found` | `LeetCode: Open Problem in Browser` or `LeetCode: Copy Problem Link` found no address: no open file starts with the comments of a problem with its `URL:` line — `leetcode.showHeader` is off, or the comments stand under imports or other code —, and the extension has fetched no problem since VS Code loaded it. Nothing was asked of LeetCode | Fetch a problem first, or open a file that starts with such comments |
 | `Problem link copied to the clipboard` | `LeetCode: Copy Problem Link` wrote to the clipboard the address that follows in the message | Nothing to fix |
 | `Could not open the link in a browser` | `LeetCode: Open Problem in Browser` handed the address to VS Code, which did not open it | Open the address in a browser yourself |
