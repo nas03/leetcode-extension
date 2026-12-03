@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from 'child_process';
 import { createHash } from 'crypto';
 import { EventEmitter } from 'events';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'fs';
 import { createServer } from 'http';
 import { createRequire } from 'module';
 import { AddressInfo } from 'net';
@@ -191,19 +191,32 @@ interface Probe {
   contributedChords(): { command: string; keys: string[][]; when?: string }[];
   /** Presses the chords' distinct first `keys` in the state `context` — each through `press` —, each in the state reached for it alone
    * and, where the state has an `undo`, undone after it: what `press` reported of each key, by its label. `judge` is called with each
-   * key's label and report as soon as its key was read, before the next key is pressed (INFRA-76). */
+   * key's label and report as soon as its key was read, before the next key is pressed (INFRA-76). A report carries `missed` — why each
+   * attempt before the last did not get there — and `activated` — what VS Code's log of the extension host says of each attempt that
+   * missed, the last included where it did (INFRA-142). */
   reachAndPress<R extends { label: string }>(
     app: unknown,
     context: ProbeState,
     keys: string[][],
     press: (key: string[]) => Promise<R>,
-    judge?: (label: string, first: R & { attempts: number; missed: string[] }) => void,
+    judge?: (label: string, first: R & { attempts: number; missed: string[]; activated: string[] }) => void,
     notThere?: (first: R) => string,
-  ): Promise<Map<string, R & { attempts: number; missed: string[] }>>;
+  ): Promise<Map<string, R & { attempts: number; missed: string[]; activated: string[] }>>;
   /** How often a key is pressed in a state reached anew when the probe did not get there (INFRA-111). */
   REACH_ATTEMPTS: number;
-  /** What a check's detail adds of a key pressed at more than one attempt. */
-  attemptsSaid(first: { attempts?: number; missed?: string[] }): string;
+  /** What a check's detail adds of a key pressed at more than one attempt: why each attempt before the last did not get there
+   * (INFRA-111), and what VS Code's log of the extension host says was activated in each of them (INFRA-142). */
+  attemptsSaid(first: { attempts?: number; missed?: string[]; activated?: string[] }): string;
+  /** The lines of VS Code's log of the extension host that name an activation from the moment `since` to the moment `until` — in
+   * milliseconds —, each as the log writes it from the extension's id on, oldest first. */
+  activatedIn(text: string, since: number, until: number): string[];
+  /** VS Code's log of the extension host in the `profile` of an instance the probe started: the file named exthost.log under its logs
+   * folder, the newest by its modification time where there is more than one; undefined where the profile holds none; a file gone before
+   * it is compared throws — `activationsSince` catches that. */
+  extensionHostLog(profile: string): string | undefined;
+  /** What `activatedIn` reads of that log from `since` to `until` — now, where `until` is not given —, in words for a check's detail: the
+   * activations, that there are none, or that the log is not there or cannot be read. Throws nothing: a reading is no verdict. */
+  activationsSince(profile: string, since: number, until?: number): string;
   /** Whether a key `resolve` reported was pressed while the context was there, and what says so. */
   seenIn(
     context: { leftThrough?: string; leftTo?: string; atIs?: string; proves?: string },
@@ -1081,7 +1094,8 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
       'View: Open Next Editor', 'key alt+cmd+j', 'View: Open Previous Editor',
       'View: Open Next Editor', 'key alt+cmd+u', 'View: Open Previous Editor',
     ]);
-    expect([...firsts]).toEqual([['alt+cmd+j', { label: 'alt+cmd+j', attempts: 1, missed: [] }], ['alt+cmd+u', { label: 'alt+cmd+u', attempts: 1, missed: [] }]]);
+    // `activated`: what VS Code's log of the extension host says of each attempt before the last (INFRA-142) — nothing for a key pressed at the first.
+    expect([...firsts]).toEqual([['alt+cmd+j', { label: 'alt+cmd+j', attempts: 1, missed: [], activated: [] }], ['alt+cmd+u', { label: 'alt+cmd+u', attempts: 1, missed: [], activated: [] }]]);
     // A state the key's own Escape leaves is reached again for the next key, and nothing is undone: reached once for both, the second was
     // pressed in an editor whose widget the first key's Escape had closed.
     calls.length = 0;
@@ -1132,6 +1146,9 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     expect(judged).toEqual(['alt+cmd+j at 2']);
     expect(firsts.get('alt+cmd+j')?.attempts).toBe(2);
     expect(firsts.get('alt+cmd+j')?.missed).toEqual([gone]);
+    // That app reads no log of the extension host: one empty entry per miss, of which the detail says nothing (INFRA-142).
+    expect(firsts.get('alt+cmd+j')?.activated).toEqual(['']);
+    expect(probe.attemptsSaid(firsts.get('alt+cmd+j') ?? {})).toBe('; got there at attempt 2 of 3, after attempt 1 — the probe did not get there: Escape is bound to nothing (INFRA-111)');
     // Never there: three attempts, then judged on the last, which fails its check as a state not reached.
     calls.length = 0;
     expect(probe.REACH_ATTEMPTS).toBe(3);
@@ -1139,6 +1156,8 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     expect(calls.filter((call) => call.startsWith('key'))).toHaveLength(3);
     expect(never.get('alt+cmd+j')?.attempts).toBe(3);
     expect(never.get('alt+cmd+j')?.missed).toEqual([gone, gone]);
+    // One entry per attempt that missed — the last too, where it missed as well; `missed` names the attempts before the last alone.
+    expect(never.get('alt+cmd+j')?.activated).toEqual(['', '', '']);
     // Without `notThere`, one attempt, as before.
     calls.length = 0;
     await probe.reachAndPress(app, python, [['alt', 'cmd', 'j']], async (key: string[]) => { calls.push(`key ${key.join('+')}`); return { label: key.join('+') }; });
@@ -1152,6 +1171,172 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     const text = readFileSync(script, 'utf8');
     expect(text.match(/\}, \(first\) => \(seenIn\(context, first\)\.there \? '' : seenIn\(context, first\)\.said\)\);/g)).toHaveLength(2);
     expect(text.match(/attemptsSaid\(first\)/g)).toHaveLength(2);
+  });
+
+  /** A moment as VS Code stamps a line of its logs — the clock's local time, to a millisecond: "2026-12-03 23:33:10.533". */
+  const stamped = (at: number) => {
+    const date = new Date(at);
+    const two = (n: number) => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())} ${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}.${String(date.getMilliseconds()).padStart(3, '0')}`;
+  };
+
+  /**
+   * The start of a log of the extension host as 1.149.0 wrote it on 2026-12-03 [executed, macOS arm64: a throwaway in the probe printed it
+   * at the instance's close; 1.74.0 stamps and words its lines the same, the eager extensions in another order]: each line as [milliseconds
+   * past `ten`, the line without its stamp].
+   */
+  const exthostLog = () => {
+    const ten = new Date(2026, 11, 3, 23, 33, 10, 0).getTime();
+    const lines: [number, string][] = [
+      [488, '[info] Extension host with pid 43034 started'],
+      [533, "[info] ExtensionService#_doActivateExtension vscode.github-authentication, startup: false, activationEvent: 'onAuthenticationRequest:github'"],
+      [549, "[info] ExtensionService#_doActivateExtension vscode.git-base, startup: false, activationEvent: '*', root cause: vscode.git"],
+      [627, '[info] Eager extensions activated'],
+      [18_975, "[info] ExtensionService#_doActivateExtension vscode.ipynb, startup: false, activationEvent: 'onNotebookSerializer:jupyter-notebook'"],
+      [29_495, "[info] ExtensionService#_doActivateExtension vscode.typescript-language-features, startup: false, activationEvent: 'onLanguage:javascript'"],
+    ];
+    return {
+      ten,
+      text: `${lines.map(([after, line]) => `${stamped(ten + after)} ${line}`).join('\n')}\n`,
+    };
+  };
+
+  it('activatedIn: the lines of the extension host\'s log that name an activation from `since` to `until`, each as the log writes it from the extension\'s id on — a line stamped before that time or after it, and any other line, is left out (INFRA-142)', () => {
+    const { text, ten } = exthostLog();
+    const github = "vscode.github-authentication, startup: false, activationEvent: 'onAuthenticationRequest:github'";
+    const gitBase = "vscode.git-base, startup: false, activationEvent: '*', root cause: vscode.git";
+    expect(probe.activatedIn(text, ten + 533, ten + 549)).toEqual([github, gitBase]);
+    // A window further in the run: the two that activated later, and neither of the eager ones before it.
+    expect(probe.activatedIn(text, ten + 1000, ten + 30_000)).toEqual([
+      "vscode.ipynb, startup: false, activationEvent: 'onNotebookSerializer:jupyter-notebook'",
+      "vscode.typescript-language-features, startup: false, activationEvent: 'onLanguage:javascript'",
+    ]);
+    expect(probe.activatedIn(text, ten + 30_000, ten + 60_000)).toEqual([]);
+    expect(probe.activatedIn('', 0, Date.now())).toEqual([]);
+    // A line ended by a carriage return too, where a log is so written — neither version was read writing one.
+    expect(probe.activatedIn(text.replace(/\n/g, '\r\n'), ten + 533, ten + 549)).toEqual([github, gitBase]);
+  });
+
+  it('extensionHostLog: the file named exthost.log under the profile\'s logs folder — logs/<session>/window1/exthost/exthost.log on 1.149.0 and on 1.74.0 —, the newest session\'s where there are two; none where the profile holds none', async () => {
+    await withTempDir((profile) => {
+      expect(probe.extensionHostLog(profile)).toBeUndefined();
+      const older = join(profile, 'logs', '20261203T233309', 'window1', 'exthost', 'exthost.log');
+      mkdirSync(dirname(older), { recursive: true });
+      writeFileSync(older, '');
+      utimesSync(older, new Date('2026-12-03T16:33:45Z'), new Date('2026-12-03T16:33:45Z'));
+      expect(probe.extensionHostLog(profile)).toBe(older);
+      // A window that started again writes a session of its own: the newest is the one to read.
+      const newer = join(profile, 'logs', '20261203T233346', 'window1', 'exthost', 'exthost.log');
+      mkdirSync(dirname(newer), { recursive: true });
+      writeFileSync(newer, '');
+      utimesSync(newer, new Date('2026-12-03T16:34:37Z'), new Date('2026-12-03T16:34:37Z'));
+      expect(probe.extensionHostLog(profile)).toBe(newer);
+      // The logs the extensions keep in folders of their own under the extension host's are not it.
+      const own = join(profile, 'logs', '20261203T233346', 'window1', 'exthost', 'vscode.git', 'Git.log');
+      mkdirSync(dirname(own), { recursive: true });
+      writeFileSync(own, '');
+      rmSync(newer);
+      expect(probe.extensionHostLog(profile)).toBe(older);
+    });
+  });
+
+  it('activationsSince: in words for a check\'s detail — what the log names from `since` to `until`, that it names nothing, and where the profile holds no log that it is not read; never an error (INFRA-142)', async () => {
+    await withTempDir((profile) => {
+      expect(probe.activationsSince(profile, 0)).toBe(`VS Code's log of the extension host is not under ${join(profile, 'logs')}: what activated in that attempt is not read`);
+      const { text, ten } = exthostLog();
+      const file = join(profile, 'logs', '20261203T233309', 'window1', 'exthost', 'exthost.log');
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, text);
+      expect(probe.activationsSince(profile, ten + 533, ten + 549)).toBe(
+        `VS Code's log of the extension host says these activated in that attempt: vscode.github-authentication, startup: false, activationEvent: 'onAuthenticationRequest:github'; vscode.git-base, startup: false, activationEvent: '*', root cause: vscode.git`,
+      );
+      const none = "VS Code's log of the extension host says nothing activated in that attempt";
+      expect(probe.activationsSince(profile, ten + 30_000, ten + 60_000)).toBe(none);
+      // `until` is now where it is not given.
+      expect(probe.activationsSince(profile, ten + 533)).toBe(
+        `VS Code's log of the extension host says these activated in that attempt: vscode.github-authentication, startup: false, activationEvent: 'onAuthenticationRequest:github'; vscode.git-base, startup: false, activationEvent: '*', root cause: vscode.git; vscode.ipynb, startup: false, activationEvent: 'onNotebookSerializer:jupyter-notebook'; vscode.typescript-language-features, startup: false, activationEvent: 'onLanguage:javascript'`,
+      );
+    });
+  });
+
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('activationsSince: a log that cannot be read is said so, in the error\'s words, and is no error', async () => {
+    await withTempDir((profile) => {
+      const file = join(profile, 'logs', '20261203T233309', 'window1', 'exthost', 'exthost.log');
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, '');
+      chmodSync(file, 0o200); // to write, not to read
+      try {
+        expect(probe.activationsSince(profile, 0)).toMatch(/^VS Code's log of the extension host could not be read \(EACCES: permission denied, .+\): what activated in that attempt is not read$/);
+      } finally {
+        chmodSync(file, 0o600);
+      }
+    });
+  });
+
+  it('reachAndPress: after each attempt that did not get there, and before the state is reached anew, VS Code\'s log of the extension host is read from the moment the attempt began — what it says is kept with the miss and said in the check\'s detail; an app that reads no such log says nothing of it (INFRA-142)', async () => {
+    vi.useFakeTimers();
+    try {
+      const calls: string[] = [];
+      const reached: number[] = []; // when each attempt's reach began, on a clock the spec moves on at every step
+      const state: ProbeState = {
+        is: 'a state of the spec\'s own',
+        reach: async () => { vi.advanceTimersByTime(10); reached.push(Date.now()); calls.push('reach'); },
+        undo: async () => { calls.push('undo'); },
+        focus: '.monaco-editor',
+      };
+      const marks: number[] = []; // the moments the reading was asked from
+      const app = {
+        activationsSince: vi.fn(async (since: number) => {
+          marks.push(since);
+          calls.push(`activations ${marks.length}`);
+          vi.advanceTimersByTime(10);
+          return `activated: reading ${marks.length}`;
+        }),
+      };
+      const there = [false, false, true];
+      const press = async (key: string[]) => {
+        calls.push(`key ${key.join('+')}`);
+        return { label: key.join('+'), there: there.shift() ?? true };
+      };
+      const details: string[] = [];
+      const firsts = await probe.reachAndPress(app, state, [['alt', 'cmd', 'j']], press, (label, first) => { details.push(`${label}${probe.attemptsSaid(first)}`); }, (first) => (first.there ? '' : ': gone'));
+      // Read once per miss, after the key and the undo, before the state is reached again; and not after the last attempt, which got there.
+      expect(calls).toEqual([
+        'reach', 'key alt+cmd+j', 'undo', 'activations 1',
+        'reach', 'key alt+cmd+j', 'undo', 'activations 2',
+        'reach', 'key alt+cmd+j', 'undo',
+      ]);
+      expect(firsts.get('alt+cmd+j')?.activated).toEqual(['activated: reading 1', 'activated: reading 2']);
+      expect(details).toEqual([
+        'alt+cmd+j; got there at attempt 3 of 3, after attempt 1: gone; attempt 2: gone (INFRA-111); attempt 1: activated: reading 1; attempt 2: activated: reading 2 (INFRA-142)',
+      ]);
+      // Each reading begins before the reach of its attempt, and after the attempt before: T, T+20 against reaches at T+10, T+30 and T+50.
+      expect(marks).toHaveLength(2);
+      expect(reached).toHaveLength(3);
+      expect(marks[1] - marks[0]).toBe(20);
+      expect(reached[1] - reached[0]).toBe(20);
+      expect(reached[2] - reached[0]).toBe(40);
+      expect(marks[0]).toBeLessThan(reached[0]);
+      expect(reached[0]).toBeLessThan(marks[1]);
+      expect(marks[1]).toBeLessThan(reached[1]);
+      // An entry that is empty — as the INFRA-111 row's `app` keeps, reading no such log — says nothing.
+      expect(probe.attemptsSaid({ attempts: 3, missed: [': gone', ': gone'], activated: ['', ''] })).toBe('; got there at attempt 3 of 3, after attempt 1: gone; attempt 2: gone (INFRA-111)');
+      // Never there: read after the last attempt too, which missed as well — three entries, where `missed` names the two before the last.
+      calls.length = 0;
+      marks.length = 0;
+      details.length = 0;
+      there.push(false, false, false);
+      const never = await probe.reachAndPress(app, state, [['alt', 'cmd', 'j']], press, (label, first) => { details.push(`${label}${probe.attemptsSaid(first)}`); }, (first) => (first.there ? '' : ': gone'));
+      expect(calls.filter((call) => call.startsWith('activations'))).toEqual(['activations 1', 'activations 2', 'activations 3']);
+      expect(never.get('alt+cmd+j')?.activated).toEqual(['activated: reading 1', 'activated: reading 2', 'activated: reading 3']);
+      expect(details).toEqual([
+        'alt+cmd+j; got there at attempt 3 of 3, after attempt 1: gone; attempt 2: gone (INFRA-111); attempt 1: activated: reading 1; attempt 2: activated: reading 2; attempt 3: activated: reading 3 (INFRA-142)',
+      ]);
+      // `launch` gives the app the reading of its instance's own profile.
+      expect(readFileSync(script, 'utf8')).toContain("activationsSince: (since) => activationsSince(path.join(tmp, 'user'), since),");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('reachAndPress: each key is judged as soon as it was read — a press that throws on the second key has had the first judged already, and both passes judge through it (INFRA-76)', async () => {

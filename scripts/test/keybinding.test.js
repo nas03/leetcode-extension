@@ -936,7 +936,9 @@ async function reachAndPress(app, context, keys, press, judge, notThere = () => 
     const label = key.join('+');
     let first;
     const missed = []; // why each attempt before the last did not get there: said in the check's detail (attemptsSaid)
+    const activated = []; // what VS Code's log of the extension host says was activated in each attempt that missed, the last too where it missed (INFRA-142)
     for (let attempts = 1; attempts <= REACH_ATTEMPTS; attempts++) {
+      const began = Date.now(); // where the extension host's log is read from, should this attempt miss (INFRA-142)
       const reached = await context.reach(app); // what proved the state, for a context that proves itself (seenIn)
       // A list state closes every toast before its key (`clear`, CLEAR_TOASTS): with one up, the Escape read for the state hides it instead.
       if (context.clear) {
@@ -951,7 +953,10 @@ async function reachAndPress(app, context, keys, press, judge, notThere = () => 
         break;
       }
       missed.push(why);
+      // Read once the miss is known, before the state is reached anew; an `app` that reads no such log keeps an empty entry.
+      activated.push(app.activationsSince ? await app.activationsSince(began) : '');
     }
+    first = { ...first, activated };
     firsts.set(label, first);
     if (judge) {
       judge(label, first);
@@ -974,10 +979,84 @@ async function reachAndPress(app, context, keys, press, judge, notThere = () => 
  */
 const REACH_ATTEMPTS = 3;
 
-/** What a check's detail adds of a key reachAndPress pressed at more than one attempt: none for the first. */
-const attemptsSaid = ({ attempts, missed = [] }) => (attempts > 1
+/**
+ * What a check's detail adds of a key reachAndPress pressed at more than one attempt: why each attempt before the last did not get there
+ * (INFRA-111), then what VS Code's log of the extension host says was activated in each attempt that missed — the last included, where it
+ * did — (INFRA-142); none for the first, nor of an entry that is empty — an `app` that reads no such log.
+ */
+const attemptsSaid = ({ attempts, missed = [], activated = [] }) => (attempts > 1
   ? `; got there at attempt ${attempts} of ${REACH_ATTEMPTS}, after ${missed.map((why, index) => `attempt ${index + 1}${why}`).join('; ')} (INFRA-111)`
+    + saidActivations(activated)
   : '');
+
+/** The part of a detail that says what the extension host's log names in each attempt that missed: nothing where every entry is empty. */
+const saidActivations = (activated) => (activated.some(Boolean)
+  ? `${activated.map((said, index) => (said ? `; attempt ${index + 1}: ${said}` : '')).join('')} (INFRA-142)`
+  : '');
+
+/**
+ * What VS Code's log of the extension host says was activated from the moment `since` to the moment `until` — in milliseconds, as
+ * `Date.now()` reads them —, each activation as the log writes it from the extension's id on, oldest first. A retry's line said which
+ * attempts missed and why the state was gone, not what came meanwhile: an extension that registers a provider late re-runs the suggest
+ * list under the probe [read 2026-12-02, 1.74.0's bundle], and which one is what this names (INFRA-142).
+ *
+ * [executed 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0] The log is `<profile>/logs/<session>/window1/exthost/exthost.log` on both,
+ * and it holds these lines at the level VS Code starts with: "2026-12-03 23:33:28.975 [info] ExtensionService#_doActivateExtension
+ * vscode.ipynb, startup: false, activationEvent: 'onNotebookSerializer:jupyter-notebook'" — the time is the machine's clock, in its own
+ * zone. An extension activated as another's dependency ends ", root cause: <id>". [executed 2026-12-04, macOS arm64, both versions, a
+ * throwaway forcing one miss in the notebook's command mode] the line of an activation was in the file by the miss, which is read a second
+ * after the key at the soonest.
+ */
+const ACTIVATED = /^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}) \[\w+\] ExtensionService#_doActivateExtension (.+)\r?$/;
+
+function activatedIn(text, since, until) {
+  return text.split('\n').flatMap((line) => {
+    const found = ACTIVATED.exec(line);
+    if (!found) {
+      return [];
+    }
+    const at = new Date(found[1].replace(' ', 'T')).getTime(); // as the log writes it: the clock's local time
+    return at >= since && at <= until ? [found[2]] : [];
+  });
+}
+
+/**
+ * VS Code's log of the extension host in the `profile` of an instance the probe started: the file named exthost.log under its logs folder,
+ * the newest by its modification time where a window started again and wrote a session of its own; undefined where the profile holds none.
+ * A file gone before it is compared, or a link whose target is, throws here — `activationsSince`, its one caller, says so and ends nothing.
+ */
+function extensionHostLog(profile) {
+  const walk = (dir) => {
+    try {
+      return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? walk(path.join(dir, entry.name)) : [path.join(dir, entry.name)]));
+    } catch {
+      return []; // no folder there: the profile's logs are made while the instance starts
+    }
+  };
+  const newest = (a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs;
+  return walk(path.join(profile, 'logs')).filter((file) => path.basename(file) === 'exthost.log').sort(newest)[0];
+}
+
+/**
+ * What the extension host's log in `profile` says was activated from `since` to `until` — now, where `until` is not given —, in words
+ * for a check's detail (INFRA-142): the activations, that there are none, or that the log is not there or cannot be read. It throws
+ * nothing: what a retry's line says of it is no verdict.
+ */
+function activationsSince(profile, since, until = Date.now()) {
+  const notRead = 'what activated in that attempt is not read';
+  try {
+    const file = extensionHostLog(profile);
+    if (!file) {
+      return `VS Code's log of the extension host is not under ${path.join(profile, 'logs')}: ${notRead}`;
+    }
+    const named = activatedIn(fs.readFileSync(file, 'utf8'), since, until);
+    return named.length
+      ? `VS Code's log of the extension host says these activated in that attempt: ${named.join('; ')}`
+      : "VS Code's log of the extension host says nothing activated in that attempt";
+  } catch (error) {
+    return `VS Code's log of the extension host could not be read (${error.message}): ${notRead}`;
+  }
+}
 
 /** Whether a `when` clause has the context key `key` as itself: not negated with `!`, nor as part of a longer name. */
 const namesKey = (when, key) => new RegExp(`(?<![\\w!])${key}(?!\\w)`).test(when ?? '');
@@ -1758,6 +1837,8 @@ async function launch(executable, version, extension, { contexts = false, env = 
       const stray = strayKeys(read.slice(before), [parts, ['escape']], { soft: terminal });
       return { label, ...logged, source: bindingSource(read.slice(before), parts, { soft: terminal }), ...seen, leftBy, chordEnd, stray, end: read.length };
     },
+    /** What VS Code's log of the extension host in this instance's profile says was activated from the moment `since` (ms) to now (INFRA-142). */
+    activationsSince: (since) => activationsSince(path.join(tmp, 'user'), since),
     close: instance.close,
     /** Whether an editor is open in the editor area again (EDITOR_OPEN). */
     editorOpen: () => evaluate(EDITOR_OPEN),
@@ -2076,5 +2157,5 @@ if (require.main === module) {
     process.exit(1);
   });
 } else {
-  module.exports = { waitFor, connect, loggedKey, dispatchedKey, resolution, unresolvedKey, outcome, inTerminal, reread, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, reachAndPress, REACH_ATTEMPTS, attemptsSaid, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, downloadHelper, libraryOptions, focusedSuggestion, reachFocusedSuggestion, registered, bindingSource, builtInBinding, builtInsRegistered, strayKeys, notReadyDetail, notSeenDetail, verdict, summary, notebookKey, joinedBelow, reachNotebook, reachNotebookEdit, PROBLEM_FILE, PROBLEM_SOURCE, outsideEditors, applyingIn, leftOut, contributedChords, launch, endRun, endWhenOutputFails };
+  module.exports = { waitFor, connect, loggedKey, dispatchedKey, resolution, unresolvedKey, outcome, inTerminal, reread, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, reachAndPress, REACH_ATTEMPTS, attemptsSaid, activatedIn, extensionHostLog, activationsSince, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, downloadHelper, libraryOptions, focusedSuggestion, reachFocusedSuggestion, registered, bindingSource, builtInBinding, builtInsRegistered, strayKeys, notReadyDetail, notSeenDetail, verdict, summary, notebookKey, joinedBelow, reachNotebook, reachNotebookEdit, PROBLEM_FILE, PROBLEM_SOURCE, outsideEditors, applyingIn, leftOut, contributedChords, launch, endRun, endWhenOutputFails };
 }

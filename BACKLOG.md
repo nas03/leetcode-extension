@@ -9248,6 +9248,35 @@ when that key does not arrive — or the record says why `state.focused` stands;
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-222 · Two errors of the probe end a run early, and neither says whether the window had the focus and was shown `S`
+**Why:** [executed 2026-12-04, macOS arm64, 1.74.0 with `--floor`, eight runs of INFRA-141's session, the failing lines kept whole] Two ended
+a run early: `Error: the Command Palette lists "File: Revert File" first for the text ">", not "Notifications: Clear All Notifications":
+its Enter would have run another command` (run 2: in the pass with the extension, from one of the probe's runs of that command — a list
+state's `clear` before the chords, a chord's own among them or a place's after them; the kept lines do not say which) and `Error: Quick Open
+did not list probe.md first within 30000 ms: …` at `builtInsRegistered` (run 4: in the pass without the extension, before any check). Two
+more starts were `AGAIN` once each, the palette listing "nothing" first for the toggle's title (runs 6 and 8). INFRA-142's record has the
+second twice in a row on 1.149.0, a cause not read; INFRA-164 has the palette reading ">" right after Quick Open's Enter. The first names the
+first row and the input's text, the second neither; whether the window had the desktop's focus and was shown is in neither, so the next
+occurrence would be as unread as these were.
+**Done when:** each of the two errors, and `reachNotebook`'s of the second's kind, says what the page held as it fired: `document.hasFocus()`,
+`document.visibilityState`, the input's text and the first rows listed; a unit spec pins each message on a fake page; and the next natural
+occurrence is read whole here, or the record says why the page cannot be read then.
+**Notes:** A run ended so reads no FAIL line after it — INFRA-141's among them. An instance beside the probe brought neither about in the one
+run that had one (INFRA-141's eighth). The files are this lane's; not in `scripts/lanes.conf`'s infra line until the integrator lists it.
+
+### [!] INFRA-221 · The first natural retry lines since INFRA-142 are to be read whole: what the extension host's log names in a miss `S`
+**Why:** INFRA-142 made the probe name, per attempt that missed, what VS Code's log of the extension host says was activated in it. In that
+session's runs one natural line came — with the extension, on 1.74.0, in "the suggest widget open with a suggestion focused", at attempt 2 of 3
+after "Escape is bound to nothing" — and the part of it that names the activations was cut off by the filter of the run (`cut -c1-600`); the
+eleven runs after, three on 1.149.0 and eight on 1.74.0, printed none. Which provider re-runs the suggest list (INFRA-111) is not named yet.
+**Done when:** a "got there at attempt" line is read whole — from CI's log of the probe, which no filter cuts, or from a local run kept whole —
+and what it names in each attempt that missed is recorded here; names it nothing activated, that is recorded too, and the late provider is no
+extension's activation at the level VS Code starts with.
+**Blocked:** no line to read until a run prints one whole — unblocked when one does.
+**Notes:** a local filter that keeps such lines whole: `| grep -E "got there at attempt|all checks|check\(s\) failed|^FAIL|^Error|AGAIN|not
+ready" | cut -c1-2600`; a CI log needs none, and a line printed by CI's `ubuntu` or `windows` job says too whether the log is found and read
+whole there.
+
 ### [ ] INFRA-219 · What INFRA-33's rule leaves unread: a path outside `node_modules/`, an alias's `name`, a build in a version, another registry `S`
 **Why:** INFRA-33's review. (a) `lockName` of `src/test/unit/manifest.test.ts` takes the text after the last `node_modules/` of a path: one filed
 elsewhere, with no `name`, is named by whatever follows the twelfth character of its path — nothing, for most —: red all the same, said crooked.
@@ -14599,7 +14628,7 @@ lines show the list went away; why is read from the bundle, not from the lines. 
 was not seen again: its cause is unread, and it is waited out by the same retry. Both, and the notebook miss, are INFRA-142. One spec on a
 fake press, nine mutants each red; probe 1.148.0 and `--floor` "all checks passed", 104 PASS; `npm run check` exit 0.
 
-### [ ] INFRA-142 · What the reach retry's kept reasons say: the late completion provider, the notebook's miss, a list never focused `S`
+### [x] INFRA-142 · What the reach retry's kept reasons say: the late completion provider, the notebook's miss, a list never focused `S`
 **Why:** INFRA-111. The retry passes a state got to at a later attempt, and since its review the detail keeps why each attempt before did not
 ("got there at attempt 2 of 3, after attempt 1 — the probe did not get there: …"). The provider that re-runs the suggest list is [inferred];
 run 9's notebook miss (2026-12-02, 1.74.0, all nine keys at attempt 2) had no reason kept; a list never proved focused in ten `ctrl+space`
@@ -14607,6 +14636,42 @@ was not seen since 2026-12-01.
 **Done when:** a run's "got there at attempt" lines are read — locally or in CI — for each of the three, and each is named in this record,
 or the probe is made to name the provider (VS Code's log of extension activation, or the activation events of the built-in extensions
 compared); until such a line comes, nothing to read.
+**Done:** this commit (2026-12-04) — the second road: the probe names the provider. `reachAndPress`, once a miss is known and before the
+state is reached anew, asks `app.activationsSince(began)` — `began` the moment the attempt began —, and the check's detail says of each attempt
+that missed what VS Code's log of the extension host names as activated in it: "; attempt 1: VS Code's log of the extension host says these
+activated in that attempt: vscode.ipynb, startup: false, activationEvent: 'onNotebookSerializer:jupyter-notebook' (INFRA-142)"; that it names
+nothing; or, where the profile holds no such log or it cannot be read, that and no error — a reading is no verdict. The log is
+`<profile>/logs/<session>/window1/exthost/exthost.log` on 1.149.0 and 1.74.0, its lines of activation at the level VS Code starts with, the
+clock's local time (GOTCHAS.md). Spec: five rows of `src/test/unit/keybindingProbe.test.ts` — `activatedIn`, `extensionHostLog`,
+`activationsSince`, its unreadable log (skipped on Windows and as root), and the helper's order and times under a fake clock, with `launch`'s
+wiring read from the text. Thirteen mutants, each red and restored: both bounds of the window exclusive; the stamp read as UTC (red in a zone
+that is not UTC's alone); the oldest session's log; any file under logs; a missing log said as nothing activated; the unreadable log rethrown;
+no default end of the window; the reading before the undo and the miss; the window begun after the reach; the reading after every attempt; the
+reading not kept; the detail silent; another profile. Review (loop-reviewer): approve, no must-fix. Two should-fix taken: `extensionHostLog`'s
+contract now says it throws where a file is gone before it is compared — `activationsSince` catches it —, and an `app` with no reader is held
+to an empty entry through the helper (a fourteenth mutant, a non-empty one, red in INFRA-111's row). Left: the UTC mutant's row is red on a
+machine outside UTC alone — CI's runners are UTC —, said above; a row that sets the zone of the process was not tried. Two notes added:
+GOTCHAS.md on the newest session's file, INFRA-221 on CI's lines. That assertion turned the gate red once, and rightly: a key never there
+keeps a reading of its last attempt too — three entries beside `missed`'s two —, kept, as the last miss is the one to explain, and stated in
+the code and the spec (a fifteenth mutant, no reading after the last attempt, red in two rows). After the review: `npm run check` 3901 in 62,
+and the probe's code is as run above — the review changed comments, its spec and the docs alone.
+[executed 2026-12-04, macOS arm64] The proof on a real instance, a throwaway forcing one miss in the notebook's command mode, since removed: on
+1.74.0 and on 1.149.0, both passes' line named `vscode.ipynb` — activated `onNotebookSerializer:jupyter-notebook` as the reach opened the
+notebook the first time — and the line was in the file by the miss, which is read a second after the key at the soonest; each run "all checks
+passed". The built probe, no throwaway: 1.149.0 three runs and 1.74.0 nine, all passing but one — "with the extension: alt+cmd+j cmd+d runs
+leetcode.fetchDailyProblem — runs leetcode.fetchDailyProblem, but the probe does not see its message, shown with no editor: the build in out/
+is stale, the extension did not activate, or the command no longer shows it", 1 check failed, in a run whose start had been ready at its second
+attempt only (`AGAIN`: the key pressed after the toggle left no line in the log); the run after passed. Not this change's, read so: the daily
+chord's check goes through none of its code, and the like is on record (INFRA-140, INFRA-141); two other starts were ready at the second
+attempt only, one on each version — the palette listed "nothing" first for the toggle's title —, their runs passing. The first road: one natural
+line came, in the first floor run — with the extension, in "the suggest widget open with a suggestion focused", got there at attempt 2 of 3
+after "the probe did not get there: Escape is bound to nothing" — and the part of it that names the activations was cut off by the filter of
+that run (`cut -c1-600`); the eleven runs after printed none. So of the Why's three: the late completion provider is not named yet
+(INFRA-221); the notebook's miss was not seen naturally, and by the log the notebook's first opening
+activates `vscode.ipynb`, which a miss in that attempt names; a list never proved focused was not seen. Two more starts ended before any check,
+twice in a row, on 1.149.0 — "Quick Open did not list probe.md first within 30000 ms" at `builtInsRegistered`, INFRA-214's error with its 30 s
+—, and the start after each passed: a cause was not read (other lanes' instances on the desktop at the same hour is a guess). Not run: Linux,
+Windows, a log at another level.
 
 ### [x] INFRA-143 · reachNotebook leaves a Quick Open that opened late, and a retry's `cmd+p` closes it `S`
 **Why:** Review of INFRA-111's retry. When Quick Open does not open within the wait, reachNotebook returns "Quick Open did not open" without
@@ -14660,13 +14725,25 @@ before `reach`) and `whyNot`, read before the Escape of a key not pressed (`notR
 passed; 2 chord(s) not pressed to the end", 104 PASS. Linux and Windows: the clear is one palette command more per chord with a state; the
 next CI push should show the same PASS lines and no "Command Palette lists" error for "Notifications: Clear All Notifications".
 
-### [ ] INFRA-141 · On 1.74.0 "LeetCode: New Problem File" ran from its chord and its QuickPick was not seen `S`
+### [!] INFRA-141 · On 1.74.0 "LeetCode: New Problem File" ran from its chord and its QuickPick was not seen `S`
 **Why:** INFRA-111's runs [executed 2026-12-02, macOS arm64, 1.74.0, run 5 of 8]: "alt+cmd+j cmd+n runs leetcode.newProblemFile — runs
 leetcode.newProblemFile, but the probe does not see its QuickPick"; not seen in the 10 runs after. Like the fetchProblem line INFRA-111
 saw once on 1.148.0. VS Code hides a QuickPick without `ignoreFocusOut` when the window loses the desktop's focus (Gotchas, INFRA-43):
 since INFRA-140 the FAIL line says when the window did not have it.
 **Done when:** a FAIL line of this kind is read for its focus clause, and the probe waits out the cause it names or the record says why it
 cannot; until such a line comes, nothing to read.
+**Seen (2026-12-04, not reproduced; blocked):** [executed, macOS arm64, 1.74.0 with `--floor`, the failing lines kept whole — `| grep -E
+"got there at attempt|all checks|check\(s\) failed|^FAIL|^DISTURBED|^Error|AGAIN|not ready|does not see" | cut -c1-2600` —; `out/` of
+`6696d2f`] Eight runs of this item's own session, and none printed a line of this kind. Six passed whole ("all checks passed; 2 chord(s) not
+pressed to the end") and two ended early, in the errors of INFRA-222; two starts needed `AGAIN` once each. In the eighth, `npm run test:ext`
+was started 50 s in: another VS Code's window was on the desktop from its launch to its end — its suite 42 s of that, which by run 1's length
+falls over the chords; not read against the probe's steps —. That run passed whole; the suite beside it read 369 passing and 3 pending, where
+the gate's run before had 372 passing and no pending line, which three not read. So an instance starting beside the probe brought no line
+about, by one run. A second occurrence is in INFRA-125's record (2026-12-03: a floor run of that session, the first on the code as committed,
+ended in this failure): its line is not in that record, and whether it carried the focus clause is not said.
+**Blocked:** no FAIL line of this kind to read — unblocked when a run prints one, a local run kept whole or CI's log, which no filter cuts:
+the line is copied here whole and the item set `[ ]`.
+**Attempts:** 1 (2026-12-04: eight floor runs, none printed the line; BACKLOG.md alone)
 
 ### [x] INFRA-28 · The suggest widget: proven visible, never with a suggestion listed or its list focused `S`
 **Why:** INFRA-3. On both versions the widget opened on `ctrl+space` alone: typing a snippet's prefix — key by key, or inserted at once —

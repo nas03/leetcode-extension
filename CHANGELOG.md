@@ -182,6 +182,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- The keybinding probe says, in the detail of a key it pressed again because the state was gone, what VS Code's log of the extension host
+  names as activated in each attempt that missed — a line per activation in `<profile>/logs/<session>/window1/exthost/exthost.log`, at the
+  level VS Code starts with, read from the moment the attempt began. Until now the line said which attempts missed and why the state was
+  gone, not what came meanwhile. Where the profile holds no such log, or it cannot be read, the line says that and no check is touched.
+  Measured on macOS with VS Code 1.149.0 and 1.74.0. No change to the extension's behaviour (BACKLOG INFRA-142).
 - The download of LeetCode's problem list is held to two pages a human captured of it on 2026-11-30 — a full one and the
   one past the end, which answers `total` and no entry: 4128 problems in 42 pages, no page past the end asked for, and
   that page refused where a page is due. What the capture does not show — a last page that holds more than `total`

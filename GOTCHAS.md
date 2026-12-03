@@ -763,6 +763,27 @@ written before that day — is this list.
   palette after a reach that did not get there: in the probe's flow that palette is what meets a leftover first. Since that item the notebook's
   reach presses an Escape after a wait that ran out and waits for the page to read closed (`reachNotebook`); one that comes up later than that
   read is left to the same palette. Not pressed with the extension; not measured on Linux or Windows, nor with a covered window.
+- VS Code's log of the extension host names each extension as it activates, at the level VS Code starts with [executed 2026-12-03, macOS
+  arm64, VS Code 1.149.0 and 1.74.0; a throwaway in the keybinding probe since removed, which listed a profile's logs and their lines of
+  activation at each instance's close]: the file is `<profile>/logs/<session>/window1/exthost/exthost.log` on both, and a line is
+  "2026-12-03 23:33:28.975 [info] ExtensionService#_doActivateExtension vscode.ipynb, startup: false, activationEvent:
+  'onNotebookSerializer:jupyter-notebook'" — the machine's clock in its own zone, the level, and from the id on what the probe keeps —; an
+  extension activated as another's dependency ends ", root cause: <id>". Under the extension host's folder the extensions keep logs of their
+  own (`vscode.git/Git.log`, …), and the workbench's own is `window1/renderer.log`; a session's folder is named by the moment it began,
+  `20261203T233309`, and the newest session's file is the one read, by its modification time — a window reloaded in the middle of a run would
+  write a session of its own, and a miss across that reload would be read from the newer one alone; not come up, the probe reloading no window.
+  What activated while the probe ran, in each of the four instances read: the eager ones within two seconds of the
+  extension host's start; `vscode.ipynb` once, when the notebook was first opened (`onNotebookSerializer:jupyter-notebook`) — not again for
+  the edit mode's state after it —; `vscode.typescript-language-features` when `probe.js` opened for the Problems view
+  (`onLanguage:javascript`); on 1.149.0 alone `vscode.terminal-suggest` (`onTerminalShellIntegration:*`) at the terminal's step. [executed
+  2026-12-04, macOS arm64, 1.74.0 and 1.149.0, a throwaway forcing one miss in the notebook's command mode] the line was in the file by the
+  miss, which is read a second after the key at the soonest: both passes of each run named `vscode.ipynb` in that attempt. So since INFRA-142
+  a key the probe pressed again says, for each attempt that missed, what that log names as activated in it (`activationsSince`, read by
+  `reachAndPress` from the attempt's start once the miss is known); where the profile holds no log, or it cannot be read, the line says that
+  and no verdict is touched. One natural line came in the session's runs — on 1.74.0, with the extension, in the suggest-widget state — and
+  the part of it that names the activations was lost to the filter of that run (`cut -c1-600`): read a run's "got there at attempt" lines
+  whole (BACKLOG INFRA-221). Not read: Windows — whether its lines end by a carriage return; the reading tolerates one —, Linux, a log at
+  another level, and what a provider of the workbench's own does, which no extension's activation logs.
 - A listener a unit spec puts on `process` for `unhandledRejection` silences vitest's own report of a rejection nothing handles, for as long
   as it is on [executed 2026-12-03, macOS arm64, Node v24.18.0, vitest 5.1.2; two throwaway specs since removed from
   `src/test/unit/pickProblem.test.ts`, the clock of the fake timers]: with no listener of the spec's, a promise rejected in a spec was no red
