@@ -7718,6 +7718,17 @@ misleads the next loop, as README's three places did (P2-308).
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-186 · README's "Debug Examples" says nothing of what it writes to disk: its kept folder, and nothing beside the solution `S`
+**Why:** The review of INFRA-74. README's "Run Examples" says: "A script of the extension is written to a folder of its own in the system's temporary
+folder and removed after: nothing is written into your project — the runner has Python write no bytecode, so no `__pycache__` folder is left beside
+your solution." Its "Debug Examples" says of neither: it says the command runs "the same script", and that nothing goes into `.vscode/launch.json`.
+The script's folder, `<tmp>/leetcode-debug-*`, stays until the next run of the command or the deactivation of the extension (CLAUDE.md's Layout,
+`src/debugExamples.ts`); what is left beside the solution is the same script's doing, measured under a plain `python3` alone (INFRA-74's record).
+**Done when:** README's "Debug Examples" says where its script is written and how long it stays, and what is left beside the solution, in words a
+human ratifies: the second as the same script's doing, with what is not measured said or left out; or a human says the second waits for a real
+debugpy session, and the first alone is written. A README sentence changed is checked by `src/test/unit/readme.test.ts` as far as it reads it.
+**Notes:** Found by the review of INFRA-74, out of its Done when ("the two places"). No product code.
+
 ### [ ] INFRA-178 · The catch-all runs the function the `it` of a reader was given, not the spec the runner holds: a reader's spec marked `.skip` or `.todo` passes as one a title leaves out `S`
 **Why:** The review of INFRA-115. vitest 5.1.2 keeps the function of a spec in a WeakMap of the runner's own, and wraps it when it runs it
 — a timeout, the wait for async expects —; the catch-all of INFRA-41 runs `specOf(reader)`, the function the loop of
@@ -8379,7 +8390,7 @@ strips the two itself, and the item's "skipped, not green" is met by the simulat
 (loop-reviewer): APPROVE, the deviation judged right; should-fix taken (the control's own 10 s, the specs' 30 s, the run with the variable
 recorded, the guard against a folder with a `__pycache__`) (2026-12-02)
 
-### [ ] INFRA-74 · Debug Examples is said to leave no `__pycache__` folder beside the solution on the strength of the shared script: no run under a real debugger holds it `S`
+### [x] INFRA-74 · Debug Examples is said to leave no `__pycache__` folder beside the solution on the strength of the shared script: no run under a real debugger holds it `S`
 **Why:** The review of INFRA-72: the bullet under "Fixed" in CHANGELOG and a clause of CLAUDE.md's Layout say it of both commands; it was measured
 for Run Examples alone, whose suite starts a real `python3` — `debugExamples.test.ts` fakes `startDebugging`. Read, not run: debugpy runs the
 same script, and `debugConfiguration` gives the interpreter no flag and no variable but `PYTHONIOENCODING`.
@@ -8410,6 +8421,28 @@ beside which a plain import writes bytecode, and writes here what the folder hel
 road, to decide: (b), and the by-hand run with it where the human has the Python extension — a word of what the folder held makes the clause
 a measurement, not a reading. **Attempts:** 0 — nothing was built: the blocker is a human's decision and a network outside the loop's.
 **Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** the second way: the record says why no real debugpy session runs here — the Python extension is not in the suite's profile, and debugpy is not fetched (rule 9) —, and the two places say "the same script" where they name both commands. Ready.
+**Done (2026-12-03; the second way, the Decision above):** no real debugpy session runs here, and nothing is fetched to start one (rule 9). The
+suite's profile has no Python extension, which contributes the debugger type `debugpy`, and `debugExamples.test.ts` holds it ("the default finds
+no Python extension in the test profile, which has none"): its specs fake `startDebugging`, and the file starts no interpreter. debugpy's
+adapter, which a spec could start itself, is not in the suite's `python3` (the Read above). New, and measured: the runner started as
+`debugConfiguration` has VS Code start it, its `program`, its `args` (none), its `cwd` and its `env` read from the function, under a plain
+`python3`, on a solution beside which a plain import had just written `__pycache__`, leaves `runner.py` and `solution.py` alone and puts the
+report on the error output. The spec of INFRA-72 is a row of a table of two now, Run Examples's start the other, its assertions as they were
+(`STARTS`, `holdsFolderAfter`, in `src/test/unit/text/pythonReads.test.ts`). [executed, macOS arm64, Python 3.10.20] Mutants: the runner's
+line off (`sys.dont_write_bytecode = False`) red in both rows, the listing holding `__pycache__`; the Debug Examples start given the report as
+an argument, red in its row alone, the error output empty. That the script is the same is the suite's to hold: the script the seam writes is
+`runnerScript(cases, file)`, and the configuration is held whole (`debugExamples.test.ts`, `src/test/unit/debugConfiguration.test.ts`). Not
+measured: what debugpy's own start of the interpreter and of the script leaves beside the solution, in a session by hand or where debugpy is
+installed for the suite's `python3`, here or in CI. The two places: the clause of CLAUDE.md's Layout says what was measured for which command,
+and that Debug Examples runs the same script; the bullet of 1.0.5 stands in a published section, which the loop does not edit (rule 3), so one
+under `## [Unreleased]` says that, and that Debug Examples runs the same script. CLAUDE.md's Testing bullet counts the unit spec's two rows. A
+limit: the row follows the configuration's `cwd` and `env` and would not see a change of them, absolute paths and an environment that already
+holds `PYTHONIOENCODING`; they are `debugConfiguration.test.ts`'s to hold. 93 raw lines for an `S`. Gate on the final tree: check 3591 in 55;
+ext 342 passing, 4 pending, then 1 passing, exit 0 (346 passing, none pending, on the tree before the review's wording; the pending differ from
+run to run, which specs were pending not read); `npx vsce ls` the six. Review (loop-reviewer, foreground: 4.0 min / 90.1k tokens / 41 tool
+uses): APPROVE, no must-fix; three should-fix, all taken (the subject of CLAUDE.md's clause; the words "the same script" in the CHANGELOG's
+bullet; the spec's staged comment, the older wording); four follow-ups: one filed in the lane's inbox (INFRA-186), one the limit above, two
+the human's bullet in the memory (the by-hand debugpy run; whether CI's `python3` has debugpy).
 
 ### [x] INFRA-75 · README's "nothing is written into your project" against an interpreter whose start-up writes into the project: a virtual environment kept inside it `S`
 **Why:** The review of INFRA-72. The runner sets `sys.dont_write_bytecode` in `load()`, after the interpreter's start-up and the script's own
