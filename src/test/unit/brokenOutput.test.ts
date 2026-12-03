@@ -605,12 +605,22 @@ describe('a VS Code that does not close on the first SIGINT: SIGINT again, and t
     /** What keeps a stand-in up, and ends it with the one that started it: its stdin is that one's pipe, and ends when that one is gone. */
     const orphans = "process.stdin.resume(); process.stdin.on('end', () => process.exit(0)); setInterval(() => {}, 1000);";
 
+    /** VS Code's stand-in binds its listener of SIGINT on a line of its own: it closes on the signal, or takes no notice of it. */
+    const listens = (closes: boolean): string => (closes ? "process.on('SIGINT', () => process.exit(0));" : "process.on('SIGINT', () => {});");
+
+    /** What the launcher waits for — the pid of the stand-in's helper —, printed on a line of the stand-in's own. */
+    const pidLine = "process.stdout.write(String(helper.pid) + '\\n');";
+
     /** The code of VS Code's stand-in — it prints the pid of the helper it starts, which takes no notice of SIGINT —, which closes on SIGINT or takes no notice of it. */
     const vsCode = (closes: boolean): string => [
         "const { spawn } = require('child_process');",
         `const helper = spawn(process.execPath, ['-e', ${JSON.stringify(`process.on('SIGINT', () => {}); ${orphans}`)}], { stdio: ['pipe', 'ignore', 'ignore'] });`,
-        "process.stdout.write(String(helper.pid) + '\\n');",
-        closes ? "process.on('SIGINT', () => process.exit(0));" : "process.on('SIGINT', () => {});",
+        // Its listener is bound before the pid is printed, which is its "ready": the launcher answers the spec's signal at once with a SIGINT to
+        // it, and with no listener bound a signal is the kernel's default — the stand-in dies of it. It printed first: [executed 2026-12-03, macOS
+        // arm64, Node v24.18.0] one red in seven runs, in the row that closes on the first; the listener bound 50 ms after the line red in both
+        // rows in each of two runs, the line 50 ms after the binding green in both in one (GOTCHAS.md, the stand-in's ready line; BACKLOG INFRA-191)
+        listens(closes),
+        pidLine,
         orphans,
     ].join('\n');
 
@@ -724,6 +734,19 @@ describe('a VS Code that does not close on the first SIGINT: SIGINT again, and t
 
     afterEach(() => {
         made.splice(0).forEach((one) => rmSync(one, { recursive: true, force: true }));
+    });
+
+    it('VS Code\'s stand-in binds its listener of SIGINT before it prints the pid the launcher waits for', () => {
+        // The launcher answers the spec's signal with a SIGINT to the stand-in at once, and with no listener bound a signal is the kernel's
+        // default: a stand-in that printed its pid first died of it in one red of seven runs (GOTCHAS.md, the stand-in's ready line; BACKLOG
+        // INFRA-191). With the two lines swapped the rows below passed, in the one run it was tried — the window is between two lines of a
+        // script —, so this holds the order, by whole lines: the helper's code holds the listener's text too, on another line.
+        for (const closes of [true, false]) {
+            const lines = vsCode(closes).split('\n');
+            const bound = lines.indexOf(listens(closes));
+            expect(bound, `closes ${closes}: the listener's line`).toBeGreaterThan(-1);
+            expect(lines.indexOf(pidLine), `closes ${closes}: the pid's line, once the listener is bound`).toBeGreaterThan(bound);
+        }
     });
 
     // Not on Windows [read, not run]: a spec's child.kill cannot deliver SIGTERM to a listener of Node's there

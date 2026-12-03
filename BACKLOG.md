@@ -3967,6 +3967,19 @@ the heading said `S`.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-193 · A key typed in a window without the desktop's focus fires `onDidChangeTextDocument` while no file read grows `S`
+**Why:** Seen in the throwaway of P2-190 [executed 2026-12-03, macOS arm64, VS Code 1.149.0]. With `window.state.focused` `false` — a key typed
+through VS Code's `type` command into the file in front did not arrive, as P2-377 has it —, each key logged afterwards fired one
+`workspace.onDidChangeTextDocument`, six keys in three scenarios, while neither of the two documents the probe read grew by `getText()`. In the
+terminal's scenario nothing stood between the event list's reset and the key, twice. So a key that "reaches no file" changes something a change
+event reports: a document the probe did not read, or one of the two in a way `getText()` does not show. The suite's specs of the focus read
+`getText()` of their own files alone, so none is red on it.
+**Done when:** a throwaway spec reads the event's document, `reason` and `contentChanges` for a key typed in such a window, on both versions, and
+GOTCHAS.md holds the fact; where a document takes the key, the specs that prove that a key reached no file are asked whether they read that
+document, and each answer is in the spec's comment.
+**Notes:** filed from the review of P2-190's record. Not looked for: which document; whether the event comes with the key or with something the
+key starts.
+
 ### [ ] P2-418 · The side of a diff shown again is read at the command's answer: not looped, and no spec pins the command's refusal `S`
 **Why:** From the review of P2-197a. `diffShownAgain` (`src/fetchAndInsert.ts`) runs `vscode.diff` and reads the side at its answer
 among `visibleTextEditors`, waiting for nothing. In every run so far it was there — a throwaway probe and the suite's spec, on 1.149.0 and on
@@ -4092,6 +4105,49 @@ an error of a status, is made in one and not the others.
 **Done when:** one `httpError` and one `tooManyRequests` are exported from `src/test/unit/fixtures.ts`, each of the six spec files imports them
 and its own copy is gone, their specs are green and so is `npm run check`; or the copies stand and this record says why.
 **Notes:** to route: `fixtures.ts` and five of the six files are the core lane's, `readme.test.ts` is lane infra's. Free to take.
+
+### [x] INFRA-191 · A stand-in of VS Code in INFRA-159's specs printed its pid before it bound its listener of SIGINT: one red gate in a baseline `S`
+**Why:** The baseline gate of a lane's session on a clean tree — `autonomy` at `f83fe2d`, the integration of lane features — was red: `npm run check`
+ended in `src/test/unit/brokenOutput.test.ts`, `has nothing sent again to a VS Code that closes on the first: the launcher ends with status 1 once
+it has closed, and says nothing of a second` — `expected 'Closing VS Code gracefully\nExit code: 0\n'`,
+received `…Exit code: SIGINT\n` (line 751 of the file at `f83fe2d`); 1 failed, 3652 passed (3653). [executed 2026-12-03, macOS arm64,
+Node v24.18.0] The file alone passed at once (25), and the whole unit suite in each of six runs after (3653): one red in seven — the gate and the
+six runs —, with what else the machine ran not read (`ps` is denied).
+The stand-in `vsCode(closes)` printed its helper's pid — the line `run` waits for, then sends the launcher's stand-in its SIGTERM, which
+`interruptRun` answers at once with a SIGINT to VS Code's — and bound its own listener on the next line. In the window between the two, with no
+listener bound, SIGINT is the kernel's default: the stand-in died of it, and the launcher's handler of its `close` printed the signal in place of
+the code. That the code is the signal names the road: with its listener bound the stand-in leaves by `process.exit(0)`, never by a signal.
+**Done when:** the stand-in binds its listener before it prints the pid; a spec of the describe holds it to that order; `npm run check` is green.
+**Notes:** [executed the same day; throwaways in the spec, since removed] The listener bound 50 ms after the line: both rows of the describe red
+in each of two runs — the first by `[1, null, '']` against `[null, 'SIGKILL', '']` (line 735 of that file), its launcher ended by itself with
+status 1 once its VS Code was gone; the second by the baseline's message. The line 50 ms after the binding: both rows green, in one run. The two
+lines swapped under the new spec: the rows green in one run and the spec red ("closes true: the pid's line, once the listener is bound: expected 2
+to be greater than 3") — the window is between two lines of a script, an order no run of the rows can hold; the pid's line wrapped in a
+`setTimeout`: the rows green, the spec red by its guard ("expected -1 to be greater than 2"). The spec reads the stand-in's code by whole lines,
+as the rows read a child's report (INFRA-153): the helper's code holds the listener's text too, on another line. Not measured: the rate beyond
+those seven runs; CI's runners; Windows, where the rows skip themselves. The real launcher has the corner and cannot close it (CLAUDE.md, the row
+of `npm run test:ext`: a VS Code stopped at its birth died of the first SIGINT alone, no handler installed yet). No product source is touched:
+INFRA-159's module is as it was. The skill's step 1 made "restore green" the item of the iteration, as INFRA-72's record has it; this is the
+item of that red.
+**Done:** this commit — `vsCode` binds `listens(closes)` before it prints `pidLine`, two names the spec that holds the order reads; GOTCHAS.md has
+the bullet (`claudeMd.test.ts` holds its floor at 39 bullets); the CHANGELOG's bullet stands under INFRA-159's. Review (loop-reviewer, foreground):
+APPROVE, no must-fix; four should-fix, all taken — the two line numbers named as the file's at `f83fe2d`; "one gate in seven" made "one red in
+seven", one of the seven being the gate; "an idle machine" and "both green" made one run each, as measured. Follow-up filed: INFRA-192, the
+launcher's stand-in and INFRA-152's printing `ready` last by a comment alone. Gate on the committed tree: `npm run check` 3654 in 56; `npm run
+test:ext` on 1.149.0 349 passing, 5 pending, then 1 passing, exit 0 (no suite source changed); the floor not run. Size: 93 raw
+lines (`BACKLOG.md` 43, the spec 25 + 2, `GOTCHAS.md` 13, `CHANGELOG.md` 4, `claudeMd.test.ts` 3 + 3): `S`.
+
+### [ ] INFRA-192 · Two stand-ins of the launcher print their `ready` once their listeners are bound by a comment alone: no spec holds the order `S`
+**Why:** From the review of INFRA-191, by reading; not run. In `src/test/unit/brokenOutput.test.ts` the launcher's stand-in of INFRA-159's describe
+prints `ready` — what the spec's `run` waits for, then sends it its SIGTERM — after `ctrlc1` and `interruptWhenSignalled` are bound, as its comment
+says ("once all above is bound"); INFRA-152's `node(installed)` prints `ready` after its handler of SIGINT and `interruptWhenSignalled`. A SIGTERM
+landing before those are bound would end either by Node's default, as INFRA-191's stand-in of VS Code was ended by its SIGINT: the same window, open
+to an edit that moves the line, and to no spec.
+**Done when:** a spec of the file holds each `ready` line to come after the listeners its comment names, as INFRA-191's spec holds VS Code's stand-in
+by whole lines; a `ready` printed first turns each red once, by a mutant; `npm run check` is green.
+**Notes:** free to take; the lane core's file, beside INFRA-191. The rows that run the two stand-ins would be expected to pass under such an edit
+in a run — each launcher is bound within microseconds of its start —, as INFRA-191's two rows did; that is read, not run. Whether one reading holds
+every stand-in of the file that is sent a catchable signal is the builder's.
 
 ### [x] P2-385 · `tooManyRequests` is built in two describes of `leetcodeCrawler.network.test.ts`: the retry spec's and the P2-98 describe's `S`
 **Why:** Found in the second read of P2-365, which gave the P2-98 describe a helper of that name for a 429 with a `Retry-After` header, beside the
@@ -5123,7 +5179,7 @@ CHANGELOG entry: nothing a user sees changed. CLAUDE.md (Layout, Testing, Gotcha
 two calls waits for its iterator and is not seen (P2-205, filed). Sized `S` when filed; the spec's 16 rows are most of its lines. 291 raw
 lines over 4 files.
 
-### [ ] P2-190 · The focus moved on from the file in front of its own group to the terminal or a QuickPick is not told apart: the file shown again takes it there `S`
+### [!] P2-190 · The focus moved on from the file in front of its own group to the terminal or a QuickPick is not told apart: the file shown again takes it there `S`
 **Why:** Found building P2-185, measured after it. Its decision has the file shown again take the focus when it is shown over the file of its
 own group that had it, and "everywhere else P2-180 stands: no focus taken". The seam tells the cases apart by `activeTextEditor`, a file of
 the document's own group or not — and no answer of the API says whether that file has the focus: with the focus in the terminal or in a
@@ -5137,6 +5193,73 @@ a suite spec states it either way. For a spec: the terminal is focused through `
 terminal's taking time to be made, and not seen —, so the spec waits for a key typed to go into neither file, which is its premise too.
 **Notes:** needs human, before P2-185 reaches `main`: its code goes against P2-180's decision in this corner, as far as the API lets it be
 told. Not tried: keeping track of the focus by events from the extension's activation — none says of a QuickPick that it was shown.
+**Notes (2026-12-03, the lane core — taken by the rule, the first `[ ]` item of the core line of `scripts/lanes.conf` in file order):** needs human:
+the Done when is a decision and no human's stands under the item, so no code changed and the item is filed `[!]`. What the decision rests on:
+(1) The corner needs two moves in the time LeetCode takes to answer one fetch: the file the command ran in switched away from — only then
+does the seam show it again —, and the focus moved on from the file in front of its own group to the terminal or a QuickPick. The case P2-185
+decided needs the first alone. How long a fetch is on a user's machine is not measured; a request is given 15 s and two retries (README:
+the 15 s in Settings and in Troubleshooting, the retries in Settings).
+(2) By the API's answers the two are one case: with the focus in the terminal or a QuickPick, `activeTextEditor` names the file in front of
+the own group and `tabGroups.activeTabGroup` that group [executed 2026-12-01, VS Code 1.74.0 and 1.148.0; P2-185's record], and that is
+all the seam reads — `editorShowing` (`src/fetchAndInsert.ts`), one line, `activeTextEditor?.viewColumn === editor.viewColumn` —, so the unit
+spec of P2-192 holds this corner to the focus taken, "a human's to decide". [executed 2026-12-03, macOS arm64, VS Code 1.149.0, a window
+without the desktop's focus; a throwaway suite spec since removed] On the tree as it stands the seam does there what that line says: three
+times it showed the file again over the other file of its group, in front and without an error — with `workbench.action.terminal.focus`
+the last command before the seam, run three times and `workbench.action.focusActiveEditorGroup` twice between; with a QuickPick of the
+suite's own shown (`ignoreFocusOut`); with Quick Open (`workbench.action.quickOpen`) —, and the QuickPick was not hidden by the re-show.
+Not measured on any version, by keys: what VS Code does with the focus it is asked for there — the focus taken from the terminal, a
+QuickPick left up with the keys going into the file. This entry's Why, README Quick Start 6 and the published CHANGELOG bullet of P2-185 say
+it as fact; it follows from the seam's request and `showTextDocument`'s promise, read by keys in an editor's case alone (GOTCHAS.md: "Not
+measured: the terminal and a QuickPick"). Today's window could not add it: `window.state.focused` was `false` at every reading, and a key
+typed into the file in front reached it in no run. Whether the terminal's panel is still shown after the seam was not read either.
+(3) A third way by events: tried today, not read to a fact. On 1.149.0 `Object.keys` lists 29 events of `vscode.window` — ten behind a
+proposal, which throws when called —, 2 of `tabGroups` and 25 of `workspace`: none names an input, a list or a focus within the window.
+In the same window Quick Open shown and a QuickPick shown fired no event of `window` or `tabGroups`. The terminal focused the first time —
+which makes it — fired `onDidOpenTerminal`, `onDidChangeActiveTerminal`, `onDidChangeTerminalState`, two of shell integration and two
+`workspace.onDidChangeConfiguration`, which no name foretold; focused again, twice before the seam and once after, it fired none, nor did
+`workbench.action.focusActiveEditorGroup`, four times, two before the seam and two after. Each key typed in that window reached neither
+file of the two read — as in P2-377 — and fired one `workspace.onDidChangeTextDocument`, of a document the probe did not read
+(INFRA-193). So what VS Code reports of a focus moved inside a window it has not the desktop's focus for may be the window's doing: one
+with the focus is needed to say whether the terminal's taking it is an event; a QuickPick's shown fired none today, and no name says it
+would.
+The loop's recommendation: as now. No answer of the API tells the corner from the case P2-185 decided, and the other way hands that case's
+defect back — no editor has the focus after a re-show over the focused file of the own group, keys going into no file [P2-185's record, both
+versions, by keys] — in every re-show of the kind, to spare a corner that needs a second move in the same time (1) and whose own cost is
+the API's promise, not a key's reading (2). A recommendation on rarity, which no count supports: a slow LeetCode widens the window.
+Under "as now": `editorShowing` stays; a suite spec states the corner by keys where they reach the window — the first reading of it by
+keys —, as P2-185's spec reads them: the terminal focused through `workbench.action.terminal.focus`, the spec waiting for a typed key to
+reach neither file; a QuickPick of the suite's own shown, `ignoreFocusOut`; each red by a seam that takes no focus on a re-show, and
+Quick Open's being shown read by nothing of the API. What the keys read settles this entry's Why, README Quick Start 6 and a bullet under
+`[Unreleased]` — P2-185's own sits in the published `## 1.0.5` and stays. The comments of the seam — `editorShowing`, `diffShownAgain`,
+at the call —, of P2-192's unit spec and of the two specs of the focus in the suite say decided.
+Under "never take the focus on a re-show" (P2-185's decision undone): `overFocusedFile` goes, `preserveFocus` is `true` in `editorShowing`
+and in `diffShownAgain` — P2-197a's rule carries over —; the rows of P2-192's unit spec and of P2-197a's describe that state the focus
+taken flip, their comments and mutant lists with them; the suite spec of P2-185 says what it did under P2-180; P2-197b's two specs state
+no focus in both their cases; P2-191 is answered the same way, no focus taken there either; README Quick Start 6 ("it takes the focus
+when that file had it", the corner's sentence, "the focus as just said") and its Troubleshooting row `Could not insert the problem`
+("with the focus when the file in front there had it"), the CHANGELOG bullet of P2-197 under `[Unreleased]` and a new `[Unreleased]`
+bullet for P2-185's, which sits in the published `## 1.0.5` and stays, CLAUDE.md (Data flow, Gotchas) and the comments at the call follow.
+Under "a third way": an item of its own, to split — what tells the seam that the focus left the editors —, read in a window with the
+desktop's focus first.
+Seen while probing, for GOTCHAS.md when a spec needs it: a member of the API behind a proposal is listed by `Object.keys(vscode.window)`
+and throws when called (`Extension '…' CANNOT use API proposal: …`); `onDidChangeTextEditorCursorSelection` is a function on 1.149.0 that
+`Object.keys(vscode.window)` does not list.
+Gate on this tree: `npm run check` 3654 in 56; `npm run test:ext` on 1.149.0 349 passing, 5 pending, then 1 passing, exit 0 — the baseline
+on the clean tree. The suite was not run again after the throwaway was removed: no file it loads changed. Not run: the floor with the probe;
+Linux; Windows. About 82 raw lines over one file, BACKLOG alone — 13 of them INFRA-193's entry —, for an `S`.
+**Review:** loop-reviewer, foreground (6.8 min / 138.5k tokens / 41 tool uses; it ran check itself, 3654 in 56): CHANGES_REQUIRED, three
+must-fix, all taken — the corner's behaviour by keys was given as P2-185's readings where no version has it: the API's answers alone were
+measured, as the tree says (GOTCHAS.md); P2-185's CHANGELOG bullet sits in the published `## 1.0.5`, so under "never take" a new
+`[Unreleased]` bullet is written and that one stays; the count of `focusActiveEditorGroup`, with its split named. Eight should-fix, all
+taken — the document-change event at each key and two phrases that rested on there being none; the order of the commands before the
+seam; README's Troubleshooting row; the suite's comment that names P2-190, and the describe comments under "never take"; "throws when
+called"; where README states the retries; "tried today". Not agreed: that `focusActiveEditorGroup` ran five times — the lines show two
+before the seam and two after — and that the editor group was focused last before the seam — the terminal was, a third time; both are
+said with their order now. Its follow-up that the Why, README and the published bullet state as fact what no key has read is the
+record's (2) and what "as now" settles first. No second pass.
+**Blocked:** a human's decision — the loop recommends "as now"; unblocked when a human decides. P2-191 asks of the same line for a view that
+is no text editor: one decision may answer both.
+**Attempts:** 0
 
 ### [ ] P2-191 · Shown over the Settings UI, focused, in front of its own group, the file shown again takes no focus: no editor has it afterwards `S`
 **Why:** Found building P2-185, measured after it. With a view that is no text editor in front of the document's own group — the Settings UI

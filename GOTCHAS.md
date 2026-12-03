@@ -475,3 +475,16 @@ written before that day — is this list.
   whenever `items` are set, the focus going to the first row as it lists them — in the order set with nothing typed, by its own match score under
   typed text (BACKLOG P2-410) —; `keepScrollPosition` keeps the top, and `activeItems = [row]` scrolls to that row. The suite's window lists 15
   plain rows, 8 with a description and a detail, in a list 321 px high. Measured on 1.149.0 alone.
+- A stand-in of VS Code in a spec of the launcher — `vsCode`, in INFRA-159's describe of `src/test/unit/brokenOutput.test.ts` — printed the pid of its
+  helper, the line the spec waits for before it sends the launcher's stand-in its SIGTERM (answered at once with a SIGINT to VS Code's), and bound its
+  own listener of SIGINT on the next line. With no listener bound a signal is the kernel's default: in the window between the two lines the stand-in
+  died of that SIGINT, and the launcher's stand-in printed `Exit code: SIGINT` where the row expects `Exit code: 0` [executed 2026-12-03, macOS arm64,
+  Node v24.18.0: the baseline gate of a lane's session, `npm run check` 1 failed and 3652 passed, in `has nothing sent again to a VS Code that closes on
+  the first`; the file alone 25 passed at once, the whole unit suite 3653 in each of six runs after — one red in seven, with what else the machine ran
+  not read, `ps` being denied]. That the code is the signal names the road: with its listener bound the stand-in leaves by `process.exit(0)`, never by a
+  signal. [executed the same day; throwaways in that spec, since removed] The listener bound 50 ms after the line: both rows of the describe red in each
+  of two runs, the first by the launcher's ending by itself with status 1 once its VS Code was gone. The line 50 ms after the binding: both green, in
+  one run. The two lines swapped: the rows green in one run — the window is between two lines of a script —, and the spec that holds the order, by
+  whole lines, red. So a stand-in that is sent a signal prints what the other process waits for only once its listener is bound — as the launcher's
+  stand-in there prints its `ready` last —; the real one has the corner and cannot close it (the row of `npm run test:ext`: a VS Code stopped at its
+  birth died of the first SIGINT alone, no handler installed yet) (BACKLOG INFRA-191).
