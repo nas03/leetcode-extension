@@ -753,6 +753,97 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     expect(titles).toEqual(['View: Revert and Close Editor']);
   });
 
+  it('the notebook\'s reach where Quick Open has not opened within the wait: an Escape follows the key and the page is read closed after it — a Quick Open the page had not shown is taken down, not left up for the next attempt —, nothing is typed and the failure is as before (INFRA-143)', async () => {
+    const notebook = probe.CONTEXTS[4];
+    const quickOpen = process.platform === 'darwin' ? 'cmd+p' : 'ctrl+p';
+    const keyOf = probe.notebookKey(process.platform).join('+');
+    // A stand-in for the probe's app with a page of its own. On that page Quick Open is up from the key that opens it — which, with one up,
+    // takes it down —, an Escape takes it down, and what the page says of it is the row's: read as open and as closed. What is pressed,
+    // typed and read is recorded.
+    const standIn = (says: { open?: (up: boolean) => boolean; closed?: (up: boolean) => boolean } = {}) => {
+      const done: string[] = [];
+      const page = { up: false };
+      const read = (what: 'open' | 'closed') => {
+        done.push(`read ${what}`);
+        return (says[what] ?? ((up: boolean) => (what === 'open') === up))(page.up);
+      };
+      return {
+        done,
+        page,
+        press: async (parts: string[]) => {
+          const key = parts.join('+');
+          done.push(key);
+          if (key === quickOpen) {
+            page.up = !page.up;
+          }
+          if (key === 'escape') {
+            page.up = false;
+          }
+        },
+        text: async (typed: string) => { done.push(`text ${typed}`); },
+        inPage: async (expression: string) => (expression.startsWith('!(') ? read('closed')
+          : expression.includes('quick-input-widget .monaco-list-row.focused') ? true
+            : expression.includes('.notebookOverlay') ? true
+              : read('open')),
+        resolve: async (parts: string[]) => ({ label: parts.join('+'), chord: false, command: 'notebook.cell.joinBelow', when: 'notebookEditorFocused' }),
+      };
+    };
+    // The page of the stand-in: the key opens Quick Open, and pressed again with one up takes it down — the toggle INFRA-143's Why named.
+    // VS Code's key leaves the picker up and moves it on, where the reach went on and passed (GOTCHAS.md): either way the next attempt
+    // meets a leftover. An Escape takes it down.
+    const toggle = standIn();
+    await toggle.press(quickOpen.split('+'));
+    expect(toggle.page.up).toBe(true);
+    await toggle.press(quickOpen.split('+'));
+    expect(toggle.page.up).toBe(false);
+    await toggle.press(quickOpen.split('+'));
+    await toggle.press(['escape']);
+    expect(toggle.page.up).toBe(false);
+    // Quick Open shown as it opens: typed into, as the reach of the row above goes on — no Escape.
+    const shown = standIn();
+    expect(await notebook.reach(shown, 50)).toEqual({ proof: `${keyOf} ran notebook.cell.joinBelow, when: notebookEditorFocused`, tried: ['notebook.cell.joinBelow'] });
+    expect(shown.done.slice(0, 3)).toEqual([quickOpen, 'read open', 'text probe.ipynb']);
+    expect(shown.done).not.toContain('escape');
+    // Quick Open up from the key and not shown within the wait — nor after it, by a page that does not render it —: the wait runs out, an
+    // Escape follows, which takes it down though the page never said it was up, and the page is read closed after it: once, where it says
+    // so at once. Nothing is typed and no other key is pressed, and the failure is as before.
+    const unshown = standIn({ open: () => false });
+    expect(await notebook.reach(unshown, 300)).toEqual({ proof: null, tried: ['Quick Open did not open'] });
+    expect(unshown.done.filter((step) => !step.startsWith('read '))).toEqual([quickOpen, 'escape']);
+    expect(unshown.done.slice(-2)).toEqual(['escape', 'read closed']);
+    expect(unshown.done.filter((step) => step === 'read open').length).toBeGreaterThan(1);
+    // The page as the reach left it: Quick Open down, so that the key of a next attempt opens it and does not meet one left up.
+    expect(unshown.page.up).toBe(false);
+    await unshown.press(quickOpen.split('+'));
+    expect(unshown.page.up).toBe(true);
+    // The page says it is closed only at its third read: the reach reads on until it does, and gives the state up after.
+    let closedReads = 0;
+    const settling = standIn({ open: () => false, closed: (up) => { closedReads += 1; return !up && closedReads >= 3; } });
+    expect(await notebook.reach(settling, 600)).toEqual({ proof: null, tried: ['Quick Open did not open'] });
+    expect(closedReads).toBe(3);
+    expect(settling.done.slice(-1)).toEqual(['read closed']);
+    // A page that never says Quick Open is closed: the wait runs out, and the reach gives the state up — one Escape pressed, nothing typed,
+    // the failure as before, nothing more pressed. Both waits are the `wait` given, on a clock of the spec's own: the reach has not settled
+    // while the clock is a millisecond short of twice 300, and has as it passes it.
+    vi.useFakeTimers();
+    try {
+      const unsaid = standIn({ open: () => false, closed: () => false });
+      let settled = false;
+      const outcome = notebook.reach(unsaid, 300).then((reached) => { settled = true; return reached; });
+      await vi.advanceTimersByTimeAsync(599);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(settled).toBe(true);
+      expect(await outcome).toEqual({ proof: null, tried: ['Quick Open did not open'] });
+      expect(unsaid.done.filter((step) => !step.startsWith('read '))).toEqual([quickOpen, 'escape']);
+      expect(unsaid.done.filter((step) => step === 'read closed').length).toBeGreaterThan(1);
+      expect(unsaid.done.slice(-1)).toEqual(['read closed']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('the notebook in edit mode: opened as command mode is and entered by Enter — a key of VS Code\'s own, which the log says ran notebook.cell.edit —, the key pressed in the editor of a cell, said by the page and by Escape running notebook.cell.quitEdit under notebookEditorFocused, and left as it was (INFRA-126)', async () => {
     const notebook = probe.CONTEXTS[4];
     const edit = probe.CONTEXTS[5];

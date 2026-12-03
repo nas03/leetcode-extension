@@ -656,3 +656,15 @@ written before that day — is this list.
   above the first line and the seam set the cursor to line 12 (BACKLOG P2-430). The setter on a closed editor throws nothing, and the getter
   reads what was set; on 1.148.0 a closed editor's selection reads as the document's start (the bullet on `TextEditor.edit` above). Not
   measured: the floor (1.74.0), a window with the desktop's focus, Linux, Windows.
+- With Quick Open up, its key is not a toggle [executed 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0, without the extension; a throwaway
+  since removed, which left Quick Open up by the key alone more than once, in runs of its own]: `cmd+p` pressed into one left up 1.5 s ran
+  `workbench.action.quickOpenNavigateNextInFilePicker, when: inFilesPicker && inQuickOpen` — a built-in extension's binding — and the picker
+  stayed up; on one left up so, the probe's reach of the notebook typed into it and passed; on another, "Notifications: Clear All
+  Notifications" ran from the Command Palette opened over it — F1, the title typed, Enter — and no quick input was open after. Escape closed
+  one: 1.149.0 logged `workbench.action.closeQuickOpen, when: inQuickOpen`; 1.74.0 gave the probe no line of that key to read, as it does not
+  for the palette's. The page showed Quick Open at its first read after the key, 8 to 14 ms after its press returned, in four presses; a
+  Quick Open not shown within a wait was not brought about. So INFRA-143's Why — a retry's key toggles a late Quick Open closed — said more
+  than VS Code does: a leftover cost no attempt — and the reach was called by itself there, not through reachAndPress, where `clear` runs the
+  palette after a reach that did not get there: in the probe's flow that palette is what meets a leftover first. Since that item the notebook's
+  reach presses an Escape after a wait that ran out and waits for the page to read closed (`reachNotebook`); one that comes up later than that
+  read is left to the same palette. Not pressed with the extension; not measured on Linux or Windows, nor with a covered window.

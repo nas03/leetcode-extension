@@ -544,10 +544,31 @@ const joinedBelow = (key) => key?.command === 'notebook.cell.joinBelow' && names
  * not there yet then]; through Quick Open it came up in the notebook editor with its list of cells focused. The state is proved by
  * notebookKey, which then ran `notebook.cell.joinBelow, when: notebookEditorFocused` on both versions — and joined the two cells, which
  * the context's undo reverts.
+ *
+ * Quick Open not open within `wait`: the state is given up — "Quick Open did not open", and reachAndPress reaches anew —, and the key was
+ * pressed: an Escape follows it and the page is read closed after it, `wait` ms at most (INFRA-143). Before, this branch pressed nothing,
+ * and a Quick Open that came up from that key after the wait — shown late, or not at all by a page that does not render it — stayed up.
+ * The Escape is pressed though the page never showed the widget: the key was pressed, and what it opened in VS Code is open whether or
+ * not the page shows it. With nothing up the Escape goes to what has the focus, as `resolve` presses one where its state is not seen; with
+ * the focus in a plain editor it ran nothing [executed, the throwaway below: the Escape pressed after Quick Open had closed resolved to no
+ * command on 1.149.0, and 1.74.0's log, for the Escape after it, said that no when clause matched the context]. A page that reads Quick
+ * Open open after the Escape is left to the failure, and nothing more is pressed there.
+ * [executed 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0, without the extension; a throwaway since removed] The page showed Quick
+ * Open at its first read after the key, 8 to 14 ms after its press returned: a Quick Open not shown within the wait was not brought about,
+ * and this branch was not entered in an instance. The reach was not run through reachAndPress there. With Quick Open left up 1.5 s by the
+ * key alone: Escape closed it — 1.149.0 logged `workbench.action.closeQuickOpen, when: inQuickOpen`; 1.74.0 gave the probe no line of that
+ * key to read, as it does not for the palette's —; on another left up so, the key ran `workbench.action.quickOpenNavigateNextInFilePicker,
+ * when: inFilesPicker && inQuickOpen`, a built-in extension's binding, the picker stayed up, and the reach pressed into it went on in it
+ * and passed; on a third, "Notifications: Clear All Notifications" ran from the palette opened over it, which left no quick input open. So
+ * the Why of INFRA-143 said more than VS Code does — with Quick Open up, its key does not toggle it closed —, and in reachAndPress, where
+ * `clear` runs after a reach that did not get there, the palette met the leftover first. A Quick Open that comes up later than the page
+ * read closed is left to that palette too.
  */
 async function reachNotebook(app, wait = 5000) {
   await app.press(MAC ? ['cmd', 'p'] : ['ctrl', 'p']);
   if (!(await waitFor(() => app.inPage(QUICK_INPUT_OPEN), wait))) {
+    await app.press(['escape']); // the key was pressed: what it opened is not left up for the next attempt (INFRA-143)
+    await waitFor(() => app.inPage(`!(${QUICK_INPUT_OPEN})`), wait);
     return { proof: null, tried: ['Quick Open did not open'] };
   }
   await app.text(NOTEBOOK);
