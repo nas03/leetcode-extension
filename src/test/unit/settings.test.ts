@@ -127,6 +127,28 @@ describe('leetcode.showHeader (BACKLOG P1-10b)', () => {
   // literal it states names all three readers. That this reader reads VS Code's configuration: src/test/suite/extension.test.ts
 });
 
+// BACKLOG P2-408, from the build of P2-308. Since P1-1b a problem is written in the comments of its language — a Python docstring, a block
+// comment, a line comment —, and the two descriptions VS Code's Settings UI shows said "the docstring", as though a Java file carried no header
+// and kept no examples. Each says "the comments" now, as README's rows do since P2-308; what the comments hold in each kind of comment is that
+// spec's, in src/test/unit/readme.test.ts
+describe('the descriptions of leetcode.keepExamples and leetcode.showHeader (BACKLOG P2-408)', () => {
+  it.each([
+    ['leetcode.keepExamples', ['Keep the Examples section of a problem in the comments', 'By default the examples are removed.']],
+    ['leetcode.showHeader', ['Start the comments a problem is written in', "with the problem's header",
+      'Turn this off to insert the description and the starter code alone.']],
+  ] as const)('%s says the comments of every language, not the docstring alone', (key, said) => {
+    const description = setting(key)?.description;
+    expect(description, `the description of ${key}`).toEqual(expect.any(String));
+    const text = String(description);
+    expect(text).toContain('a Python docstring, or the comments of another language');
+    // "docstring" stands only in that phrase: "the inserted docstring", "the docstring" are refused
+    expect(text).not.toMatch(/docstring\b(?!, or the comments of another language)/i);
+    for (const claim of said) expect(text).toContain(claim);
+    // One line, as the Settings UI shows a description
+    expect(text).not.toMatch(/[\r\n]/);
+  });
+});
+
 describe('leetcode.makeRunnable (BACKLOG P1-5c)', () => {
   // The settings editor offers what the type says and starts from the default: `true` here would put the runnable code
   // into every file

@@ -4,6 +4,8 @@ import { documentLines } from '../../../insertPosition';
 import { htmlToText } from '../../../text/html';
 import { CommentStyle, LANGUAGES } from '../../../text/languages';
 import { docstringUrl, formatProblemComments, formatProblemContent, problemComments, problemUrl } from '../../../text/python';
+// A description and the starters as LeetCode sent them (problem 175), captured on 2026-11-28 and copied byte for byte, by its source as
+// CLAUDE.md's "Network" convention asks (BACKLOG P2-299, P2-398): handoff/repro/text-pipeline/live/combine-two-tables.json
 import sqlProblem from '../responses/combine-two-tables.json';
 
 // BACKLOG P1-1b. The header and the description of a problem in the comment syntax of its language — the one its row of `LANGUAGES`

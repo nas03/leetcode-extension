@@ -205,8 +205,21 @@ written before that day — is this list.
   whose head declares `await using`, left — its resource given up — [executed 2026-12-03, Node v24.18.0: the edit of the next
   iteration comes after the step's microtask — before it in a plain loop, in a `for` with `await using` in its head
   under an unlabeled `continue`, and under a `continue` before the step]; a plain loop among them, a `continue` before the step
-  and one after the edit count nothing. Not counted: a `continue` that closes a block holding `await using` on its way out, or passes
-  `finally` that awaits (BACKLOG P2-404). A source that does not parse is refused since
+  and one after the edit count nothing. Since P2-404 it counts what such a `continue` passes on its way out besides loops: each `await
+  using` declared before it in a scope it closes — a block, a `switch`, the body of the loop it goes on with —, and what waits in the
+  `finally` of each `try` it leaves from its `try` block or its `catch` clause, save where the edit is called in that `finally`
+  [executed 2026-12-03, Node v24.18.0: step, disposal start, the step's microtask, disposal end, edit; step, finally, the step's
+  microtask, edit — and the edit before the microtask with a `finally` that awaits nothing, or the `await using` after the
+  `continue`]. Since P2-432 it counts too what the next iteration of the loop such a `continue` goes on with evaluates before the edit,
+  wherever it stands — before the step in the text too: what of the loop's body stands before the edit, a `finally`'s among it and an
+  `await using` by where its scope ends, and what the loop's head evaluates anew, the condition and the incrementor of a `for` and the
+  condition of a `while` or a `do` — that of a `do` after the edit too —; not the initializer of a `for` nor the iterable of a `for…of`,
+  evaluated once —, save where that iteration calls the step again before the edit, the step a statement of the loop's body in blocks
+  alone: the edit follows the step called last, in its turn, and the reading measures from it [executed 2026-12-03, Node v24.18.0,
+  TypeScript 5.9.3's emit to ES2022: the step under an `if`, an `await` before it — await, step, await, the step's microtask, edit —, and
+  the same in a `finally`, in a head's condition or incrementor and of an `await using` block or loop before the step; the edit before the
+  microtask with the `await` in the initializer or the iterable, or after the edit; the step a statement of the body — await, step, await,
+  the first step's microtask, step, edit, the second's]. A source that does not parse is refused since
   P2-372: the parser still gives nodes of such a source, and [executed 2026-12-03, TypeScript 5.9.3] a brace too many and a keyword misplaced
   were each read as `{ awaited: [] }` before. The reading names the parser's first diagnostic by its line and its message —
   `parseDiagnostics`, which a `SourceFile` has at run time and its public type does not say, read through one cast in
@@ -283,7 +296,10 @@ written before that day — is this list.
   through VS Code's command `vscode.diff` — the two URIs of its tab's input, the tab's label, `viewColumn` the tab's group's — and inserts into the file's
   side; the diff's one tab is shown in front of its group again, no second one opens, the side was among `visibleTextEditors` at the command's answer in every run so far and is an
   editor of its own, not the one the command read; the focus follows P2-185's rule by that group — by keys on 1.74.0, by the API's answers on both —
-  [executed 2026-12-03, VS Code 1.74.0 and 1.149.0]; a
+  [executed 2026-12-03, VS Code 1.74.0 and 1.149.0]. So with a text tab of the file in the diff's group too, both hidden behind another file
+  (BACKLOG P2-433, a human's decision: the diff a command ran in is shown again): the diff came in front, the text tab kept behind it and no
+  second diff tab, and `activeTab` of the group named the diff on 1.149.0 and still the text tab on 1.74.0, the visible editors the diff's
+  sides [executed 2026-12-03, both versions, a throwaway spec since removed; before the change the text tab came in front]; a
   suite spec states it (`openDiffAlone`, that file), and since BACKLOG P2-197b two more where a key typed afterwards goes — each skipping itself where keys do not
   reach the window (P2-377) —, and a unit describe states the options the seam hands the command (`src/test/unit/fetchAndInsert.test.ts`).
   Of those two, under the seam's two mutants of the focus in its command [executed 2026-12-03, macOS arm64, 1.74.0 and 1.149.0, windows without the desktop's focus, the
@@ -294,6 +310,12 @@ written before that day — is this list.
   file while the key typed after the problem went into the diff's side (a throwaway line, since removed): there the API does not tell either. And on 1.74.0 the key
   typed after a re-show that kept the focus reached no file, the one typed before it having reached the other file. So under each mutant a key missed the file it was
   to go into, and P2-377's skip left the specs pending, not red — red only in a window with the focus (BACKLOG P2-197c, a human's run; the skip's cause, P2-428).
+  A side's `viewColumn` handed on to `showTextDocument` is VS Code's active column [executed 2026-12-03, macOS arm64, 1.74.0 and 1.149.0; a
+  throwaway spec, since removed: the command run in the diff's side, the diff closed meanwhile, the file's text tab hidden behind another file]: a tab
+  of the file in another group got a second one in the active group, and in one group the file came in front asking no focus, a key typed after it
+  going into no file (1.74.0, by keys). So such an editor is shown again in the group of its text tab, the active group's first (`textTabColumn`,
+  BACKLOG P2-415): the one tab (both versions), and the key went into the file, or on into the other group's file where that group was the
+  active one (1.74.0, by keys).
   The file is one on disk: an untitled document's text tab keeps it alive, and closing that tab with its diff open closes the document, the diff's tab left
   [executed the same day, both versions]. For a spec: whether a diff is in front is read from
   `visibleTextEditors`, not from the tab model — on 1.74.0, right after the file's own tab was shown over the diff, `tab.isActive` still named the
@@ -542,7 +564,10 @@ written before that day — is this list.
   one run. The two lines swapped: the rows green in one run — the window is between two lines of a script —, and the spec that holds the order, by
   whole lines, red. So a stand-in that is sent a signal prints what the other process waits for only once its listener is bound — as the launcher's
   stand-in there prints its `ready` last —; the real one has the corner and cannot close it (the row of `npm run test:ext`: a VS Code stopped at its
-  birth died of the first SIGINT alone, no handler installed yet) (BACKLOG INFRA-191).
+  birth died of the first SIGINT alone, no handler installed yet) (BACKLOG INFRA-191). The two stand-ins of the launcher there are held so by
+  whole lines too since INFRA-192 [executed 2026-12-03, macOS arm64, Node v24.18.0, three runs of the file each]: INFRA-152's, its `ready`
+  moved above its listeners, had its SIGTERM and SIGHUP rows red in five of six, dead of the signal; INFRA-159's writes its `ready` from a
+  `data` callback, a later turn than its script's lines, and its rows stayed green with the line moved up — only the order spec was red.
 - A QuickPick's `detail` is one line, cut with an ellipsis at the list's edge, and a line break in it makes no second row [executed 2026-12-03,
   macOS arm64, VS Code 1.149.0 and 1.74.0, BACKLOG P2-22; the page read as the bullet on reading it from the suite says, by a child Node since
   removed]: the row of an item with a label and a detail is two lines, 44 px — the label, then the detail in `.quick-input-list-label-meta`,
@@ -574,6 +599,48 @@ written before that day — is this list.
   recorder of `defaultMessages.test.ts`, as the decision chose that road for. At a hide of VS Code's own QuickPick with the row listed
   [read 2026-12-03, both versions, by a line since removed] `activeItems` holds the row and `selectedItems` is empty; the workbench's accept
   finds the row in `selectedItems`.
+- VS Code reads `$(name)` in the three lines of a row of a QuickPick — the label, the description, the detail — as a theme icon, and the name is
+  gone from the text [executed 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0; BACKLOG P2-23a; the page read through the launcher's debugging port as
+  the bullet above says, by a throwaway spec since removed: `--remote-debugging-port=<port>` among the launcher's `launchArgs` for those runs alone and the
+  port in `extensionTestsEnv`; on both versions the suite started `node -e <script>` with `execFile` — the Node of the ext host's `PATH`, v24 here —, which
+  took the target whose `type` is `page` and whose `url` holds `workbench`, and sent `Runtime.evaluate` with `returnByValue`]. A `detail` of `$(error) x` drew an
+  empty `span.codicon.codicon-error` and ` x`; of `$(no-such-icon) x`, an empty `span.codicon.codicon-no-such-icon` and ` x`; of `cost $(a) and (b) end`, the
+  icon `a` and ` and (b) end`: the name runs from the `$(` to the first `)` after it. The label is read so on both (`$(error) L1` drew the icon and ` L1`,
+  `$(no-such-icon) L2` the empty element and ` L2`), and so the description, on both (`$(error) one` drew the icon and ` one`; `$(no-such-icon) two` the
+  empty element and ` two`). A `$(` with no `)` after it is shown as it came — `$(x` — in the label, in the description and in the
+  detail, on both, and nothing is dropped of it. What else the page says of a row: on 1.74.0 the detail's and description's element has
+  a `title` with what is drawn, ` x` and ` one`; on 1.149.0 the detail's has an `aria-label` with the text as it came; the row's `aria-label` is `D1, error  x` on
+  1.149.0 and `D1, error  one, error  x` on 1.74.0 — the name with a space on either side and no parentheses. Not read as an icon: the title of a list,
+  which stands as it came — `Hints for $(error)`, `Hints for $(no-such-icon) x` and `Hints for $(x`, in its `div.quick-input-title` —; and the message of a
+  notification: the test host shows toasts, and `showErrorMessage('LeetCode said: $(error) x')` made a `span` holding `LeetCode said: $(error) x`, with
+  `$(no-such-icon)` and with `$(x` the same, and `showInformationMessage('Info said: $(error) x')`, shown alone, the same —, on 1.149.0 and on 1.74.0
+  alike; a fourth call, an information message beside three error ones, was not among the toasts read, and why was not read. The toasts are hidden and
+  cleared by `notifications.hideToasts` and `notifications.clearAll`, commands of both. A zero-width space (U+200B) between the `$` and the `(` gives the
+  text back as it came, to the eye: with it there — written `$`, the space, `(` here — a `detail` of `$(error) x` drew no icon and read `$(error) x`, on
+  both, as one with a word joiner (U+2060) in that place did; on 1.74.0 the `title` holds the character, and the row's `aria-label` on both. So text from
+  without goes into a row through `noIcons` (`src/text/icons.ts`), and into the title of a list or a notification as it came. With that built, the row of a
+  failed search on VS Code's own list, for a search failed with a cause holding `$(error) x`: its `detail` held the space between the `$` and the `(`, the
+  row drew the cause as it came and no `codicon`, and Enter's message was the cause as it came [executed, the same day and versions, by the throwaway
+  running the command]. The space in a label and in a description — the reading above is of a detail — [executed 2026-12-03, macOS arm64, VS Code
+  1.149.0 and 1.74.0; BACKLOG P2-23b; a throwaway since removed: the port and the env as above, the page read by a child `node -e <script>` through
+  `execFile`, the Node of the ext host's `PATH`, v24 here — the floor's host read `ReferenceError: fetch is not defined` of its own]. The list of hints
+  with the fix built, its file's `URL:` line naming `pascals-triangle$(error)`: the title stood as it came, with no `codicon`; the row of `Keep $(error)
+  in mind.` held the space between the `$` and the `(` in the label's element (`a.label-name`, inside `.monaco-icon-name-container` on 1.149.0) and
+  drew no `codicon`, as wide as its text as it came — 132.78 px, where a `span` of the label's font is 132.78 px for the text as it came, the same
+  with the space and 141.53 px with one character more —; the row of `Cost $(no-such-icon) and $(x.` held two, drew none, 184.5 px as its text as it
+  came; the row's `aria-label` holds the character, as a detail's does. In the same page, a list of the spec's own as the control: the label `Keep
+  $(error) in mind.` as it came drew `span.codicon.codicon-error` and lost its name — `Keep <codicon> in mind.`, 101.52 px, on 1.74.0; one `codicon` in
+  the row and `Keep  error  in mind.` in the `aria-label` on both —; the description `Difficulty: Easy $(error)` as it came drew one and read
+  `Difficulty: Easy  error`, and with the space drew none and read `Difficulty: Easy $(error)` — 140.95 px each way on 1.74.0, measured in the font
+  of the label, the description's element being no `a` there. The font was `13px / 22px -apple-system, "system-ui", sans-serif`, at a device pixel
+  ratio of 1. The list of hints was read in two runs on 1.149.0 and one on 1.74.0, the control once on each. A first attempt read `ECONNREFUSED` at
+  the port from the extension host's own `fetch`, its cause unread: the three runs after printed `DevTools listening on
+  ws://127.0.0.1:9377/devtools/browser/…`, and on 1.149.0 the host's own `fetch` was answered 200. Two more of the page for a spec that
+  reads rows: the list draws the rows that fit its height — of 12 rows 9 were in the page on
+  1.149.0, of 9 rows 6 on 1.74.0, in the suite's window —, so a row past them is not there to read; and a row of one line keeps the element of the
+  detail of a row its element stood for before — on 1.149.0 hidden (`display: none`, its `aria-label` that of the old row, `two-sum` under `$(error) L1`);
+  on 1.74.0 in the row's `innerText` as a second line (` L1`, a line break, `cat-and-mouse`), whether drawn or not not read —, so what a row shows is read
+  from the text of its label and of its detail, not from a row's `aria-label` or its `innerText` whole.
 - VS Code shows no dialog in a test host [executed 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0, BACKLOG P2-22; a throwaway spec of the
   suite, since removed, the page read as the bullet on reading it from the suite says]: `vscode.window.showInformationMessage(text, { modal:
   true })` rejects with `DialogService: refused to show dialog in tests. Contents: <text>` on 1.149.0 and with `DialogService: refused to show
@@ -614,3 +681,27 @@ written before that day — is this list.
   line break takes the platform's CRLF, so a spec's expected text goes through `inLineEndingsOf(document, …)`. Python's text mode writes
   `\r\n`; Run Examples counts a line break as one character since INFRA-211. The runner names the solution as a Python string, with
   its backslashes doubled on Windows: a spec looks for `pythonLiteral` of the path, not the path.
+- Where VS Code leaves the cursor after an edit of `TextEditor.edit` [executed 2026-12-03, macOS arm64, VS Code 1.149.0; a throwaway spec of
+  the suite since removed; BACKLOG P2-90]: on the line it was on, moved by the lines put in above it — in `a\nb\nc\n`, the cursor at 1:1 and
+  twelve lines put in above the first: 13:1 —; where the text goes in exactly at the cursor, after the text — the cursor at the document's
+  start with the text above the first line: 12:0, the line after the text; at the start of a line with the text above that line: on that line,
+  the first after the text; at the end of a last line with no line break, the text on a new line: 14:0, the new empty last line. A selection
+  is not collapsed: selected from 2:0 back to 1:1 with the text below line 1, its anchor 14:0, after the text, and its active end 1:1,
+  before it. Of several cursors each stays on its line, moved down. Of a replace above the cursor — comments of eight lines by twelve, the
+  cursor at 10:8 —: 14:8. Setting `editor.selection` from the extension host does not scroll the view: a document of 400 lines scrolled to its
+  end by `revealRange` (367 to 400) kept it with the cursor set to line 200, and kept it — 367 to 404 — after a fetch put the problem
+  above the first line and the seam set the cursor to line 12 (BACKLOG P2-430). The setter on a closed editor throws nothing, and the getter
+  reads what was set; on 1.148.0 a closed editor's selection reads as the document's start (the bullet on `TextEditor.edit` above). Not
+  measured: the floor (1.74.0), a window with the desktop's focus, Linux, Windows.
+- With Quick Open up, its key is not a toggle [executed 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0, without the extension; a throwaway
+  since removed, which left Quick Open up by the key alone more than once, in runs of its own]: `cmd+p` pressed into one left up 1.5 s ran
+  `workbench.action.quickOpenNavigateNextInFilePicker, when: inFilesPicker && inQuickOpen` — a built-in extension's binding — and the picker
+  stayed up; on one left up so, the probe's reach of the notebook typed into it and passed; on another, "Notifications: Clear All
+  Notifications" ran from the Command Palette opened over it — F1, the title typed, Enter — and no quick input was open after. Escape closed
+  one: 1.149.0 logged `workbench.action.closeQuickOpen, when: inQuickOpen`; 1.74.0 gave the probe no line of that key to read, as it does not
+  for the palette's. The page showed Quick Open at its first read after the key, 8 to 14 ms after its press returned, in four presses; a
+  Quick Open not shown within a wait was not brought about. So INFRA-143's Why — a retry's key toggles a late Quick Open closed — said more
+  than VS Code does: a leftover cost no attempt — and the reach was called by itself there, not through reachAndPress, where `clear` runs the
+  palette after a reach that did not get there: in the probe's flow that palette is what meets a leftover first. Since that item the notebook's
+  reach presses an Escape after a wait that ran out and waits for the page to read closed (`reachNotebook`); one that comes up later than that
+  read is left to the same palette. Not pressed with the extension; not measured on Linux or Windows, nor with a covered window.

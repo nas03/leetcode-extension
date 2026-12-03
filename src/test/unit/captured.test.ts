@@ -3,7 +3,10 @@ import { captured, capturedCrawler } from '../suite/captured';
 import rotateArrayResponse from './responses/live-examples-rotate-array.json';
 import twoSumResponse from './responses/live-examples-two-sum.json';
 // Captured from LeetCode and copied byte for byte into src/test/unit/responses/: the answers to the examples query of Two Sum (2026-11-30) and
-//   of Rotate Array (2026-12-01), HTTP 200 both — src/test/unit/examples.test.ts names the captures and their days
+//   of Rotate Array (2026-12-01), HTTP 200 both — src/test/unit/examples.test.ts names the captures and their days. Each by its source, as
+//   CLAUDE.md's "Network" convention asks (BACKLOG P2-299, P2-398): both a human's, made with a script of .claude/loop/live-capture/,
+//   unauthenticated — live-examples-two-sum.json with capture2.mjs (BACKLOG P2-87's record), live-examples-rotate-array.json with capture3.mjs
+//   (BACKLOG P2-182's)
 
 // BACKLOG P2-195. The suite's one reader of LeetCode's captured answers, `src/test/suite/captured.ts`: `captured(file)` and `capturedCrawler(slug)`,
 // which `acceptance.test.ts`, `debugExamples.test.ts` and `runExamples.test.ts` ask instead of a helper of their own. The module is run from two

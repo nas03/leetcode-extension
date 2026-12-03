@@ -5,6 +5,21 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ## [Unreleased]
 
 ### Fixed
+- **A row of the list shows text from LeetCode or from the network as it came, where it holds `$(`**: VS Code draws `$(name)` in the rows of a list —
+  the label, the description, the detail — as an icon, and drops the name from the text. So a cause under the row of a failed search such as
+  `Could not reach LeetCode ($(error) x)` showed without its `$(error)`, and so did a problem whose title, difficulty or slug held `$(`. An
+  invisible zero-width space now stands between the `$` and the `(`, and the text reads as it came. LeetCode has not been seen to send `$(`
+  in a title, a difficulty or a slug (BACKLOG P2-23a).
+- **`LeetCode: Show Hints` shows a hint as it came, where its text holds `$(`**: VS Code draws `$(name)` in the label of a row as an icon and
+  drops the name from the text, as it does in the list of problems. An invisible zero-width space now stands between the `$` and the `(` of
+  each `$(` in a hint's row, and the hint reads as it came. LeetCode has not been seen to send `$(` in a hint (BACKLOG P2-23b).
+- **A problem fetched from a diff closed meanwhile goes back to the file's own tab**: when you ran a command in a side of a diff editor and
+  closed the diff while LeetCode answered, the file was shown again in the group you were in, without the focus — what you typed next went
+  into no file — and, where its tab was in another group, as a second tab. It is now shown again where its tab is, with the focus when that
+  group is the one you are in (BACKLOG P2-415).
+- **A problem fetched from a diff goes back to that diff, though the file has a tab of its own too**: when you ran a command in a side of a
+  diff editor and both the diff and the file's own tab were hidden behind other files while LeetCode answered, the file's own tab was shown
+  again and the diff stayed hidden. The diff you ran the command in is now shown again, and the problem goes into its side (BACKLOG P2-433).
 - **`LeetCode: Run Examples` keeps 100000 characters of what a solution prints on Windows too**: Python ends a printed line with `\r\n`
   there, and the line break was counted as two characters, so fewer were shown than the line under them said. A line break now counts as
   one on every system (BACKLOG INFRA-211).
@@ -15,6 +30,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   file you ran the command in to a view that is no text editor in its group — the Settings, a Markdown or an image preview, a notebook —
   with the focus on it, the file was shown again with the problem but without the focus, and what you typed next went into no file. It
   takes the focus there too, as over a file of its group; with the focus in another group it still does not (BACKLOG P2-191).
+- **The descriptions of `leetcode.keepExamples` and `leetcode.showHeader` say "the comments", not "the docstring"**: the Settings UI said
+  the examples were kept in, and the header started, "the docstring", which a Java or a Go file does not have. Both now name the comments a
+  problem is written in — a Python docstring, or the comments of another language —, and so does step 5 of README's "How It Works"
+  (BACKLOG P2-408).
 - **`LeetCode: New Problem File` no longer fills an empty problem file under unsaved edits when its folder is spelled another way**: the file
   open in VS Code with unsaved edits was found by the exact spelling of its path, and was filled as a closed one when its folder was named
   through a symbolic link to it — in the setting `leetcode.workspaceFolder` or by the workspace — or in another letter case on a disk that
@@ -77,6 +96,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Changed
 
+- **The cursor stands on the line after a problem that went in**: `LeetCode: Fetch Problem` and `LeetCode: Fetch Daily Problem` left it
+  where it was — with `leetcode.insertPosition` set to `cursor`, on the line above the problem when the problem went below that line, and
+  a selection was stretched across the problem. Once the problem is in, the cursor is on the line after it, at its start: one cursor,
+  wherever it was before. The editor does not scroll to it. When the description of the same problem is replaced instead, the extension
+  moves no cursor (BACKLOG P2-90).
 - **"number. title" lists only the problems whose number starts with the number typed**: `841. Keys` lists 0841, Keys and Rooms, and
   `41. Keys` — which showed that row until now, its text being in the line `0841. Keys and Rooms` — finds nothing, as `7. Keys` and `4. Keys`
   do. Until now, when no problem with that number had the title, the search fell back on every problem whose title contains "Keys", whatever
@@ -155,10 +179,23 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   `npm run check` green. README's table gains the row it lacked for the label of a failed search's row, `Search error — press Enter to show the whole cause`. A piece
   of the table that names no failure — a command's title, a tail of advice, the name of a request — stands for no message by itself. No change to the extension's
   behaviour (BACKLOG INFRA-36).
+- The keybinding probe's notebook state is reached through Quick Open. Where Quick Open has not opened within its wait, the reach now presses
+  an Escape after the key and waits for the page to read it closed before it gives the state up, so that no quick input is left up for the
+  next attempt. Measured on
+  the way — on macOS alone —, and correcting the backlog item's premise: with Quick Open up, `Cmd+P` runs VS Code's "navigate next in the
+  file picker" and leaves the picker open. It does not toggle it closed. No change to the extension's behaviour (BACKLOG INFRA-143).
+- The two rows of the Commands table in `CLAUDE.md` that restate what the download's deadline message says of a staged archive and of
+  none — `npm run test:ext` and the keybinding probe — are held to that message by a unit spec: where the library stages an archive, which
+  kind, and that it is removed there, and where it stages none; for the probe, that the helper's message is its one message. A fact changed
+  in the message without its row, or in a row without the message, is red at `npm run check`. No change to the extension's behaviour (BACKLOG
+  INFRA-120).
 - CI's workflow runs on the actions' current majors: `actions/checkout@v7`, `actions/setup-node@v7`, `actions/cache/restore@v6` and
   `actions/cache/save@v6`, in each of its three jobs, where it ran on v4 of each — the majors Dependabot's three pull requests asked for,
   setup-node past its 6. Their release notes name nothing the workflow passes; the first run on them is read after a human's push. No
   change to the extension's behaviour (BACKLOG INFRA-200).
+- Every test file that reads one of LeetCode's captured answers names in its header where each came from — the path under `handoff/repro/` for
+  the investigation's of 2026-11-28, the day and the script for a human's —, and a unit spec, `src/test/unit/captureHeaders.test.ts`, is red on a
+  file whose header names none. No change to the extension's behaviour (BACKLOG P2-398).
 - A spec file of the extension suite that `src/test/suite/index.ts` does not list was never loaded, and the run stayed green with nothing
   saying so. A unit spec now reads the entry as TypeScript and holds it to the folder each way — every spec file of `src/test/suite/` is
   listed under its own name, and every file listed is a spec file of the folder —, so `npm run check` is red on a line lost in a merge, on
@@ -256,6 +293,13 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   with —, and each of them that waits is counted: a `for await` asked for its `return` as a `continue outer` leaves it for a plain loop
   around it, and a `for` whose head declares `await using`, left, its resource given up. A plain loop among them, a `continue` before the
   step and one after the edit count nothing. No change to the extension's behaviour.
+- That spec counts too what such a `continue` passes on its way out besides loops (BACKLOG P2-404): an `await using` declared before it in
+  a block it closes — the loop's body and a `switch` among them —, given up and awaited before the edit of the next iteration, and what
+  waits in the `finally` of a `try` it leaves, where it read that nothing is awaited. No change to the extension's behaviour.
+- That spec counts too what the next iteration of the loop such a `continue` goes on with evaluates before the edit (BACKLOG P2-432): a
+  wait standing before the step in the loop's body — in a `finally` there too —, and one in the condition or the incrementor of its head,
+  where it read that nothing is awaited — save where that iteration calls the step again before the edit, which then follows the step
+  called last. No change to the extension's behaviour.
 - The unit spec that reads `src/fetchAndInsert.ts` for what the seam awaits between its step and its edit refuses a source that does not
   parse, naming the parser's first diagnostic by its line and its message (BACKLOG P2-372). The parser still gives nodes of such a source:
   a seam in little with a brace too many and one with a keyword misplaced were each read as "nothing is awaited" — a green reading of a
@@ -299,7 +343,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - Extension tests pin what the two commands of a link and `LeetCode: Show Hints` hand VS Code for a `URL:` line whose address
   holds `$(name)` — the syntax of an icon, to VS Code: the address and the slug as they came, into messages, the title of the list
   of hints, a hint's row and the message of a problem with no hints. Pinned as a known quirk, for BACKLOG P2-23 to measure and
-  to flip. No change to the extension's behaviour (BACKLOG P2-70a).
+  to flip — and measured since, by BACKLOG P2-23a and P2-23b: a hint's row is made harmless, the rest is shown as it came.
+  No change to the extension's behaviour (BACKLOG P2-70a).
 - Extension tests pin what the two commands of a link and `LeetCode: Show Hints` do with the terminal's accessible buffer focused. On a VS Code
   that can focus it — 1.149.0 — each reads the buffer as a file: the link the terminal printed is acted on and its problem asked for, where the
   buffer is no file of the user's; on 1.74.0, which cannot, the problem fetched last is. Pinned as a known quirk, for BACKLOG P2-58 to flip. Theirs
@@ -413,6 +458,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   of SIGINT, so the launcher's first SIGINT could end it in the window between the two lines: one run in seven on one machine was red
   by it, `Exit code: SIGINT` where `Exit code: 0` is expected. The stand-in binds its listener before it prints the line, and a unit
   test holds it to that order. No change to the extension's behaviour (BACKLOG INFRA-191).
+- The two stand-ins of the launcher in the same unit tests print the line their test waits for once their listeners are bound, by a
+  comment alone until now; a unit test holds each to that order by whole lines. For the stand-in of the SIGTERM and SIGHUP rows the line
+  moved first turned those rows red in five of six, on one machine. No change to the extension's behaviour (BACKLOG INFRA-192).
 - `npm run check` compiles the extension's own sources against the types of Node 16 as well — the Node of the oldest VS Code's
   extension host — (`npm run compile:node16`, `tsconfig.node16.json`). `tsconfig.json` compiles against the Node types of the
   tooling, 22, and so accepted a typed call that exists from Node 17 on, which the floor's host cannot make; one now fails the

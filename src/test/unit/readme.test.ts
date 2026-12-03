@@ -17,7 +17,7 @@ import { LANGUAGES, ProblemLanguage, problemLanguage } from '../../text/language
 import { docstringUrl, formatProblemContent, problemUrl, uncommentClassDefinitions } from '../../text/python';
 import { underDeadline } from '../vscodeDownload';
 import { capturedDifficulties, capturedPaidOnly } from './capturedList';
-import { treeSnippet, twoSumQuestion } from './fixtures';
+import { tooManyRequests, treeSnippet, twoSumQuestion } from './fixtures';
 // Captured by a human on 2026-11-30 (`.claude/loop/live-capture/capture.mjs`, unauthenticated, HTTP 200), byte for byte (BACKLOG P2-59)
 import twoSumCapture from './responses/live-two-sum.json';
 
@@ -669,10 +669,6 @@ const NOW = Date.parse('2026-11-30T12:00:00Z');
 
 /** A LeetCode that answers nothing, each try of a request. */
 const neverAnswers: Transport = () => new Promise(() => undefined);
-
-/** What axios rejects with for an HTTP 429, with the answer's `Retry-After` in its headers as Node gives them: in lower case. */
-const tooManyRequests = (retryAfter?: string): Error =>
-  Object.assign(new Error('Request failed with status code 429'), { response: { status: 429, data: '', headers: retryAfter === undefined ? {} : { 'retry-after': retryAfter } } });
 
 /** A LeetCode that answers each try of a request with an HTTP 429 — with the `Retry-After` given, or without one. */
 const answers429 = (retryAfter?: string): Transport => async () => {
@@ -1989,6 +1985,18 @@ describe('README.md', () => {
       expect(text, `${which}: not a docstring alone`).not.toMatch(/[Tt]he docstring/);
       for (const claim of said) expect(text, `${which}: "${claim}"`).toContain(claim);
     }
+  });
+
+  // BACKLOG P2-408, from the build of P2-308: step 5 of "How It Works" said "Places the docstring and the starter code", of what every
+  // language's comments carry. It says "the comments" now, as the rows above do — what the comments hold is held to the code there
+  it('says in step 5 of "How It Works" that the comments of every language are inserted (BACKLOG P2-408)', () => {
+    const start = readme.indexOf('5. **Insert**:');
+    expect(start, 'step 5 of "How It Works"').toBeGreaterThan(-1);
+    // The step up to the blank line that ends the list, read as one line wherever it is wrapped
+    const step = readme.slice(start, readme.indexOf('\n\n', start)).replace(/\n\s*/g, ' ');
+    expect(step).toContain('Places the comments — a Python docstring, or the comments of another language — and the starter code');
+    expect(step).not.toMatch(/docstring\b(?!, or the comments of another language)/i);
+    expect(step).toContain('the description is replaced and the starter code is not written again');
   });
 
   it('shows the uncommented TreeNode definition as the extension writes it', () => {

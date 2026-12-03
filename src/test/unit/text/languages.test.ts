@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+// Captured on 2026-11-28 and copied byte for byte, by its source as CLAUDE.md's "Network" convention asks (BACKLOG P2-299, P2-398):
+// handoff/repro/text-pipeline/live/combine-two-tables.json (BACKLOG P1-1a)
 import sqlProblem from '../responses/combine-two-tables.json';
 // Captured by a human on 2026-11-30, byte for byte (`.claude/loop/live-capture/capture.mjs`; BACKLOG P2-59)
 import secondHighestSalary from '../responses/live-second-highest-salary.json';

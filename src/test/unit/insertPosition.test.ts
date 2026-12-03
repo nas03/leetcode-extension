@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { describe, expect, it } from 'vitest';
-import { documentLines, Insertion, insertion, InsertPosition, insertPosition } from '../../insertPosition';
+import { documentLines, Insertion, insertion, InsertPosition, insertPosition, lineAfter } from '../../insertPosition';
 
 // BACKLOG P1-4a. Where a fetched problem goes into a document: the rule of the setting `leetcode.insertPosition`, pure. What the
 // seam makes of it on a real editor — the cursor read when the problem is inserted, a selection, a document with CRLF line endings,
@@ -127,5 +127,34 @@ describe('where the problem goes when the document holds its comments', () => {
 
     expect(readme).toMatch(said(`the description is replaced, not put in twice: the code under it stays as it is, and the starter code is not written again.`));
     expect(readme).toMatch(said(`With \`leetcode.insertPosition\` set to \`cursor\`, the description is replaced when the cursor is in it or above it; below it, the problem goes in where the cursor is, as a second copy.`));
+  });
+});
+
+// BACKLOG P2-90 (a human's decision, 2026-11-30): once the problem is in, the cursor stands on the line after it. Which line that is, from the
+// place the text went to and the text, is `lineAfter`'s, pure. That the seam puts the cursor of the real editor there is the suite's
+// (src/test/suite/fetchAndInsert.test.ts, its suite of the setting) and, with `vscode` mocked, src/test/unit/fetchAndInsert.test.ts.
+describe('the line the cursor stands on once the problem is in', () => {
+  /** The problem's text as the seam inserts it — as `formatProblemContent` writes it —: the description's lines, a blank line and the starter's, six lines, and a line break after the last. */
+  const text = ['"""', 'Two Sum', '"""', '', 'class Solution:', '    pass', ''].join('\n');
+
+  it.each([
+    ['above the first line', place(0, 0), text, 6],
+    ["above the cursor's line", place(1, 0), text, 7],
+    ["below the cursor's line", place(2, 0), text, 8],
+    ['below the last line of a document that ends with no line break, on a new line', place(1, 1, true), text, 8],
+    ['a text of one line, ending with a line break', place(3, 0), '"""\n', 4],
+  ] as const)('is the line after the problem written %s', (_, where, written, expected) => {
+    expect(lineAfter(where, written)).toBe(expected);
+  });
+
+  // README, Settings, tells the user the same
+  it('is where the README says the cursor stands once the problem is in', () => {
+    const readme = readFileSync(resolve(__dirname, '..', '..', '..', 'README.md'), 'utf8').replace(/\r\n/g, '\n');
+
+    // Either line break: the README is read as a reader sees it, wrapped as its editor left it
+    const said = (sentence: string): RegExp => new RegExp(sentence.trim().split(/\s+/).map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'));
+
+    expect(readme).toMatch(said('Once the problem is in, the cursor stands on the line after it, at its start.'));
+    expect(readme).toMatch(said('When the description of the same problem is replaced instead, the extension moves no cursor: VS Code puts it.'));
   });
 });

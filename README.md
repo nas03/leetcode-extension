@@ -195,6 +195,10 @@ line of a problem contains the prefix. The row of a failed search is one too: la
 `Search error — press Enter to show the whole cause`, with the cause under it, and Enter on it shows the whole cause in an error
 notification (see "Troubleshooting").
 
+Text from LeetCode or from the network in a row — the cause under the row of a failed search, a problem's title, difficulty or slug —
+is shown as it came. Where it holds `$(`, which VS Code would draw as an icon in a row, an invisible zero-width space stands between
+the `$` and the `(`.
+
 Each row says the problem's difficulty, and the row of a Premium-only problem says so beside it — `Difficulty: Medium (Premium)` —
 for LeetCode gives the description of such a problem to subscribers only. You know it before you pick it; picked all the same, the
 problem shows the message in "Troubleshooting" and nothing goes into your file.
@@ -297,7 +301,8 @@ hint is wrapped in rows of at most 50 characters, and its first row is tagged `H
 hides no row, but while the text stands VS Code may list the rows in an order of its own. **Enter** clears the text as it
 reveals the next hint, leaving it on top with its rows together. **Enter** on the last hint closes the list, and so do Escape
 and the focus leaving it for the editor. A hint is a spoiler, so nothing is asked for until the command runs, and the hints
-are not kept: each run asks LeetCode once.
+are not kept: each run asks LeetCode once. A hint's text is shown as it came: where it holds `$(`, which VS Code would draw as
+an icon in a row, an invisible zero-width space stands between the `$` and the `(`, as in the list of problems.
 
 The problem is the one named in the `URL:` line at the top of the active file, in the comments a fetched problem is written
 in: a Python docstring, or the comments of another language — a block comment in a Java file, a line comment in a Go file. The
@@ -399,7 +404,7 @@ breakpoints. Nothing is written to `.vscode/launch.json`: the debug configuratio
 | `leetcode.requestTimeoutSeconds` | `15` | After how many seconds a request LeetCode has not answered is given up, by every command that asks LeetCode — and reported as `LeetCode did not answer in time` (see "Troubleshooting"). From `1` to `600`. A value the setting does not take — `0`, a negative number, more than `600`, a string — counts as `15` |
 | `leetcode.workspaceFolder` | *(empty)* | The folder `LeetCode: New Problem File` puts a problem's file in. An absolute path, or a path inside the workspace's first folder. Empty: a folder named `leetcode` in the workspace's first folder |
 | `leetcode.language` | `auto` | The language `LeetCode: Fetch Problem`, `LeetCode: Fetch Daily Problem` and `LeetCode: New Problem File` write a problem in: one of the values the setting offers, as LeetCode names them (`java`, `golang`, `cpp`, `python3`, …), or `auto` for the language of the file — Python3 for the file `LeetCode: New Problem File` makes |
-| `leetcode.insertPosition` | `top` | Where `LeetCode: Fetch Problem` and `LeetCode: Fetch Daily Problem` put a problem in the file that was active: `top`, above its first line; `cursor`, where the cursor is — above the line the cursor is on when the cursor is at its start, otherwise below that line. No line of the file is cut in two, and nothing of it is removed. The description of the same problem is replaced where the problem goes, not put in twice (see [Quick Start](#quick-start)) |
+| `leetcode.insertPosition` | `top` | Where `LeetCode: Fetch Problem` and `LeetCode: Fetch Daily Problem` put a problem in the file that was active: `top`, above its first line; `cursor`, where the cursor is — above the line the cursor is on when the cursor is at its start, otherwise below that line. No line of the file is cut in two, and nothing of it is removed. Once the problem is in, the cursor stands on the line after it, at its start. The description of the same problem is replaced where the problem goes, not put in twice (see [Quick Start](#quick-start)) |
 
 `leetcode.keepExamples`, `leetcode.showHeader` and `leetcode.makeRunnable` are read each time a problem is fetched, so a
 change to one of them applies to the next problem you fetch.
@@ -447,6 +452,8 @@ line when the cursor is at that line's start, and below that line otherwise — 
 a file that does not end with one. Nothing selected is removed, and of several cursors the first decides. The place is the cursor's
 when LeetCode has answered, wherever it was moved to meanwhile. A value the setting does not offer — a typo, another case — is read
 as `top`, and nothing is reported. `LeetCode: New Problem File` writes a file of its own and does not read the setting.
+Once the problem is in, the cursor stands on the line after it, at its start — one cursor, wherever it was before —, ready to write
+under the problem. When the description of the same problem is replaced instead, the extension moves no cursor: VS Code puts it.
 
 ## 📸 Demo
 
@@ -624,9 +631,10 @@ Perfect for:
 3. **Fetch Details**: Uses GraphQL API to get problem content and code snippets
 4. **Clean & Format**: Removes the examples (unless `leetcode.keepExamples` is on), converts HTML to clean text, and makes
    the starter code runnable when `leetcode.makeRunnable` is on
-5. **Insert**: Places the docstring and the starter code at the top of the file that was active when the command ran, before its
-   first line — or where the cursor is, when `leetcode.insertPosition` is `cursor`. Where the file already holds the description
-   of that problem, the description is replaced and the starter code is not written again
+5. **Insert**: Places the comments — a Python docstring, or the comments of another language — and the starter code at the top
+   of the file that was active when the command ran, before its first line — or where the cursor is, when
+   `leetcode.insertPosition` is `cursor`. Where the file already holds the description of that problem, the description is
+   replaced and the starter code is not written again
 
 ## 🛠️ Development
 
@@ -640,8 +648,8 @@ leetcode-extension/
 │   ├── pickedProblem.ts        # What a pick in the list hands over: the number, the title and LeetCode's slug
 │   ├── favourites.ts           # The problems starred in the list, as they are kept in globalState: read back, starred or unstarred, listed first, shown as LeetCode lists them
 │   ├── languageSetting.ts      # The setting leetcode.language, as a command reads it: the language a problem is written in
-│   ├── insertPosition.ts       # Where a fetched problem goes in a document: above the first line, or by the cursor, as the setting leetcode.insertPosition says; in the place of the description of the same problem, where there is one
-│   ├── fetchAndInsert.ts       # Fetches a problem, formats it and inserts it: at the top of the file, or where the cursor is; where the file holds the description of that problem, replaces it
+│   ├── insertPosition.ts       # Where a fetched problem goes in a document: above the first line, or by the cursor, as the setting leetcode.insertPosition says; in the place of the description of the same problem, where there is one; and where the cursor is left afterwards
+│   ├── fetchAndInsert.ts       # Fetches a problem, formats it and inserts it: at the top of the file, or where the cursor is; where the file holds the description of that problem, replaces it; the cursor ends on the line after a problem that went in
 │   ├── daily.ts                # The command "LeetCode: Fetch Daily Problem": today's challenge, without a list
 │   ├── newFile.ts              # The command "LeetCode: New Problem File": the shared list, then a file of the problem's own, in the language the setting leetcode.language names
 │   ├── refreshList.ts          # The command "LeetCode: Refresh Problem List": the problem list fetched again, whatever the kept one says
@@ -660,11 +668,12 @@ leetcode-extension/
 │   ├── text/examples.ts        # Removes the Examples section, before and after the conversion to text
 │   ├── text/python.ts          # The docstring; docstringUrl, which reads the link of a problem back from it, and problemUrl from the comments of every language; problemComments, which finds the description a fetch of the same problem replaces; the starter code with its class definitions uncommented
 │   ├── text/runnable.ts        # The code of a file made runnable: the typing import, `pass` in empty bodies, the main block and the calls
-│   ├── text/hints.ts           # The rows a hint becomes for a list, at most 50 characters each, and the slug in the address of a problem's page
+│   ├── text/hints.ts           # The rows a hint becomes for a list, at most 50 characters each and with `$(` made harmless, and the slug in the address of a problem's page
 │   ├── text/literal.ts         # The value of an example as LeetCode writes it, read into a tree and written back as Python writes it
 │   ├── text/exampleCases.ts    # Each example as the runner of Run Examples takes it: the arguments by the types of metaData, the expected output
 │   ├── text/runnerScript.ts    # The Python script of Run Examples: it imports your file, calls Solution's method on each example — or the methods a design problem's example names — and reports PASS or FAIL
 │   ├── text/debugConfiguration.ts # The debug configuration of Debug Examples, and the debugger type it names: debugpy, or python of an older Python extension
+│   ├── text/icons.ts         # noIcons: the text for a row of a list, with every `$(name)` VS Code would draw as an icon made harmless — a zero-width space between the `$` and the `(`
 │   ├── leetcodeApi.ts          # The HTTP request, the response types and LeetCodeError
 │   ├── test/unit/              # Unit tests (Vitest); responses/ holds captured LeetCode answers
 │   ├── test/suite/             # Extension tests (Mocha), run inside VS Code

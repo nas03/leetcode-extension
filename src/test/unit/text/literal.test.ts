@@ -10,6 +10,10 @@ import { Literal, parseLiteral, pythonLiteral } from '../../../text/literal';
 // P1-11c, P1-11d). The values here are LeetCode's where a capture under src/test/unit/responses/ states one, and else as remembered: no capture states a
 // boolean or an escape. That the texts `pythonLiteral` writes are Python's is read here from Python's reference alone; a real `python3` reads them in
 // pythonReads.test.ts (BACKLOG P2-87).
+// The captures read here by name, each by its source as CLAUDE.md's "Network" convention asks (BACKLOG P2-299, P2-398): every one a human's,
+// made on 2026-11-30 with capture.mjs of .claude/loop/live-capture/, unauthenticated, and copied byte for byte — live-add-two-numbers.json,
+// live-binary-tree-maximum-path-sum.json, live-merge-k-sorted-lists.json, live-minimum-window-substring.json, live-number-of-1-bits.json,
+// live-reverse-bits.json, live-two-sum.json, live-find-median-from-data-stream.json and live-lru-cache.json; what they hold is in BACKLOG P2-62's record
 
 const none: Literal = { kind: 'null' };
 const yes: Literal = { kind: 'boolean', value: true };

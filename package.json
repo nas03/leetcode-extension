@@ -149,12 +149,12 @@
 				"leetcode.keepExamples": {
 					"type": "boolean",
 					"default": false,
-					"description": "Keep the Examples section of a problem in the inserted docstring. By default the examples are removed."
+					"description": "Keep the Examples section of a problem in the comments the problem is written in: a Python docstring, or the comments of another language. By default the examples are removed."
 				},
 				"leetcode.showHeader": {
 					"type": "boolean",
 					"default": true,
-					"description": "Start the docstring with the problem's header: its title, its number and difficulty, its topics and its URL on LeetCode. Turn this off to insert the description and the starter code alone."
+					"description": "Start the comments a problem is written in (a Python docstring, or the comments of another language) with the problem's header: its title, its number and difficulty, its topics and its URL on LeetCode. Turn this off to insert the description and the starter code alone."
 				},
 				"leetcode.makeRunnable": {
 					"type": "boolean",
