@@ -196,7 +196,8 @@ The first search of a day waits for LeetCode's problem list, which it downloads 
 `Downloading LeetCode's problem list`, is on the list from the moment the search starts until it answers (see "Autocomplete is
 slow"). The favourites listed before you typed stay above it — those that match what you typed, for VS Code hides the others — and can
 be picked meanwhile; the row of a failed search gives way to it. That row is no problem either: Enter on it closes the list and
-fetches nothing.
+fetches nothing. The row you have moved the focus to keeps it, and the list keeps its place, while that row comes and goes: when
+the answer replaces the rows, the focus stays on the problem you had it on, as long as the answer holds it.
 
 ### Favourites
 

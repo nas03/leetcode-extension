@@ -41,10 +41,15 @@ src/pickProblem.ts      pickProblem(crawler, deps): the list of "LeetCode: Fetch
                         `keptProblemList()`, P2-122, P2-55), as they were kept where it does not hold it; a row's `description` says
                         `(Premium)` of a Premium-only problem beside the difficulty, in plain text — of a favourite as kept, nothing
                         — (P2-55, a human's decision); while a search waits for LeetCode's problem list — the crawler keeps none
-                        (`keepsProblemList()`): the first search of a day downloads it —, one row under the rows shown,
+                        (`keepsProblemList()`): the first search of a day downloads it, so does a search once the list is a day old, and a
+                        search asked while a refresh with nothing kept is on its way shares that download (P2-369: the row's detail names
+                        the first alone, a human's to reword) —, one row under the rows shown,
                         `Downloading LeetCode's problem list`, says so from the moment the search is asked until it answers: the
                         favourites stay above it — those VS Code's filter still lists — and pickable, a failed search's row gives way to
-                        it, it stays through a click on a star and while a newer search waits, and Enter on it closes the list (P2-49);
+                        it, it stays through a click on a star and while a newer search waits, and Enter on it closes the list (P2-49) — as the
+                        command sets them; under typed text that the row's label holds VS Code lists the row among the favourites that match by
+                        its own match, above some, and a later keystroke puts the focus on it where it is listed first (BACKLOG P2-368, pinned,
+                        a human's decision pending; P2-410);
                         pickAndFetchProblem(crawler, deps): reads the editor first (none: the message, no list), then the language from the
                         setting `leetcode.language` and that document (a value naming none: the message, no list), then fetchAndInsert,
                         which asks for the problem in that language (P1-1d)
@@ -900,6 +905,16 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   not run on Linux or Windows, and whether the window's desktop focus matters was not read. The terminal is a pseudoterminal of the suite's
   own (`focusTerminalBuffer`): the text is fired from its `open` with CRLF line endings and a line break after — a last line printed with
   none did not stand in the buffer.
+- The page of the workbench can be read from the suite, for what no API tells — the scroll of a QuickPick among it [executed 2026-12-03, macOS
+  arm64, VS Code 1.149.0, BACKLOG P2-366; a throwaway since removed]: with `--remote-debugging-port=<port>` among the launcher's `launchArgs` for
+  that run (`src/test/runTest.ts`), the suite — on the ext host's Node, 22 or later: a global `fetch` and a global `WebSocket`, neither on the
+  floor's v16.14.2 — reads `http://127.0.0.1:<port>/json/list`, takes the target whose `type` is `page` and whose `url` holds `workbench….html`,
+  opens its `webSocketDebuggerUrl` and sends `Runtime.evaluate` with `returnByValue`, as the keybinding probe's `connect` does from without. In
+  the page: `.quick-input-list .monaco-list-rows` has `style.top` of `-<scrollTop>px`; a `.monaco-list-row` carries `data-index` — its place among
+  the rows VS Code lists, not its index in `items` —, `aria-label`, `aria-setsize` and `focused`. Read there: VS Code scrolls a list to the top
+  whenever `items` are set, the focus going to the first row as it lists them — in the order set with nothing typed, by its own match score under
+  typed text (BACKLOG P2-410) —; `keepScrollPosition` keeps the top, and `activeItems = [row]` scrolls to that row. The suite's window lists 15
+  plain rows, 8 with a description and a detail, in a list 321 px high. Measured on 1.149.0 alone.
 
 ## Autonomy rules (binding for every session, interactive or `/iterate`)
 

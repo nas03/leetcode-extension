@@ -5312,6 +5312,10 @@ keystroke is known.
 among them that a focus asked for by name in a listener of the change lands on 1.74.0 and on 1.149.0, and that one set at every change of the
 active row loops on 1.74.0 — so the question is what the list should do, not whether it can. Whether the scroll goes with the focus was not
 measured (a list of two rows does not scroll).
+**Notes (P2-366, 2026-12-03):** [executed, macOS arm64, VS Code 1.149.0, the page read through its debugging port, in a run since removed] With
+forty plain rows, the focus on the 16th and the list scrolled 38 px, a keystroke put the focus on the first row and the list at the top: the scroll
+goes with the focus. And the first row is the first as VS Code lists them under the typed text — by its own match score (P2-410) —, not the
+command's first.
 **Blocked:** a human's decision — the loop recommends as now; unblocked when a human decides, as P2-296's was (2026-12-02: taken as this lane's
 first item by file order once `scripts/lanes.conf`'s search line held it, and left to the human: nothing here is the loop's to build).
 **Attempts:** 0
@@ -6815,7 +6819,7 @@ brought over from the WIP, line for line —; APPROVE at the second, no must-fix
 of the rows after a failed search (`shown` in the `catch`) was held by no spec with favourites — the spec gives a store now. The four
 follow-ups of P2-49a's review are P2-366 to P2-369 (2026-12-02).
 
-### [ ] P2-366 · The row's arrival makes the rows again: on VS Code's own list the focus goes back to the first row and the scroll is lost `S`
+### [x] P2-366 · The row's arrival makes the rows again: on VS Code's own list the focus goes back to the first row and the scroll is lost `S`
 **Why:** Found in the review of P2-49. `showProblems` (`src/pickProblem.ts`) sets `quickPick.items` to a new array when a search begins to
 wait for LeetCode's problem list and when it stops, and on VS Code's own list a new set of rows puts the focus on the first row (CLAUDE.md,
 Gotchas). The row comes 300 ms after the keystroke (50 ms since P2-54) and goes with the answer: a user who had walked down the
@@ -6826,6 +6830,39 @@ the favourite and the focus belongs there.
 scroll: if the focus and the scroll stay, the item closes with that measurement; if not, the row's coming and going leave both where they
 were, as a click on a star does, and the spec holds it.
 **Notes:** Needs a human's say on whether it is worth it: that typing into the list moves the focus anyway was not measured either.
+**Done:** this commit — measured first, then the second road. [executed 2026-12-03, macOS arm64, VS Code 1.149.0, the page read through its debugging
+port in a run since removed — `--remote-debugging-port` among the launcher's `launchArgs`, `fetch` of `/json/list`, a `WebSocket` and
+`Runtime.evaluate`, the ext host's Node having both —] VS Code puts the focus on the first row it lists and scrolls the list to the top whenever rows
+are set, the same rows made again among them: with the focus on the 11th of forty rows and the list scrolled 170 px, the row's coming left the focus
+on the first row and the list at the top; the answer that ended the wait left the focus on VS Code's first row of its own, the problem focused among
+the answer's rows or not. So `showProblems(…, again)` (`src/pickProblem.ts`), told that the rows are made again — by `'wait'`, that row coming or
+going, or by `'star'`, a star clicked —, reads the focused row before the rows are set, looks for its problem among the new ones, and where it is
+found keeps the scroll around the rows and gives the focus to the row made again of that problem. For a star the scroll is kept whatever is focused,
+as before (BACKLOG P1-6: the row clicked must not move under the pointer); for the wait's row only where the focus is given back, and a row that is
+no problem, or whose problem is not among the rows, leaves both to VS Code. It runs where the row comes, where it goes with no answer (a newer search
+asked once the crawler keeps the list) and where the answer ends a wait; a click on a star goes through it since, its two StarList specs unchanged
+and green. After it [executed, the same run]: the row came and the focus was on the 11th row still, the list at 170 px; the answer holding the
+problem focused left it focused, from a list scrolled 698 px; one holding it not left VS Code's first row. Those readings of the page are the session
+cut off's, not run again by the one that finished the item, and on the floor's 1.74.0 the scroll is not measured: there the suite reads the focus
+alone. The Notes' question is answered since by P2-340's: typing moves the focus at every value change, to the first row as VS Code lists them.
+Specs: nine unit (`src/test/unit/pickProblem.test.ts`, where the list of the spec's own now says where the focus is and what `keepScrollPosition`
+was set to; two of them are a star's click, with a problem row focused and with the row itself focused) and one on VS Code's own list
+(`src/test/suite/pickProblem.test.ts`: forty favourites of the captured page, `capturedProblems` in `src/test/unit/capturedList.ts`, walked round
+once, the focus read before the row comes, after it came and after it went; a control list of VS Code's own reads that its first row of the answer
+is not the problem focused before, so the focus read there after the answer is the command's giving it back). [executed 2026-12-03, the finishing
+session, each mutant on the spec as committed] Under mutants, unit red: the flag at the row's coming dropped (4), that at the answer (1), the
+scroll kept for the wait where no row is refocused (4: the two that leave both to VS Code, and the two of a star's click, through the row's
+coming with nothing focused), the focus given to the row of before instead of the one made again (4), a star's click keeping nothing (2), a
+star's click taken as the wait's row (1), a star's click keeping the scroll but giving no focus back (1). The suite under four of them: under
+the first the spec red at "the row came", under the second at "the row went"; under the fourth red with P2-49b's spec of the favourite's focus
+and the two StarList specs — the row of before, not among `items`, is not where VS Code puts the focus —; under a star's click keeping nothing
+the two StarList specs alone. The other three were not run on the suite. Two decisions the loop took, for a human to ratify: (1) where no
+problem row is focused, or the rows made again hold its problem not, the wait's row leaves both to VS Code — its first row, scrolled to —; (2)
+the answer of a search that waited keeps the focus where the answer holds the problem focused, and a search that waited for nothing keeps
+nothing, its answer being VS Code's as at any search. The session cut off had a star's click keep nothing where no problem row is focused;
+undone at the review, the row clicked having to stay under the pointer. Found on the way and filed as P2-410: VS Code lists the rows by its own
+match score once text is typed.
+About 494 raw lines over eight files for an `S` — `L` by its lines: the two specs' 351, BACKLOG's 55 —, past the ~400 by 94 (2026-12-03).
 
 ### [ ] P2-367 · A `keepsProblemList()` that throws leaves the search un-awaited: it is read inside the search's `try` `S`
 **Why:** Found in the review of P2-49. In the search's callback (`src/pickProblem.ts`) `crawler.keepsProblemList()` is called after
@@ -6838,7 +6875,7 @@ the older search's timer, and nothing runs between the callback and that line. B
 search's answer or failure reaches the list as before: the word is read in a `try` of its own or outside the search's; a unit spec for the
 answer and one for the failure.
 
-### [ ] P2-368 · Where VS Code lists the row under typed text that matches its own label — `list`, `problem`, `download` — is not measured `S`
+### [!] P2-368 · The row stands above some favourites under text its label holds — `list`, `download` —: a human decides whether it stays `S`
 **Why:** Found in the review of P2-49. The row is marked `alwaysShow`, so VS Code lists it whatever is typed; where it lists it under text
 that its own label matches is measured by nothing: P2-49b's suite spec typed `pasc`, which is in no line of the row, and found the row under
 the favourite. With `problem` typed, and a favourite whose line holds the word too, VS Code may sort the row first. The command sets the
@@ -6846,8 +6883,48 @@ rows in its order — the favourites, then the row — and reads none of it back
 **Done when:** a suite spec on VS Code's own list types each of the three words, with a favourite kept by the test whose line holds it, and
 holds the order VS Code gives; where that puts the row above the favourite, a human decides whether that stands — README's sentence then
 says so — or the label is worded so that no word a search is likely to type is in it.
+**Notes:** needs human. Measured and pinned before the decision [executed 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0, the same on both]:
+five specs at the end of `src/test/suite/pickProblem.test.ts`, on VS Code's own QuickPick, each typing a word in two steps while the search
+waits — the word without its last letter, then the word.
+(1) The order. VS Code lists the rows that match what is typed in an order of its own (P2-410), the row among them as its label matches. With
+`list` typed and `0021. Merge Two Sorted Lists` the one favourite kept, the row is listed above it. With five kept — Rotate List, Merge Two
+Sorted Lists, Two Sum, and two of the test's own, `9001. Problem Solver` and `9002. Download Manager`; no title of the five captured pages
+holds "problem" or "download" [read by `git grep -o`] —: `list` lists the row under `0061. Rotate List` and above Merge Two Sorted Lists,
+`download` above Download Manager, the one row matching, `problem` under Problem Solver, and `sum`, in no part of the label, under `0001. Two
+Sum`; the favourites whose line does not hold the word are hidden. So README's "The favourites listed before you typed stay above it" is
+false under `download`, and under `list` for some favourites.
+(2) The focus. When the row comes, it is on a favourite, not on the row: where VS Code lists the row first under the first step's text,
+`download`, the command's giving the focus back to the problem focused before is what keeps it there (P2-366). Typed on, VS Code puts it
+on the first row it lists, as at every value change (P2-340): on the row under `download`, and under `list` with Merge Two Sorted Lists the
+one favourite. [executed, the same day, 1.149.0, by throwaway specs since removed] Typed one letter at a time through the command, the
+favourite named the only one kept: with Download Manager, `d` to `download` — on the favourite at `d`, on the row from `do` on —; with Merge
+Two Sorted Lists, `l` to `list` — on the favourite through `lis`, on the row at `list` —, the same with Two Sum kept too; and in a list of
+VS Code's own with no command, Download Manager and the row, under `d` to `download`: on the row at every letter. Enter on the row closes
+the list and fetches nothing (P2-49), so a user who types `list` or `download` letter by letter, a favourite kept whose line matches worse
+than the label, would close the list at Enter. That is what the decision is about.
+(3) The other road, under a mutant since restored [executed, both versions]: with the label `Waiting for the first fetch of the day` and the
+table of the spec so, the row went under every favourite that matched — the five specs green on 1.149.0 and on 1.74.0 —, the focus after
+typing on the first favourite.
+(4) [executed 2026-12-03, 1.149.0, each on the spec as committed] Under mutants, red: the focus not given back at the row's coming (1: the
+`download` spec, the focus on the row; P2-366's spec red with it); a favourite the table names below the row left out (1: "the favourites VS
+Code lists below the row").
+(5) Seen once [1.149.0, a throwaway since removed], not read why: with the rows of the command's list set again from without before each
+letter, `9002. Download Manager` went from the list under `downlo`, `downloa` and `download`, which list it when nothing is set again.
+The loop's recommendation: the label — the Done when's second road —, a wording that holds no word a search is likely to type, the detail
+saying what is waited for; to decide with P2-369, which asks for the detail's wording. Or P2-410's `sortByLabel` set to false, which keeps
+the command's order under every label. Not README alone: by (2) the row as it is costs a user the list at Enter, and `list` is in the title
+of many a favourite. A label can only be less likely to match, never unable to: VS Code matches the letters typed, a space for a space
+(P2-306).
+Under "it stands" README's sentence and CHANGELOG `[Unreleased]`'s, which says the same of the row, say what VS Code lists, and this closes
+as now. Under the label, the row's constants in `src/test/unit/pickProblem.test.ts` and `src/test/suite/pickProblem.test.ts` follow, with
+the table of the spec — the word's rows with the row under the favourites —, README's two lines and CHANGELOG's, which name the label as
+it is, and the doc comment of `downloadingRow` (`src/pickProblem.ts`), which tells of VS Code's order under text the label holds. Under
+`sortByLabel`, P2-410's build turns the table with its own spec.
+**Blocked:** a human's decision — the loop recommends the label's rewording, or P2-410's `sortByLabel`; unblocked when a human decides.
+**Attempts:** 0
+About 159 raw lines over four files for an `S` — the spec's 92, BACKLOG's 54, `src/pickProblem.ts`'s comment 8, CLAUDE.md's 5 (2026-12-03).
 
-### [ ] P2-369 · The row's detail says "the first search of the day" where a refresh with nothing kept, or a list gone stale, is what waits `S`
+### [!] P2-369 · The row's detail says "the first search of the day" where a refresh with nothing kept, or a list gone stale, is what waits `S`
 **Why:** Found in the review of P2-49. The detail of the row (`downloadingRow`, `src/pickProblem.ts`) is `The first search of the day
 downloads it, before the search can answer`. A search waits for a download too while `LeetCode: Refresh Problem List` downloads into a crawler
 that kept nothing, and after a list went stale while the list was open; in the first of those it is the refresh that downloads, not the
@@ -6855,6 +6932,56 @@ search. The label is true in each case.
 **Done when:** a human decides the wording — `LeetCode's problem list is being downloaded, before the search can answer` says each case —,
 or that the row stands as it is; with a new one, the row's constants in `src/test/unit/pickProblem.test.ts` and
 `src/test/suite/pickProblem.test.ts` follow.
+**Notes:** needs human. The three cases are told apart by the crawler alone — `keepsProblemList()` (`src/leetcodeCrawler.ts`) is false in
+each, as its own spec holds — and the command makes the same row of that answer (`downloadingRow`), so nothing in this is VS Code's: the
+suite's specs of a crawler that keeps no list hold the row on VS Code's own QuickPick (P2-49's), and no spec was added there. Pinned before
+the decision [executed 2026-12-03, macOS arm64, vitest 5.1.2] in `src/test/unit/pickProblem.test.ts`, each with the real crawler and
+a list of the spec's own: (1) the first search of a day — a spec that stood —; (2) a search typed while "LeetCode: Refresh Problem List"
+waits for its page with nothing kept: the row is on the list alone, the search asks for no request of its own, and its answer comes with
+the refresh's; (3) the list opened with a favourite kept and a day passing meanwhile: nothing is asked until a search is, then the row stands
+under the favourite with the search's own download on its way, and the answer replaces both rows. [executed, under mutants since restored] A
+`keepsProblemList()` that says true while a download is on its way: the three specs red, with two of the crawler's; an `isFresh` that says
+true of any list: (3) red, with twelve of the crawler's, (1) and (2) green.
+(4) The wording, read and not run: the label is true in each case. The detail describes (1) alone; the Done when's — `LeetCode's problem
+list is being downloaded, before the search can answer` — is true in each: a search awaits `fetchProblemList()`, which serves a kept list or
+joins the one download that every call shares (`currentProblemList`, `downloadedProblemList`).
+The loop's recommendation: the Done when's wording; to decide with P2-368, which asks for the label's and whose record tells what a label of
+other words changes.
+Under "it stands as it is" no line of what a user reads changes: README (lines 195 and 808), CHANGELOG `[Unreleased]`'s P2-49 bullet and
+CLAUDE.md name the first search of a day and the label, quote no detail and say nothing false of the other two cases — of the refresh they say
+nothing, and whether README 808's "exception is the first search of a day" should name it is for the same decision. The comments of
+`src/pickProblem.ts` now say whose download it is, `downloadingRow`'s the three cases. What goes stale then: the three lines that say a decision
+is pending — that doc comment's, CLAUDE.md's clause, and the comment over the two specs.
+Under the new wording: the detail (`downloadingRow`, `src/pickProblem.ts`) and the row's constants in `src/test/unit/pickProblem.test.ts`
+and `src/test/suite/pickProblem.test.ts`, one line each — the specs read the constant, so none other changes —; a bullet under CHANGELOG
+`[Unreleased]`, for the detail is a message a user reads; the three lines that say a decision is pending; and nothing in README, which quotes
+the label alone. With P2-368's label, both at once.
+**Blocked:** a human's decision — the loop recommends the Done when's wording, for the detail; unblocked when a human decides.
+**Attempts:** 0
+About 156 raw lines over four files for an `S` — the spec's 97, BACKLOG's 32, `src/pickProblem.ts`'s comments 23, CLAUDE.md's 4 (2026-12-03).
+Review (loop-reviewer, foreground: 8.1 min): APPROVE, no must-fix; three should-fix taken — a comment of the spec fused with its helper's, the
+lines that go stale under "it stands as it is", and a CHANGELOG bullet that follows from the new wording —, one optional not (the suite's
+comment over its constant names the first case alone); the mutants it read, not having one to run with: their counts are the runs' above.
+
+### [ ] P2-410 · VS Code lists the rows by its own match score once text is typed: the favourites come neither first nor in the search's order `S`
+**Why:** Found in the measurement of P2-366. [executed 2026-12-03, macOS arm64, VS Code 1.149.0, a QuickPick of VS Code's own with no command,
+forty rows of the captured page of the problems 1 to 100 set in reverse order, read by one walk round] With nothing typed VS Code lists the rows
+as they are set. With `0` typed — the first character of every line, so none is hidden — it listed 0015, 0018, 0001, 0016, 0036, 0037, 0038,
+0027 first: by its own match score, the order set gone; with `sortByLabel` set to false it lists them as set under that text too. So README's "the
+favourites among the problems found come first, each part lowest number first" is what the command sets, and not what the list shows once text
+is typed, on 1.149.0. The same order decides which row has the focus after a keystroke and after an answer (P2-376), and where the row of P2-49
+stands (P2-368). `sortByLabel` is in no typings of 1.74.0 — P2-81's Notes say as much —, and the command sets it nowhere.
+**Done when:** measured on the floor; then a human's decision, written: `sortByLabel` set to false — through a cast, or the typings raised — so that
+the list shows the command's order, with README's two sentences held on VS Code's own list by a suite spec; or README says what VS Code lists.
+**Notes:** needs human. The loop's recommendation: set it to false — that the favourites come first is a promise the extension makes, and a sort
+of "0001. Two Sum" against "0015. 3Sum" by VS Code's score is no order a user looks for. Not measured here: which order the floor lists in
+— read since, under the note of P2-368 below; before that only as the control of P2-366's suite spec, that of three rows under `0` its first
+is not the longest line [executed 2026-12-03, macOS arm64, VS Code 1.74.0] —; a spec that rests on VS Code's order and fails by name where
+another platform's differs: not run on CI's Linux or Windows yet; whether a `description` or a `detail` counts in the score.
+**Notes (P2-368, 2026-12-03):** the floor listed as 1.149.0 did in six readings taken on both [executed 2026-12-03, macOS arm64; VS Code 1.74.0
+and 1.149.0; by P2-368's five specs, and by a throwaway probe since removed — eight favourites kept, `0707. Design Linked List` set first of
+them, and `list` typed: VS Code listed 0061, 0143 (Reorder List), 0707, the row, 0021, 0141 (Linked List Cycle), the other three hidden, the
+order set gone —]. Not a rule read: six cases on one platform.
 
 ### [ ] P2-47 · No live run shows that LeetCode's pages come back full to the last `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** 43 requests in a row (`limit: 100`, `skip` 0…4200), all HTTP 200, none refused, the slowest 3.7 s, 2.1 MB in all. `total` was 4128 on every page; 4128 entries fetched, 4128 distinct `frontendQuestionId`s; every page held 100 but `skip: 4100` (28, what `total` leaves) and `skip: 4200` (0: `{"data":{"problemsetQuestionList":{"total":4128,"questions":[]}}}`, captured as `live-list-page-past-end.json`; a full page as `live-list-page-skip100.json`). So no page is short in the middle and P0-10c's decision (1) stands. Left: a spec on the two captured pages; the second review's questions (a page longer than `total` leaves, a `total` that changes between pages) were not seen live.

@@ -37,6 +37,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - **The list says so while it waits for LeetCode's problem list**: the first search of a day downloads the list before it can answer,
   and the list used to sit busy with no row and no word. It now shows one row, `Downloading LeetCode's problem list`, from the moment
   the search starts until it answers. The favourites listed before you typed stay above it and can be picked meanwhile (BACKLOG P2-49).
+- **The row you moved the focus to keeps it while the list waits for LeetCode's problem list**: the row that says the list is downloading
+  comes with the search and goes with the answer, and each time it did VS Code put the focus back on the first row and scrolled the list to
+  the top — while the first search of a day downloaded the list, a user who had walked down the favourites found the focus elsewhere as
+  the answer came. The focus and the list's place now stay where they were as that row comes and goes, as long as the answer holds the
+  problem focused (BACKLOG P2-366).
 - **The list says which problems are Premium-only**: the row of a problem whose description LeetCode gives to subscribers only reads
   `Difficulty: Medium (Premium)`, in the rows of a search and among the favourites the kept problem list holds. It read like a free
   problem's, and the message came only after the pick (BACKLOG P2-55).
