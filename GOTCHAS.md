@@ -66,6 +66,15 @@ written before that day — is this list.
   `keybindings.json` took the old chord from `key`; the same entry with the chord only in `mac` did not take effect.
   Keybindings are invisible to the extension API and to unit tests — only `scripts/test/keybinding.test.js` checks them.
 - `package-lock.json` is written by npm with tabs (P0-1's installs rewrote it once from 2-space). npm writes `resolved` and `integrity` for a package it resolves itself and for none it keeps: the first commit's file described a `node_modules` that bun had installed, and those entries stayed bare through five installs (`npm install --package-lock-only` completes none — inferred, never run). They were completed by hand from `d826494:bun.lock`'s hashes, which `npm ci` verifies (INFRA-6); `src/test/unit/manifest.test.ts` turns `npm run check` red on an entry without both.
+  Since INFRA-33 it is red there too on an entry whose `resolved` is not the registry's URL derived from the entry,
+  `https://registry.npmjs.org/<name>/-/<basename>-<version>.tgz` — `<name>` is the entry's `name` where it has one, as an alias's is its real
+  package's (`node16-types` is `@types/node`), and else the last of its path; `<basename>` is that without its scope —, and on a link, a bundled
+  dependency and a dependency from git, of which it allows none until the tree says what one should vouch for. The address names the npm registry
+  alone; what a lockfile npm writes under another registry, a mirror in a user's `.npmrc`, holds in `resolved` was not read (BACKLOG INFRA-219).
+  [executed 2026-12-03, macOS arm64, on the tracked lockfile] axios's URL with one character changed and the alias's with `@types/` cut out were
+  each named, with the address wanted; a derivation by the path's last segment alone named `node_modules/node16-types`. No lockfile at hand holds
+  one of the three kinds, and their rows in the spec are written from arborist's `shrinkwrap.js` as read through a throwaway spec — the Read of a
+  file outside the worktree is refused in the loop —, and copied from nowhere (BACKLOG INFRA-217).
 - The extension suite cannot load on the floor with mocha 12 [executed 2026-11-29]. mocha 12.0.3 is an ES module
   (`"type": "module"`, `engines.node` `^20.19.0 || >=22.12.0`), and the extension host of VS Code 1.74.0 (Node
   v16.14.2) cannot `require()` one: `npm run test:ext:floor` failed in `out/test/suite/index.js` before a test ran
@@ -427,19 +436,36 @@ written before that day — is this list.
   keybinding probe presses to the end and as chords whose second key it does not press, exactly the commands of the probe's
   `SHOWN` and the rest of the manifest's chords (INFRA-63) —, its VS Code floor must be `engines.vscode`'s, its
   Contributing section must link `BACKLOG.md`, its project tree must list under `src/` every TypeScript file outside the
-  two folders of specs and those two folders — each by its path, and nothing else —, every piece of an error message its
-  Troubleshooting table names must occur in the module that raises it (`src/leetcodeApi.ts`, `src/leetcodeCrawler.ts`,
-  `src/fetchAndInsert.ts`, `src/problemFile.ts`, `src/problemLink.ts`, `src/showHints.ts`, `src/text/languages.ts` — extend that list when messages move), and its two `python` blocks must be the text the extension builds for its fixtures:
+  two folders of specs and those two folders — each by its path, and nothing else; since INFRA-15 the same reading of the tree holds
+  CLAUDE.md's Layout to it, entry under `src/` by entry: one the tree lists and the Layout does not, one the Layout lists and the tree
+  does not, and one listed twice are each red by name — an entry of the Layout is a line that starts at the left margin with its path, a
+  line that goes on from an entry's is indented, and one so begun at the margin is read as an entry, were it meant to go on; the Layout's
+  order is its own, and what it lists outside `src/` is read by nothing —, every piece of an error message its
+  Troubleshooting table names must occur in the module that raises or shows it (`src/leetcodeApi.ts`, `src/leetcodeCrawler.ts`,
+  `src/fetchAndInsert.ts`, `src/problemFile.ts`, `src/problemLink.ts`, `src/showHints.ts`, `src/text/languages.ts`, `src/runExamples.ts`,
+  `src/text/runnerScript.ts`, `src/debugExamples.ts`, `src/pickProblem.ts` — extend that list when messages move; the spec holds this
+  list to its own, so the two are changed together), and its two `python` blocks must be the text the extension builds for its fixtures:
   `formatProblemContent` for Two Sum, `uncommentClassDefinitions` for the tree snippet. The failures print the expected
   text. A change to what `htmlToText`, `removeExamples*` or `formatProblemContent` returns, to an error message, or to a
   file the tree lists, or to what `searchProblemList` lists first for an input of "Search Examples" or for the "8" of the
   features row and Quick Start (INFRA-7), turns `npm run check` red until README shows the new text — budget a few README
   lines for it — and so does a change to the third `python` block, the runnable Two Sum file of P1-5c, which the "two" two
   lines above does not count. The spec reads the README with CRLF and trailing whitespace normalized, since a reader sees
-  neither. The other way round (INFRA-8): every `LeetCodeError` a source under `src/` raises — the sources parsed with the
-  TypeScript compiler, the specs left out — must carry a piece of the table's first column, as its source types it, so a new
-  `LeetCodeError` message, in any module, is red until the README has its row. A message that contains a piece of another row
-  passes by that row. The messages `fetchAndInsert`, `problemFile` and the commands show themselves are checked one way alone.
+  neither. The other way round (INFRA-8, INFRA-36): every message a source under `src/` raises or shows — the sources parsed with the
+  TypeScript compiler, the specs left out: each `new LeetCodeError(` and `new Error(`, and the first argument of each call of
+  `showErrorMessage`, `showWarningMessage` or `showInformationMessage` — by that name, by the name a module gives it (`const report =
+  deps.showErrorMessage ?? …`) or as a default's dependency, and not in the default of a dep — the right side of a `??` whose left side names one of
+  the three, where the dep's message is handed on; a call under any other `??` is read — must carry a piece of the table's first column, as its source
+  types it, so a new message, in any module, is red until the README has its row; until INFRA-36 a
+  command's own message, a plain `Error` and a success message were green. A piece of another row stands for a message no longer where it
+  names no failure (`NOT_A_FAILURE`, `namesNoFailure`): `Error:` — the table's piece, its space cut — counts only beginning a message a command
+  shows as an error, so a `LeetCodeError` raised with it is red; a tail of advice (`the extension may need an update`, `Try again later.`), a
+  piece's remainder (`has no`), the name of a request (`The examples of`, `LeetCode's answer about the hints of`) and a command's title (read
+  from `package.json`) count for none [executed 2026-12-03, macOS: four messages, each holding one such piece and no other, were green under
+  the old rule and red under the new]. What no user sees — a plain `Error` raised for another part of the extension to read — and a success
+  message are named in `WITHOUT_ROW` with why: an information message is asked for a row as an error is. Not held: a message handed to a
+  helper of the source's own; a dep's call named otherwise than by `const <name> = deps.showErrorMessage …`, or outside its function
+  (BACKLOG INFRA-213).
   The numbers of the search are held to the code each way (INFRA-35): the digits of the pause after a keystroke, of the most
   problems listed, of how long a fetched problem is kept and of how long the problem list is are read from every place the
   README states them — one number, or the spec fails —, and `pickProblem` under fake timers and a crawler under a faked `Date`

@@ -184,6 +184,21 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   of a failed search, and left the search's answer awaited by nothing, so a rejection of it was one nothing handled. Such a crawler now gets
   from the list what one without the method gets: no row, and the search's answer or failure reaches the list. Out of reach of the extension's
   own crawler, whose method reads memory and the store, so no change to the extension's behaviour (BACKLOG P2-367).
+- A unit spec holds the Layout of `CLAUDE.md` — the list that tells a session which file does what — to the project structure of the README, which another spec holds
+  to the files under `src/`: an entry the Layout lacks, one it lists and the tree does not, and one listed twice are each red by name. Written, the spec was red at
+  once: the Layout lacked `src/favourites.ts`, and it is listed now. The same spec holds the list `GOTCHAS.md` gives of the modules behind the Troubleshooting table's
+  messages to the spec's own list, so the two are changed together. No change to the extension's behaviour (BACKLOG INFRA-15).
+- A unit spec holds every entry of `package-lock.json` but the root's to the address of its tarball on the npm registry, derived from the
+  entry's name and version, and not merely to a non-empty `resolved`: an alias's address is its real package's, as `node16-types` is
+  `@types/node`.
+  A link, a bundled dependency and a dependency from git are refused by name until the tree decides what one should vouch for. No
+  change to the extension's behaviour (BACKLOG INFRA-33).
+- A unit spec holds README's Troubleshooting table to every message the extension's sources raise or show, not to LeetCode's errors alone: each `new Error(`, and
+  each message handed to `showErrorMessage`, `showWarningMessage` or `showInformationMessage`, must carry a piece of a row's first column, as each `new LeetCodeError(`
+  has since INFRA-8. Until now a command's own message — no active editor, a link that is not found —, a plain `Error` and a success message without a row kept
+  `npm run check` green. README's table gains the row it lacked for the label of a failed search's row, `Search error — press Enter to show the whole cause`. A piece
+  of the table that names no failure — a command's title, a tail of advice, the name of a request — stands for no message by itself. No change to the extension's
+  behaviour (BACKLOG INFRA-36).
 - The keybinding probe's notebook state is reached through Quick Open. Where Quick Open has not opened within its wait, the reach now presses
   an Escape after the key and waits for the page to read it closed before it gives the state up, so that no quick input is left up for the
   next attempt. Measured on

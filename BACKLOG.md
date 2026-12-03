@@ -9050,6 +9050,57 @@ when that key does not arrive — or the record says why `state.focused` stands;
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-219 · What INFRA-33's rule leaves unread: a path outside `node_modules/`, an alias's `name`, a build in a version, another registry `S`
+**Why:** INFRA-33's review. (a) `lockName` of `src/test/unit/manifest.test.ts` takes the text after the last `node_modules/` of a path: one filed
+elsewhere, with no `name`, is named by whatever follows the twelfth character of its path — nothing, for most —: red all the same, said crooked.
+(b) An alias is trusted by its `name` wherever `resolved` agrees with it: `node16-types` is `@types/node` by the third spec alone, and one to come
+is not read against the root's `npm:` spec, which `npm ci` should hold itself [not run]. (c) No version of the lockfile holds a build or a prerelease
+[read 2026-12-03]: whether the registry's address spells a build's `+` so was not read. (d) The address names `registry.npmjs.org` alone: what npm
+writes under another registry — a mirror in a user's `.npmrc`, with arborist's `replace-registry-host` — was not read; a mirror named in `resolved`
+would turn the spec red on every entry.
+**Done when:** (a) such a path is named by the path itself; (b), (c) and (d) are each read — the registry's answer for a version with a build, and a
+lockfile npm writes under another registry — and the spec follows what was read, or the record says nothing changes and why; one row per change.
+**Notes:** None is red in the tree today. (d) is a human's: it takes a lockfile written under another registry, and which registry the loop's own
+`npm ci` may name is a human's decision too.
+
+### [ ] INFRA-217 · INFRA-33's five rows for a link, a bundled dependency and a git dependency are written, not copied: a human's to compare `S`
+**Why:** INFRA-33's Notes asked for entries copied from a lockfile that has the three kinds. None was at hand in the loop — not this one, none among
+the installed packages, none under the global `node_modules` four folders down —; none is made there: `npm install` and `git` are past its
+allowlist, and a Read outside the worktree is refused. The five rows of the kinds in `allows no link … each is named, with what it holds` of
+`src/test/unit/manifest.test.ts` follow the lines of npm 11.16.0's `@npmcli/arborist/lib/shrinkwrap.js` that write such an entry and read it back.
+That npm writes one so was not run.
+**Done when:** a `package-lock.json` with a workspace or a `file:` dependency, a bundled dependency and a git dependency — a person's, made by
+`npm install` — is read beside the rows; each row is changed where it differs from the entry npm wrote, or this record says they match.
+**Notes:** needs human, and not in `scripts/lanes.conf`'s infra line until the integrator lists it. What the spec holds of each kind — none is
+allowed — is the tree's decision and is held by the table; only the shape of the rows is unchecked. Until a row is compared, a kind that comes may be
+named by the line of another: the entry would be red all the same.
+
+### [ ] INFRA-220 · P2-410's specs of the suite rest on a fixed pause after the word is typed on: red once in four runs, on "list" with five `S`
+**Why:** [executed 2026-12-03, macOS arm64, VS Code 1.149.0; lane infra's gate of INFRA-33, a unit spec on the lockfile: nothing the suite loads]
+The second of four runs of `npm run test:ext` in the session, the first on the clean tree before the change, was red: `under "list" typed while the
+search waits, with 5 favourites kept: …` of `src/test/suite/pickProblem.test.ts`, at `typed on: the focus is on the first row VS Code lists, a
+favourite` — the line after `await pause(250)`, which reads the focus a fixed time after `pick.value = word`. The other three passed (369 passing,
+2 pending; 368 passing, 3 pending; 369 passing, 2 pending).
+**Done when:** the failure is read whole — a run of its own, or the suite's next red run —; then the spec waits for the first listed row
+to hold the focus as `until` waits, in place of the pause, or its record says why a fixed pause is the reading P2-410 pins.
+**Notes:** Inferred and not run: VS Code re-orders the rows past 250 ms under a load; what else the machine ran was not read. Nor which row
+had the focus — the failure's own line was cut to 200 columns by the pipe that read the run, and the next run was green. The files are lane search's.
+
+### [ ] INFRA-213 · What INFRA-36's spec does not hold: which command shows a message, shapes of a call, a module's count `S`
+**Why:** Found while doing INFRA-36 and in its review. (a) A message is held to a row of any command's, and one module is one command
+save `src/fetchAndInsert.ts`, `src/pickProblem.ts` (two each) and `src/text/languages.ts`: a new command's
+`showErrorMessage(\`Error: ${causeOf(error)}\`)` passes by the row of `LeetCode: Run Examples`, and nothing is red. (b) `messagesIn` of
+`src/test/unit/readme.test.ts` reads the calls by their name, a property, a default's dependency or a name given as `const <name> =
+deps.showErrorMessage ?? …`, and `new Error(` — not [read 2026-12-03; none was run] `deps['showErrorMessage'](…)`,
+`(deps.show ?? deps.showErrorMessage)(…)`, a destructured name, an alias of an alias, `Error('x')` without `new`, `new TypeError('x')`; a callee
+chosen by a conditional (`(cond ? deps.showErrorMessage : other)(…)`), `.call` / `.bind`, an alias that is a class's property (`this.report`), a
+default written with `||`; nor how many messages a module shows; and a `NAMED_BY_HAND` piece is held to the table, not to naming a failure.
+Two read the other way (INFRA-36's second review; read, not run): a `report(…)` in an inner block that shadows the outer alias is read as the
+alias's call, and a top-level constant is followed under a name a function shadows (INFRA-8's reader).
+**Done when:** decided, for each of (a) and (b), whether the spec is to hold it. For what it is: the spec holds it, the reading's spec has its
+rows, and it was seen red on a source of the tree's changed to use it — for (a), a message whose row does not name its command; for the
+count, a message added to a module and one taken out. For what it is not: INFRA-36's record says so, under Not held.
+
 ### [x] INFRA-197 · INFRA-121's reading says "in the five states" where the count of its checks says six: a human's to read the run `S`
 **Why:** INFRA-121's record of CI run 47051737807 (2026-12-03) says, without the extension, `ctrl+alt+j` "bound to nothing in an
 editor, in the five states, in the Explorer, the Output panel, the Command Palette and the Problems view, and in a terminal"; with the
@@ -11854,7 +11905,7 @@ Follow-ups: INFRA-40, INFRA-41, INFRA-42.
 **Not verified:** nothing ran on the floor: no file of the suite changed. "a day" is read by a pattern, so "half a day" — a right wording for
 12 hours — would be red. A wording of the minutes in words was not looked for.
 
-### [ ] INFRA-36 · The messages the commands show themselves are checked one way alone: a new one without its README row fails nothing `S`
+### [x] INFRA-36 · The messages the commands show themselves are checked one way alone: a new one without its README row fails nothing `S`
 **Why:** Found while doing INFRA-8, whose Done when names `new LeetCodeError(` alone. The Troubleshooting table has rows for messages no
 `LeetCodeError` carries [read 2026-11-30]: `No active editor found` and `Could not insert the problem` (`noEditorMessage`,
 `editRejectedMessage` of `src/fetchAndInsert.ts`), `No folder to put the problem file in` and `This problem has no slug`
@@ -11868,6 +11919,65 @@ Follow-ups: INFRA-40, INFRA-41, INFRA-42.
 none) — or it is, each one that has a row being held to it: decide and say which. Seen red on a new error message of `src/fetchAndInsert.ts`
 that has no row, and on a row of its own taken from the README. Decide there too whether a piece of another row may stand for a message: a
 `LeetCodeError` message that contains `Error:` or `the extension may need an update` passes by those rows today (INFRA-8).
+**Done:** this commit — INFRA-8's reader, `raisedIn`, is `messagesIn`: every `new LeetCodeError(` and `new Error(` under `src/`
+outside `src/test/`, and the first argument of every call that shows a message, are read for their message (the shapes it reads: CLAUDE.md,
+Gotchas); a call in the default of a dep — the right side of a `??` whose left side names one of the three — hands the dep's message on and
+is no site, and under any other `??` a call is one (2026-12-03). INFRA-8's spec is five: the row of each
+`LeetCodeError`; of each message shown as an error or a warning; `hasRow`'s rule; `WITHOUT_ROW`; `NAMED_BY_HAND` over all it cannot read.
+The item named the reader `messagesOf`: it was `raisedIn`, and is `messagesIn`.
+Decisions, both the Done when's to make — the loop's. (1) An information message is asked for a row as an error is, each one with a row held to it; a
+success message is named in `WITHOUT_ROW` with why — four on this tree —, so a new one is red until it has a row or is named. The same
+table names a plain `Error` no user sees, with the row of the message shown in its place: the two of `src/leetcodeApi.ts` and the two
+`EEXIST` of `src/problemFileDisk.ts`. (2) A piece of another row stands for a message no longer where it names no failure: `Error:` counts
+only beginning a message a command shows as an error, the prefix it puts before a message that is not its own; a tail of advice, a piece's
+remainder (`has no`), the name of a request and a command's title (read from `package.json`) count for none — `NOT_A_FAILURE` names them.
+A spec of `hasRow` states each, and holds every named piece to the table. Both are a human's to ratify.
+A row the table lacked: `selected.cause` (`src/pickProblem.ts`, the cause of a failed search, shown whole on Enter) had no piece to be
+named by — red as the tree first stood —, so the table has a first row for that label, `Search error — press Enter to show the whole
+cause`, and `src/pickProblem.ts` is among the `sources`.
+[executed 2026-12-03, macOS arm64; each mutant put in by hand and taken out after, and run again on the tree as reviewed; the two of the Done
+when and the second review's three, once more on the final tree] Seen red:
+`showErrorMessage('MUTANT: the file went away…')` added to `src/fetchAndInsert.ts` (`:221 (showErrorMessage): MUTANT: …`) and README's row
+`No folder to put the problem file in` taken out (`src/problemFile.ts:161 (showErrorMessage): No folder to put the problem file in. …`),
+each in the spec of messages shown alone; both green by HEAD's spec, read: it asked the code for the table's pieces and the README for a
+`new LeetCodeError(` alone. Decision 1: `Refreshed the problem list: …` in `src/refreshList.ts`, `Problem link copied to the clipboard:
+${url}` put into `WITHOUT_ROW` — a message that has a row —, and the old name left: one assertion, three differences. Decision 2: four
+messages, each holding one refused piece and no other, put into sources — three raised (five sites in INFRA-8's spec) and one shown —: all
+green with `hasRow` under the old rule, any piece standing, the control. `noLinkMessage` shown as `[noLinkMessage].join('')`, and the name
+of `selected.cause` taken out: `NAMED_BY_HAND`'s. The reader with `!defaulted` taken out and with its aliases taken out: the reading's
+spec, and `NAMED_BY_HAND`'s for the hand-offs' `message`. On the final tree, by the session that finished the item: the two of the Done
+when again, each in the spec of messages shown; the right side of any `??` a default — the reading's spec, its warning of line 28 not read; no
+default at all — the reading's spec and `NAMED_BY_HAND`'s; `SHOWN_AS_ERROR` without its warning — the spec of messages shown and `hasRow`'s.
+Gate, on the tree as reviewed: `npm run check` exit 0 (57 files, 3721 tests — 3717 before: four specs came); `npm run test:ext` on
+1.149.0 370 passing, then 1 passing, exit 0 — 362 passing and 8 pending before the review's fixes: the eight are the specs of the focus,
+which run where the window has the desktop's —; `npx vsce ls` the six files. On the final tree, by the session that finished the item:
+`npm run check` exit 0 (57 files, 3721 tests — no spec came, assertions did); `npm run test:ext` on 1.149.0 367 passing, 3 pending — the
+focus's —, then 1 passing, exit 0; `npx vsce ls` the six files. Not run on Linux or Windows.
+**Not held:** a message handed to a helper of the source's own that hands it on (its call is read by its argument, unreadable; the
+callers' messages are not read); a default written with `||`; a dep's call named otherwise than by `const <name> =
+deps.showErrorMessage ?? …` or outside the function that declares it; a constant of another module (`noEditorMessage`, for `src/daily.ts`
+and `src/pickProblem.ts`); which command shows a message; what `progress.report`, the Output channel and the runner print — the rest is
+INFRA-213.
+**Review (loop-reviewer, foreground; it ran the spec's file and `npm run check`, no mutant): APPROVE, no must-fix; three should-fix
+taken.** (a) A command's title is a piece of the table, and a message naming a command passed by it: it is read from `package.json` and
+stands for none; of (a), that `…` is a piece was not taken — no piece of the table is without a letter [read 2026-12-03 by a throwaway
+assertion]. (b) A dep's call was read by its name alone, which every command gives it by hand: the reader follows the name a module gives
+it now. (c) CLAUDE.md's sentence left `showInformationMessage` out. No second pass then: the fixes were read against each finding and the
+mutants run again.
+**A second pass, by the session that finished the item — on the tree the first never saw, the alias reader, `commandTitles` and the two modes
+having come after it (loop-reviewer, foreground, 10.0 min; it ran the file and `npm run check`, no mutant): APPROVE WITH FIXES, no
+must-fix; four should-fix taken.** (d) `Try again later.` and `LeetCode's answer about the hints of` were refused by no assertion, and
+"states each" was true of five: a loop states each entry of `NOT_A_FAILURE` on a message of that piece alone — and an entry taken out takes
+its row of the loop with it, so no spec is red on a piece left out: the list is the decision's own. (e) `SHOWN_AS_ERROR`'s warning was held
+by nothing — `['showErrorMessage']` alone was green: the spec of messages shown reads a warning through the same choice, and `Error:`
+beginning one counts. (f) A call under any `??` was no site, a default of a dep or not (`showErrorMessage(message, items) ?? …`): only
+the right side of a `??` whose left side names one of the three is a default now, GOTCHAS.md with it; the tree's sites are the same — 84, 10
+of them unreadable, by a throwaway's digest since removed, under both rules.
+(g) `canceled`'s why said "read by its code": `request` catches it and throws the stop's reason. Its follow-ups are in INFRA-213's (b).
+Size: 445 raw lines over six files — `readme.test.ts` 320, 263 of them added; this record 59; INFRA-213's item 15, INFRA-15's note 3 and the
+checkbox 2; GOTCHAS 24; CLAUDE.md 12; the CHANGELOG 6; README 4 — over an `S`'s ~100 by rule 8's count, and past its ~400: 402 as the first
+session left it, 22 more in the spec and the rest here and in INFRA-213's item by the second review.
+Follow-ups: INFRA-213; a note under INFRA-15.
 
 ### [x] INFRA-32 · `npm ci` reports two install scripts that nothing allows `S`
 **Decision (human, 2026-11-30):** leave both scripts off — neither is needed by `npm run package`; the `npm ci` row of CLAUDE.md says the warning is expected. No `allowScripts` entry.
@@ -11923,7 +12033,7 @@ Size: 101 raw lines — 62 this record and INFRA-37's text, 31 the two specs, 6 
 ~100 of rule 8, for an item sized `S`.
 Follow-ups: INFRA-37.
 
-### [ ] INFRA-33 · The lockfile spec holds each entry to a URL, not to the registry's URL `S`
+### [x] INFRA-33 · The lockfile spec holds each entry to a URL, not to the registry's URL `S`
 **Why:** Found in the review of INFRA-6. `src/test/unit/manifest.test.ts` holds each entry of `package-lock.json` to a non-empty `resolved` and a
 non-empty `integrity`, no more: a `resolved` of `"x"` passes. INFRA-6's 42 URLs were checked by a throwaway spec against the form npm writes,
 `https://registry.npmjs.org/<name>/-/<basename>-<version>.tgz` — `<basename>` is the name without its scope —, and that check is gone with it.
@@ -11933,6 +12043,26 @@ character and on a scoped name spelled without its folder. Kinds npm writes with
 and a fixture of its own states it.
 **Notes:** None of those kinds is in the tree (read 2026-11-30: no `link`, no `inBundle`, 407 `resolved` on `registry.npmjs.org`), so a rule for
 one would have no real entry to try it on: copy entries from a lockfile that has them, and say so.
+**Done:** this commit — `lockfileFaults` in `src/test/unit/manifest.test.ts` derives, for every entry but the root's,
+`https://registry.npmjs.org/<name>/-/<basename>-<version>.tgz` — `<name>` is the entry's `name` where it has one, an alias's real name
+(`@types/node` for `node16-types`), else the last of its path; `<basename>` is that without its scope. Of the three kinds none is allowed: a link,
+a bundled dependency and a dependency from git are each named by a line of their own, and a table of nine rows states it: five of the kinds — a link;
+a bundled one with and without an address and a hash of its own; a git one with and without an integrity —, two of the older refusals,
+a bare entry and a `resolved` of `"x"`, and two of an integrity that is blank or not a string, which the review found unpinned (2026-12-03).
+[executed 2026-12-03, macOS arm64, a unit spec alone: VS Code is run nowhere in this] In the lockfile itself, axios's URL with one character changed
+and the alias's with `@types/` cut out, both at once: red, `node_modules/axios` and `node_modules/node16-types` each named with the address it holds
+and the one derived; the file restored from the index. Under a mutant deriving every name from the path's last segment alone, two specs
+were red, naming `node_modules/node16-types`; the table green. `npm run check`: 3826 passing, 3824 before.
+`npm run test:ext`, three runs with the change: red at the first, on a spec of P2-410's in the suite, which loads nothing of this (INFRA-220); green
+at the other two, 369 passing and 2 pending at the last. The baseline run before the change was green.
+Review: no must-fix; the should-fix taken — two rows for an integrity that is blank and one that is not a string, the title INFRA-217 cites, the
+CHANGELOG's `every entry but the root's`, this record's count of rows — and the rest filed as INFRA-219.
+Raw lines: 204 by `git diff --numstat`, 132 the spec: past the ~100 of an `S`.
+Not by the Notes' road: the rows are written, not copied. No lockfile at hand holds one of the three kinds — not this one, none among the installed
+packages, none under the global `node_modules` four folders down —; making one takes an `npm install` or a `git`, which the loop does not run, and
+a Read outside the worktree is refused it. They follow the lines of npm 11.16.0's `@npmcli/arborist/lib/shrinkwrap.js` that write such an entry and
+read it back, as a throwaway spec read them before that refusal came; nothing more was read so after it. Whether the rows are right, a lockfile that
+has the kinds says (INFRA-217, a human's). One that comes of the three kinds is red by name, and what it should vouch for is decided then.
 
 ### [x] INFRA-17 · The probe's "runs its command" check assumes every chord opens the list `S`
 **Why:** Found while doing INFRA-2. With the extension, a chord passes only when VS Code invoked its command *and* a QuickPick is
@@ -13493,7 +13623,7 @@ taken, as decision (3) says; twins for the lines that name the root's folder alo
 outside them would ship, that one among them; an item would add lines no spec of its own needs.
 **Size:** 107 raw lines over five files — the spec 43, BACKLOG 36, `.vscodeignore` 16, the two documents 12 —, for an `S`.
 
-### [ ] INFRA-15 · CLAUDE.md's "Layout" lists the files under `src/`; nothing holds it to the tree `S`
+### [x] INFRA-15 · CLAUDE.md's "Layout" lists the files under `src/`; nothing holds it to the tree `S`
 **Why:** Found while doing P2-11, whose README tree follows the Layout. The README's tree turns `npm run check` red when one of the entries it
 must list is missing; the Layout can fall behind the same way, one entry at a time, and it is what tells an iteration which file does what. On
 2026-11-29 its 16 entries under `src/` are the 16 the README's tree lists (read, not run).
@@ -13503,7 +13633,38 @@ missing entry and a stale one are each seen red; `npm run check` exits 0.
 also names what is outside `src/` (`BACKLOG.md`, `scripts/`, `.github/`, `handoff/`, which is to be deleted once BACKLOG has consumed it):
 whether a spec should hold those is for that change to decide. A comment at the top of CLAUDE.md asks to keep it under 200 lines; the file has
 233 (this item added one), so trimming the Gotchas is a job of its own. INFRA-15 is not in the infra line of `scripts/lanes.conf` either
-(needs human).
+(needs human). INFRA-36 (2026-12-03): a list of the same kind is GOTCHAS.md's — the modules behind the Troubleshooting table's messages, by
+hand beside `sources` of `src/test/unit/readme.test.ts`, three behind that day and nothing red; whether it is read too is for this to decide.
+**Done:** this commit — a describe of `src/test/unit/readme.test.ts` reads the fenced block under `## Layout` of `CLAUDE.md` and the project
+structure of the README, and holds the two lists under `src/` to each other. An entry of the Layout is a line that starts with a path under
+`src/`, its path the line's first word; an indented line that goes on from an entry's is none. The tree is read as its own spec read it — that
+reading is `srcTreeEntries` now, the one rule of what is listed: the tree is held to the folder by that spec and the Layout to the tree, not to
+the folder again. One assertion names three lists: what the Layout lists and the tree does not (`stale`), what the tree lists and the Layout
+does not (`missing`), and what the Layout lists twice; the Layout's order is its own. Four specs hold the readings on text of the spec's own:
+a tree, a Layout — an indented line and a line of another block are no entry —, a CLAUDE.md without the heading or without a block under it, and
+GOTCHAS.md's brackets. With the spec the Layout gains the entry it lacked, `src/favourites.ts` of P1-6, after `src/pickedProblem.ts` as in the
+tree. GOTCHAS.md's bullet on the README says of both readings; the CHANGELOG a Development bullet.
+Decisions, the three the Notes left open. What the Layout lists outside `src/` is read by nothing: the Done when names `src/` alone, and those
+entries name what a human keeps or lets go, `handoff/` first among them. GOTCHAS.md's list is read too: the modules in the brackets after "the
+module that raises or shows it", in its bullet on the README, are held to the spec's own — `sourceNames`, the names `sources` reads, kept beside
+the texts since this —, the two sorted. The Notes found that list three behind that day; INFRA-36's commit then added four names to it,
+`src/pickProblem.ts` among them, and nothing held it there. And the lane's line of `scripts/lanes.conf` lists the item, as its Note says it does
+not.
+[executed 2026-12-03, macOS arm64, a unit spec alone: VS Code is run nowhere in this] Written, before the fix: red at once, `missing:
+["src/favourites.ts"]` — the tree listed it and the Layout did not —, the other five of the describe green. In `CLAUDE.md` itself, staged with
+the fix and restored from the index after each: the entry line of `src/daily.ts` taken out — red, `missing: ["src/daily.ts"]`; a line
+`src/gone.ts` put in — red, `stale: ["src/gone.ts"]`; a second line for `src/daily.ts` — red, `twice: ["src/daily.ts"]`. In `GOTCHAS.md`
+itself: `src/pickProblem.ts` taken out of the list — red, the two lists sorted and apart at that name. `npm run check`: 3832 passing, 3826
+before. `npm run test:ext`: green before the change, with it, and again after the review's two — 363 passing and 8 pending, then 1 passing,
+exit 0 each time.
+Review: loop-reviewer, APPROVE, no must-fix. Should-fix taken: the brackets of GOTCHAS.md's list are read to their own closer, a bracket of
+one level deeper within them not closing them — the first reading cut the list at the first `)`, as the row added for it showed: red under
+it, one name read of two; in `GOTCHAS.md` itself, `(since P0-4)` put after the first name: green, the eleven read —. And the Layout's
+convention is said in GOTCHAS.md's bullet, where the editing happens: an entry is a line that starts at the left margin with its path, a line
+that goes on from an entry's is indented. Not read, and no item filed: a second fenced block under the heading `## Layout`, which the reading
+does not look at — the heading holds one block. For the integrator: from this merge on, a lane that adds a file under `src/` outside the two
+folders of specs adds it to the Layout as well as to the README's tree, or its gate is red by name.
+Raw lines: 188 by `git diff HEAD --numstat`, 118 the spec: past the ~100 of an `S`.
 
 ### [x] INFRA-20a · The launcher's download goes into a folder of the run's own and is moved into place once it is complete `M`
 **Why:** Found while doing INFRA-18a, which is why its helper and INFRA-18b's remove no folder under `.vscode-test`.
