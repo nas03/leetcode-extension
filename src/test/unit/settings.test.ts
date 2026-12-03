@@ -39,6 +39,8 @@ const read = (file: string): string => readFileSync(resolve(root, file), 'utf8')
 const manifest = JSON.parse(read('package.json')) as Manifest;
 const property = (): Record<string, unknown> | undefined =>
   manifest.contributes.configuration?.properties['leetcode.keepExamples'] as Record<string, unknown> | undefined;
+/** `src/extension.ts`, parsed: the crawler `activate` makes is read in it under whatever name its class goes by (`crawlersMadeIn`). */
+const extension = ts.createSourceFile('extension.ts', read('src/extension.ts'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
 
 describe('leetcode.keepExamples', () => {
   // The settings editor offers what the type says and starts from the default: `true` here would turn the examples
@@ -57,21 +59,29 @@ describe('leetcode.keepExamples', () => {
   // The crawler is made inside `activate`, where no test reaches: VS Code calls it with its context alone, and the
   // commands then use the crawler they were registered with (`pickAndFetchProblem`, `fetchDailyProblem` — their specs
   // are in src/test/suite/). A crawler made without the reader would remove the examples whatever the setting says,
-  // and a second one would have a cache of its own. So this reads the source: one crawler, with the reader, handed
-  // to every command. Which readers the literal names is the spec of P2-50's (at the end of this file), by the value each property is
-  // given; this one holds what that one does not state — one crawler, given the store of the problem list as `listStore` — and no longer
-  // the literal's whole line, which every new setting changed and two lanes conflicted on (BACKLOG P2-276, a human's decision)
+  // and a second one would have a cache of its own. So this reads the source: one crawler, handed to every command — counted under
+  // whatever name its class goes by, an aliased import's too, and with its class named nowhere else (`crawlersMadeIn`,
+  // `classNamedElsewhereIn`, BACKLOG P2-330). Which readers the literal names is the spec of P2-50's (at the end of this file), by the
+  // value each property is given; this one holds what that one does not state — one crawler, given the store of the problem list as
+  // `listStore`, a shorthand property — and no longer the literal's whole line, which every new setting changed and two lanes conflicted
+  // on (BACKLOG P2-276, a human's decision)
   it('is read by the one crawler activate makes for every command', () => {
-    const source = read('src/extension.ts');
-    const crawlers = source.match(/new LeetCodeCrawler\(/g) ?? [];
-    const literal = source.match(/new LeetCodeCrawler\(\{([^}]*)\}\)/)?.[1] ?? '';
+    const made = crawlersMadeIn(extension, extension);
 
-    expect(crawlers).toHaveLength(1);
-    expect(literal.split(',').map((property) => property.trim())).toContain('listStore');
-    expect(source).toMatch(/^ {4}context\.subscriptions\.push\(registerFetchProblem\(crawler\)\);$/m);
-    expect(source).toMatch(/^ {4}context\.subscriptions\.push\(registerFetchDailyProblem\(crawler\)\);$/m);
-    expect(source).toMatch(/^ {4}context\.subscriptions\.push\(registerNewProblemFile\(crawler\)\);$/m);
-    expect(source).toMatch(/^ {4}context\.subscriptions\.push\(registerRefreshProblemList\(crawler\)\);$/m);
+    // One over the whole file, under whatever name: under an aliased import none was counted up to BACKLOG P2-330. The names a red run
+    // prints are the class's, as the file spells them
+    const names = made.map((crawler) => crawler.expression.getText());
+    expect(names, `crawlers made in src/extension.ts: ${names.length === 0 ? 'none' : names.join(', ')}`).toHaveLength(1);
+    // And its class named in no other place: a spelling the reading does not follow — a subclass, a new in parentheses — writes it there
+    const elsewhere = classNamedElsewhereIn(extension, made);
+    expect(elsewhere, `LeetCodeCrawler named elsewhere in src/extension.ts: ${elsewhere.join(', ')}`).toEqual([]);
+    // As a shorthand property, as P2-276 held it: under another key the store would be given, and the key not named
+    const shorthand = literalOf(made[0])?.properties.filter(ts.isShorthandPropertyAssignment).map((property) => property.name.text);
+    expect(shorthand, `the shorthand properties of the literal: ${shorthand?.join(', ')}`).toContain('listStore');
+    expect(extension.text).toMatch(/^ {4}context\.subscriptions\.push\(registerFetchProblem\(crawler\)\);$/m);
+    expect(extension.text).toMatch(/^ {4}context\.subscriptions\.push\(registerFetchDailyProblem\(crawler\)\);$/m);
+    expect(extension.text).toMatch(/^ {4}context\.subscriptions\.push\(registerNewProblemFile\(crawler\)\);$/m);
+    expect(extension.text).toMatch(/^ {4}context\.subscriptions\.push\(registerRefreshProblemList\(crawler\)\);$/m);
   });
 });
 
@@ -405,16 +415,128 @@ describe('the status-bar item', () => {
   });
 });
 
+/**
+ * The `new` expressions of the crawler's class inside `within` (BACKLOG P2-330), whatever name the class goes by in `source`: its own, as
+ * `import { LeetCodeCrawler } from './leetcodeCrawler'` binds it; an alias's, `LeetCodeCrawler as Crawler`; through a name bound to the
+ * module, `crawlerModule.LeetCodeCrawler` (`import * as crawlerModule`, `import crawlerModule = require`); a name a declaration gives it,
+ * `const Spare = LeetCodeCrawler`, and a name given to that. Up to P2-330 both specs of the literal read the text `LeetCodeCrawler` alone:
+ * a crawler made under another name was counted by neither, and a second one, with a cache of its own, passed both. Not followed: a
+ * subclass, the class under parentheses or a non-null assertion, `Reflect.construct`, a name bound to the module by a declaration, the module
+ * reached by `import()` or `require()`, and a name bound to the class by anything but a declaration whose initializer is one of its names —
+ * each writes the class's name somewhere else, which the first spec refuses (`classNamedElsewhereIn`) —; not closed at all: the class
+ * reached without its name being written, and a crawler another module makes and `activate` is given. A name is read without its scope:
+ * one shadowed in a function is taken for the class's.
+ */
+function crawlersMadeIn(source: ts.SourceFile, within: ts.Node): ts.NewExpression[] {
+  /** Names the class is bound to. */
+  const classes = new Set<string>();
+  /** Names bound to the module the class is declared in. */
+  const modules = new Set<string>();
+  /** Of each declaration that gives one name another: the two, for the class may be reached through a chain of them. */
+  const renamings: [name: string, from: string][] = [];
+  const isCrawlerModule = (node: ts.Node | undefined): node is ts.StringLiteral =>
+    node !== undefined && ts.isStringLiteral(node) && node.text === './leetcodeCrawler';
+  const bind = (node: ts.Node): void => {
+    if (ts.isImportDeclaration(node) && isCrawlerModule(node.moduleSpecifier)) {
+      const bindings = node.importClause?.namedBindings;
+      if (bindings !== undefined && ts.isNamedImports(bindings)) {
+        for (const specifier of bindings.elements) {
+          if ((specifier.propertyName ?? specifier.name).text === 'LeetCodeCrawler') {
+            classes.add(specifier.name.text);
+          }
+        }
+      } else if (bindings !== undefined) {
+        modules.add(bindings.name.text);
+      }
+    } else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)
+      && isCrawlerModule(node.moduleReference.expression)) {
+      modules.add(node.name.text);
+    } else if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer !== undefined
+      && ts.isIdentifier(node.initializer)) {
+      renamings.push([node.name.text, node.initializer.text]);
+    }
+    ts.forEachChild(node, bind);
+  };
+  bind(source);
+  // A renaming gives the class its name where the name it renames is the class's: as far as such a chain goes
+  for (let renamed = true; renamed; ) {
+    renamed = false;
+    for (const [name, from] of renamings) {
+      if (classes.has(from) && !classes.has(name)) {
+        classes.add(name);
+        renamed = true;
+      }
+    }
+  }
+  const made: ts.NewExpression[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isNewExpression(node)) {
+      const name = node.expression;
+      const isClass = ts.isIdentifier(name) && classes.has(name.text);
+      const inModule = ts.isPropertyAccessExpression(name) && ts.isIdentifier(name.expression) && modules.has(name.expression.text)
+        && name.name.text === 'LeetCodeCrawler';
+      if (isClass || inModule) {
+        made.push(node);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(within);
+  return made;
+}
+
+/**
+ * Where else `source` names the crawler's class (BACKLOG P2-330): every `LeetCodeCrawler` identifier outside the imports and outside the
+ * `new` expressions `made`, by its parent and its line. A spelling `crawlersMadeIn` does not follow writes the name there — a subclass, `new
+ * (LeetCodeCrawler)(…)`, `Reflect.construct(LeetCodeCrawler, …)`, a module name bound by a declaration —, and the file has need of the name
+ * in the import and in the one `new` alone. A type annotation naming the class is refused too: the file has needed none.
+ */
+function classNamedElsewhereIn(source: ts.SourceFile, made: ts.NewExpression[]): string[] {
+  const counted = new Set<ts.Node>(made.map((crawler) => crawler.expression));
+  const elsewhere: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (counted.has(node)) {
+      return;
+    }
+    if (ts.isIdentifier(node) && node.text === 'LeetCodeCrawler' && !ts.isImportSpecifier(node.parent)) {
+      elsewhere.push(`${ts.SyntaxKind[node.parent.kind]} on line ${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}`);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return elsewhere;
+}
+
+/** The literal a crawler is made with, where the first argument of the `new` is one. */
+function literalOf(made: ts.NewExpression): ts.ObjectLiteralExpression | undefined {
+  const options = made.arguments?.[0];
+  return options !== undefined && ts.isObjectLiteralExpression(options) ? options : undefined;
+}
+
+/** What the literal a crawler is made with gives — the name, for a shorthand property; the value, for a property assignment — and nothing where there is no literal. */
+function givenIn(made: ts.NewExpression): string[] {
+  const given: string[] = [];
+  for (const property of literalOf(made)?.properties ?? []) {
+    if (ts.isShorthandPropertyAssignment(property)) {
+      given.push(property.name.text);
+    } else if (ts.isPropertyAssignment(property)) {
+      given.push(property.initializer.getText());
+    }
+  }
+  return given;
+}
+
 // BACKLOG P2-50. The spec of `leetcode.keepExamples` pinned the crawler's literal whole (up to P2-276), so every new setting changed that line,
 // two lanes conflicted on it, and a hand that resolves the conflict can drop a reader in the source and in the spec alike — green, and the setting
 // then does nothing. This one is not written out: every reader of a setting that `src/extension.ts` exports — an exported function with no
 // parameters whose written return type is a `boolean` or a `number`, a declaration or a `const` arrow, read from the source with the
-// TypeScript compiler — must be what a property of the `new LeetCodeCrawler({ … })` literal of `activate` is given. An exported function
-// with no parameters and no written return type is refused: the spec could not tell whether it reads a setting.
+// TypeScript compiler — must be what a property of the literal of a crawler `activate` makes is given, the crawler under whatever name
+// its class goes by (`crawlersMadeIn`, BACKLOG P2-330). An exported function with no parameters and no written return type is refused: the
+// spec could not tell whether it reads a setting.
 describe("the readers of settings in the crawler's literal", () => {
   /**
    * The exported readers of settings of `text`; the exported functions with no parameters whose return type is not written; and what the
-   * properties of the `new LeetCodeCrawler({ … })` literals inside `activate` are given — the name, for a shorthand property.
+   * properties of the literals `activate` makes the crawler with are given (`crawlersMadeIn` finds them, `givenIn` reads them).
    */
   function readersAndLiteral(text: string): { readers: string[]; unwritten: string[]; given: string[] } {
     const source = ts.createSourceFile('extension.ts', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
@@ -422,21 +544,6 @@ describe("the readers of settings in the crawler's literal", () => {
     const unwritten: string[] = [];
     const given: string[] = [];
     const exported = (node: ts.Node): boolean => (ts.getCombinedModifierFlags(node as ts.Declaration) & ts.ModifierFlags.Export) !== 0;
-    const visitLiteral = (node: ts.Node): void => {
-      if (ts.isNewExpression(node) && node.expression.getText() === 'LeetCodeCrawler') {
-        const options = node.arguments?.[0];
-        if (options !== undefined && ts.isObjectLiteralExpression(options)) {
-          for (const property of options.properties) {
-            if (ts.isShorthandPropertyAssignment(property)) {
-              given.push(property.name.text);
-            } else if (ts.isPropertyAssignment(property)) {
-              given.push(property.initializer.getText());
-            }
-          }
-        }
-      }
-      ts.forEachChild(node, visitLiteral);
-    };
     /** A function exported under `name`: a reader, one whose type is not written, or neither. */
     const sort = (name: string, fn: ts.SignatureDeclaration): void => {
       if (fn.parameters.length !== 0 || name === 'activate' || name === 'deactivate') {
@@ -452,7 +559,9 @@ describe("the readers of settings in the crawler's literal", () => {
       if (ts.isFunctionDeclaration(statement) && statement.name !== undefined && exported(statement)) {
         sort(statement.name.text, statement);
         if (statement.name.text === 'activate') {
-          visitLiteral(statement);
+          for (const made of crawlersMadeIn(source, statement)) {
+            given.push(...givenIn(made));
+          }
         }
       } else if (ts.isVariableStatement(statement) && exported(statement)) {
         for (const declaration of statement.declarationList.declarations) {
@@ -466,13 +575,17 @@ describe("the readers of settings in the crawler's literal", () => {
     return { readers, unwritten, given };
   }
 
-  // The spec's reader, on texts of its own: what it counts as a reader, and what as given to the crawler
+  // The spec's reader, on texts of its own: what it counts as a reader, and what as given to the crawler. A text that makes the
+  // crawler imports the class as `src/extension.ts` does, for the crawler is found by the name the import binds (`crawlersMadeIn`):
+  // without it the others would be red, and the row of a crawler made outside `activate` would pass for want of a crawler
+  /** `text`, preceded by the import of the crawler's class as `src/extension.ts` has it. */
+  const importing = (text: string): string => `import { LeetCodeCrawler } from './leetcodeCrawler';\n${text}`;
   it.each([
-    ['a reader of a boolean, given', 'export function a(): boolean { return true; }\nexport function activate() { new LeetCodeCrawler({ a }); }', ['a'], [], ['a']],
-    ['a reader of a number, given under another key', 'export function n(): number { return 1; }\nexport function activate() { new LeetCodeCrawler({ ttl: n }); }', ['n'], [], ['n']],
+    ['a reader of a boolean, given', importing('export function a(): boolean { return true; }\nexport function activate() { new LeetCodeCrawler({ a }); }'), ['a'], [], ['a']],
+    ['a reader of a number, given under another key', importing('export function n(): number { return 1; }\nexport function activate() { new LeetCodeCrawler({ ttl: n }); }'), ['n'], [], ['n']],
     [
       'a reader given under the key of another: the other is not given',
-      'export function a(): boolean { return true; }\nexport function b(): boolean { return true; }\nexport function activate() { new LeetCodeCrawler({ a, b: a }); }',
+      importing('export function a(): boolean { return true; }\nexport function b(): boolean { return true; }\nexport function activate() { new LeetCodeCrawler({ a, b: a }); }'),
       ['a', 'b'],
       [],
       ['a', 'a'],
@@ -481,12 +594,19 @@ describe("the readers of settings in the crawler's literal", () => {
     ['no written return type', 'export function a() { return true; }\nexport const b = () => 1;\nexport function activate() {}', [], ['a', 'b'], []],
     [
       'no reader: not exported, takes a parameter, returns another type',
-      'function a(): boolean { return true; }\nexport function b(x: number): boolean { return x > 0; }\nexport function c(): string { return ""; }\nexport function activate() { new LeetCodeCrawler({}); }',
+      importing('function a(): boolean { return true; }\nexport function b(x: number): boolean { return x > 0; }\nexport function c(): string { return ""; }\nexport function activate() { new LeetCodeCrawler({}); }'),
       [],
       [],
       [],
     ],
-    ['a crawler made outside activate gives nothing', 'export function a(): boolean { return true; }\nconst c = new LeetCodeCrawler({ a });\nexport function activate() {}', ['a'], [], []],
+    ['a crawler made outside activate gives nothing', importing('export function a(): boolean { return true; }\nconst c = new LeetCodeCrawler({ a });\nexport function activate() {}'), ['a'], [], []],
+    [
+      "the crawler under an aliased import, made under a name a declaration gives the class: its literal is read (BACKLOG P2-330)",
+      "import { LeetCodeCrawler as Crawler } from './leetcodeCrawler';\nconst Spare = Crawler;\nexport function a(): boolean { return true; }\nexport function activate() { new Spare({ a }); }",
+      ['a'],
+      [],
+      ['a'],
+    ],
   ] as const)('%s', (_, text, readers, unwritten, given) => {
     expect(readersAndLiteral(text)).toEqual({ readers, unwritten, given });
   });
@@ -498,5 +618,93 @@ describe("the readers of settings in the crawler's literal", () => {
     expect(readers).toEqual(expect.arrayContaining(['keepExamples', 'showHeader']));
     expect(unwritten).toEqual([]);
     expect(readers.filter((reader) => !given.includes(reader))).toEqual([]);
+  });
+});
+
+// BACKLOG P2-330. The specs of the crawler's literal found it by the text `LeetCodeCrawler`, and a crawler made under another name — an
+// aliased import's — was counted by neither: a second one, with a cache of its own, passed both. `crawlersMadeIn` follows the class's names,
+// the Done when's second road, and both specs read the literal through it; `classNamedElsewhereIn` refuses the name wherever a spelling the
+// reading does not follow would write it. These are the two readers on texts of their own; that `src/extension.ts` makes one crawler under
+// whatever name and names the class nowhere else is the spec of `leetcode.keepExamples` above.
+describe("the crawler's literal under whatever name its class goes by (BACKLOG P2-330)", () => {
+  /** The `new` expressions of the crawler's class in `text`, as they are written. */
+  const madeIn = (text: string): string[] => {
+    const source = ts.createSourceFile('extension.ts', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+
+    return crawlersMadeIn(source, source).map((made) => made.getText(source));
+  };
+
+  it.each([
+    ['under its own name', "import { LeetCodeCrawler } from './leetcodeCrawler';\nnew LeetCodeCrawler({});", ['new LeetCodeCrawler({})']],
+    ['under an aliased import', "import { LeetCodeCrawler as Crawler } from './leetcodeCrawler';\nnew Crawler({});", ['new Crawler({})']],
+    [
+      'through a namespace import, and through import … = require',
+      "import * as crawlerModule from './leetcodeCrawler';\nimport required = require('./leetcodeCrawler');\nnew crawlerModule.LeetCodeCrawler({});\nnew required.LeetCodeCrawler({});",
+      ['new crawlerModule.LeetCodeCrawler({})', 'new required.LeetCodeCrawler({})'],
+    ],
+    [
+      'under a name a declaration gives the class',
+      "import { LeetCodeCrawler } from './leetcodeCrawler';\nconst Spare = LeetCodeCrawler;\nnew Spare({});",
+      ['new Spare({})'],
+    ],
+    [
+      'under a name given to a name that is given the class later in the text: read at the second pass',
+      "import { LeetCodeCrawler } from './leetcodeCrawler';\nexport function activate() { const Spare = First; return new Spare({}); }\nconst First = LeetCodeCrawler;",
+      ['new Spare({})'],
+    ],
+    [
+      'twice, under two names',
+      "import { LeetCodeCrawler, LeetCodeCrawler as Crawler } from './leetcodeCrawler';\nnew LeetCodeCrawler({ a });\nnew Crawler({ b });",
+      ['new LeetCodeCrawler({ a })', 'new Crawler({ b })'],
+    ],
+    [
+      'nowhere: a class of that name from another module, a name a call gives and the module reached by require are not its',
+      "import { LeetCodeCrawler } from './other';\nconst Spare = getClass();\nconst required = require('./leetcodeCrawler');\nnew LeetCodeCrawler({});\nnew Spare({});\nnew required.LeetCodeCrawler({});",
+      [],
+    ],
+  ] as const)('the crawler is found %s', (_, text, made) => {
+    expect(madeIn(text)).toEqual(made);
+  });
+
+  /** Where else `text` names the class: outside the imports and outside the crawlers found in it. */
+  const namedElsewhereIn = (text: string): string[] => {
+    const source = ts.createSourceFile('extension.ts', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+
+    return classNamedElsewhereIn(source, crawlersMadeIn(source, source));
+  };
+
+  it.each([
+    [
+      'nowhere else by the import and the crawlers: an aliased import, a namespace import, a name a declaration gives the class',
+      "import { LeetCodeCrawler as Crawler } from './leetcodeCrawler';\nimport * as crawlerModule from './leetcodeCrawler';\nconst Spare = Crawler;\nnew Spare({});\nnew crawlerModule.LeetCodeCrawler({});",
+      [],
+    ],
+    [
+      'by a subclass',
+      "import { LeetCodeCrawler } from './leetcodeCrawler';\nclass Spare extends LeetCodeCrawler {}\nnew Spare({});",
+      ['ExpressionWithTypeArguments on line 2'],
+    ],
+    [
+      'by a new in parentheses, and by a new under a non-null assertion',
+      "import { LeetCodeCrawler } from './leetcodeCrawler';\nnew (LeetCodeCrawler)({});\nnew LeetCodeCrawler!({});",
+      ['ParenthesizedExpression on line 2', 'NonNullExpression on line 3'],
+    ],
+    [
+      'by Reflect.construct',
+      "import { LeetCodeCrawler } from './leetcodeCrawler';\nReflect.construct(LeetCodeCrawler, [{}]);",
+      ['CallExpression on line 2'],
+    ],
+    [
+      'through a module name a declaration gives, through a name taken from the module, and through the module reached by require',
+      "import * as crawlerModule from './leetcodeCrawler';\nconst m = crawlerModule;\nnew m.LeetCodeCrawler({});\nconst C = crawlerModule.LeetCodeCrawler;\nnew C({});\nconst required = require('./leetcodeCrawler');\nnew required.LeetCodeCrawler({});",
+      ['PropertyAccessExpression on line 3', 'PropertyAccessExpression on line 4', 'PropertyAccessExpression on line 7'],
+    ],
+    [
+      'by a type annotation, which src/extension.ts has needed none of',
+      "import { LeetCodeCrawler } from './leetcodeCrawler';\nlet crawler: LeetCodeCrawler;",
+      ['TypeReference on line 2'],
+    ],
+  ] as const)('the class is named %s', (_, text, elsewhere) => {
+    expect(namedElsewhereIn(text)).toEqual(elsewhere);
   });
 });

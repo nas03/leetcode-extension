@@ -1,9 +1,10 @@
 // The disk behind three of the seam's deps (src/problemFile.ts, BACKLOG P1-9c, P2-33): what is at a problem's path
-// already, how a new file is written and how an empty one is filled, so that nothing is written over. No `vscode` here — Node's file system
+// already, how a new file is written and how an empty one is filled, so that nothing is written over — and, since BACKLOG P2-331, a file's
+// real path, by which the command tells an open document from the file it looks for (src/newFile.ts). No `vscode` here — Node's file system
 // only — so that a unit spec runs it against a real folder. Of the seam's module it takes the type `PathKind` and `hasCode`, which reads
 // the code of Node's errors (BACKLOG P2-34).
 import { constants } from 'fs';
-import { mkdir, open, stat, writeFile } from 'fs/promises';
+import { mkdir, open, realpath, stat, writeFile } from 'fs/promises';
 import { hasCode } from './problemFile';
 import type { PathKind } from './problemFile';
 import { dirname } from 'path';
@@ -43,6 +44,20 @@ export async function fillEmptyFile(path: string, content: string): Promise<void
     await handle.writeFile(content, 'utf8');
   } finally {
     await handle.close();
+  }
+}
+
+/**
+ * The real path of the file at `path`: every link on the way followed, and every name as the disk keeps it. Two spellings of one
+ * file — a folder named through a link to it, or in another case on a disk that ignores case — give one answer (BACKLOG P2-331).
+ * Where Node cannot read it — nothing at the path, a folder on the way that is a regular file — `path` is given back as it is
+ * spelled, whatever the error: a comparison made with it is not to fail on a path that is no file.
+ */
+export async function realPath(path: string): Promise<string> {
+  try {
+    return await realpath(path);
+  } catch {
+    return path;
   }
 }
 

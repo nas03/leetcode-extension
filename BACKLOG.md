@@ -12945,6 +12945,16 @@ whether that or this item's refusal is the road for the three commands is for th
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-423 · A file with content, open with unsaved edits through another spelling of its folder: the command opens a second, clean document `S`
+**Why:** Found by P2-331. For an empty file the command finds the document open with unsaved edits by the file's real path and shows that
+document. A file with content — `whatIsAt` answering `file` — is shown by the command's own path still, no document remembered: opened by
+its real path and looked for through a link to its folder, it is, as P2-331 measured for the empty file with the showing alone, a second
+document in VS Code, clean, in front of the one with the edits. [read from the code: the same `openFile`, no document kept] Not measured
+for a file with content, nor whether a save of either of two documents of one file meets VS Code's "file is newer" conflict.
+**Done when:** a suite spec opens a file with content and unsaved edits through one spelling of its folder, runs the command with the other
+and states what is shown; a human decides whether the open document is the one shown, as for the empty file (P2-331), or the path's own;
+`npm run check` and `npm run test:ext` exit 0.
+
 ### [ ] P2-411 · No captured lookup names a problem whose title gives not its slug `S`
 **Needs human:** a capture, which the loop cannot make (rule 9).
 **Why:** Review of P2-31a. The six specs it added to `src/test/unit/daily.test.ts` hold the guard to `live-daily.json`, whose problem
@@ -14523,19 +14533,72 @@ spec's, by the value given. `npm run check` exit 0 (2109); `npm run test:ext` ex
 reverted: `listStore: undefined` in the literal; a second `new LeetCodeCrawler({})` in `activate`. Review (loop-reviewer): CHANGES_REQUIRED
 for this record alone; should-fix not taken: the count reads the raw source, so a comment naming the call is red, not green (2026-12-02). Follow-up: P2-330
 
-### [ ] P2-330 · An aliased import of the crawler escapes the specs of its literal `S`
+### [x] P2-330 · An aliased import of the crawler escapes the specs of its literal `S`
 **Why:** Review of P2-276. `src/test/unit/settings.test.ts` finds the crawler `activate` makes by the text `LeetCodeCrawler` — the one-crawler
 count by `new LeetCodeCrawler(`, P2-50's reader by `getText() === 'LeetCodeCrawler'`. `import { LeetCodeCrawler as Crawler }` and
 `new Crawler({ … })` would pass both with no reader given, and no crawler counted.
 **Done when:** the specs refuse an aliased import of `LeetCodeCrawler` in `src/extension.ts` (or follow the alias); a mutant with one is red;
 `npm run check` exits 0.
+**Done:** this commit — followed, the Done when's second road, and what the reading does not follow refused. Read first, on the tree as it
+stood: the Why's own mutant — the import aliased, the one crawler made under it, every reader given — was red already, by the count (`expected
+[] to have a length of 1 but got +0`) and by P2-50's; what passed was a second crawler under the alias, `40 passed`. Now both specs of the
+literal in `src/test/unit/settings.test.ts` find the crawler by `crawlersMadeIn`, a reader of the file's syntax: every `new` of the class under
+a name the file binds it — its own; an aliased import's; a namespace's (`crawlerModule.LeetCodeCrawler`, by `import * as` and by `import … =
+require`); a name a declaration gives it, through a chain read to its end. The first spec holds one crawler over the whole file, the count's
+message naming them; `listStore` a shorthand property of its literal, as P2-276 held it (`literalOf`; P2-50's reader reads what a literal gives
+through `givenIn`, the code it had by its own); and the class named nowhere else (`classNamedElsewhereIn`) — a spelling the reading does not
+follow writes the name somewhere else: a subclass, `new (LeetCodeCrawler)(…)`, `Reflect.construct`, a module name bound by a declaration, the
+module reached by `import()` or `require()`. Not closed at all: the class reached without its name being written, a crawler another module
+makes and hands to `activate`, and scopes — a name shadowed in a function is taken for the class's. A type annotation naming the class is
+refused too: the file has needed none. Mutants of `src/extension.ts`, each restored, on the committed spec (54 in the file): a second crawler
+under an aliased import red by the count, 1 (`crawlers made in src/extension.ts: LeetCodeCrawler, Crawler: … got 2`); the same through a
+namespace import red by the count; in parentheses (`new (LeetCodeCrawler)({})`) and through a subclass red by the name elsewhere — the first
+was green, 47 of 47, before the review's fix —; the one crawler under an aliased import green, 54, and through a namespace import green, 54:
+the specs follow them, none edited for the alias; behind the alias an empty literal red twice (the shorthand; P2-50's five readers), and the
+store under another key (`store: listStore`) red by the shorthand alone; a comment naming the call green — the regexes counted it. Mutants of
+the readers, each red and restored: the text `LeetCodeCrawler` alone (the reading before), 8; an aliased import not followed, 3; a
+declaration's name not followed, 3, and read in one pass, 1 — the row of a name given the class later in the text —; `import … = require` not
+followed, 1; the name flagged nowhere, 5; the crawlers found not left out of the name search, 2. P2-50's five rows that make a crawler now
+import the class as the file does (`importing`). `npm run check` exit 0 (3667); `npm run test:ext` exit 0 (349 + 1, 5 pending). 286 raw lines
+in the spec for an `S`. Review (loop-reviewer): APPROVE, no must-fix; four should-fix taken — `listStore` had lost "shorthand"; the names not
+followed were more than the doc said, and each passed green: closed by the name elsewhere; the chain row was read in one pass; a comment said
+"prove nothing" where two rows would be red —; and one kept out of this record: that a shadowed name is red where wrong, for it can be green.
+Follow-ups: none (2026-12-03)
 
-### [ ] P2-331 · Another spelling of a dirty empty file's path is filled under its edits `S`
+### [x] P2-331 · Another spelling of a dirty empty file's path is filled under its edits `S`
 **Why:** Review of P2-271. `hasUnsavedEdits` (`src/newFile.ts`) compares `Uri.file(path).toString()` exactly: a folder named through a
 symlink (`/var/…` against `/private/var/…`) or in another case on a case-insensitive disk does not match the open document, and the empty
 file is filled under its unsaved edits as before P2-271.
 **Done when:** the comparison follows the file's real path (`realpath`) or a human decides exact spelling is enough; a suite spec opens the
 document by one spelling and runs the command with the other; `npm run check` and `npm run test:ext` exit 0.
+**Done:** this commit — the comparison follows the file's real path, and the document found is the one shown. `realPath`
+(`src/problemFileDisk.ts`) is Node's `fs.promises.realpath`, the path as spelled where Node cannot read it; `dirtyDocumentAt`
+(`src/newFile.ts`) compares it for the command's path and for each dirty document of a file, and the document found is kept for
+`openFile`, which shows it by its own URI. [executed 2026-12-03, macOS arm64, VS Code 1.149.0] Read first, on the untouched tree: the
+suite's two specs red at `requests` — LeetCode asked, the file filled under the edits —, each way round. With the comparison alone they
+were red once more: VS Code makes a document of each spelling of a file's path, and shown by the command's the file opened a second
+time — clean, empty, the active editor — while the dirty one stayed in `textDocuments`; hence the second half. Two suite specs in
+`src/test/suite/newFile.test.ts`: a folder and a link to it beside (a junction on Windows), the document opened through one and the
+command's path spelled through the other, each way round; nothing fetched or written, one document of the file among all that are open —
+the one with the edits —, the editor in front that one, the message of an existing file. Four unit specs of `realPath` in
+`src/test/unit/problemFileDisk.test.ts`: a link followed; the disk's own case (on a disk that ignores it, APFS and NTFS; on Linux the other
+case is no file, and the path comes back as spelled); the path as spelled where nothing is at it, and where a folder on the way is a
+regular file. [executed, Node v24.18.0, APFS] `fs.promises.realpath` gives `…/Real/LeetCode/Mixed.py` for `…/link/leetcode/mixed.py`;
+`fs.realpathSync` follows the link and keeps the case as typed. Mutants, each restored, on the committed specs: of `src/newFile.ts`, only
+the command's path resolved, 3 red (P2-271's own too: the temporary folder is `/var` to VS Code and `/private/var` to the disk); only the
+document's, 3 red; the file shown by the command's path alone, 2 red, two documents of the file, `[solution, '']` for `[solution]`; of
+`realPath`, as spelled, 2 red; `fs.realpathSync`, 1, the case; `ENOENT` alone, 1; no fallback, 2. Held by no spec, and redundant today, is
+that a document of another scheme than `file` is left out: its path comes back from `realPath` as spelled and is no file's, so the guard
+saves those look-ups alone. Not in the suite: the other case, for a Linux runner keeps it; `realPath`'s spec holds it where the disk ignores
+it. GOTCHAS.md: a bullet before its last; `claudeMd.test.ts`'s floor stays at 38 here, as core's INFRA-191 makes it 39 on its branch: 40 is
+the integrator's line once both land. On the final tree `npm run check` exit 0 (3671) and `npm run test:ext` exit 0 (351 + 1, 5 pending;
+354 + 1 with 2 pending before a comment's rewording — the pending are the window's focus); the floor run before it, exit 0 (353 + 1, 3
+pending). Not run: Windows, Linux — CI's two jobs are the first to run the suite's two rows there: a junction, and the
+drive letter, which VS Code's `fsPath` gives in lower case and a setting may spell in upper; expected to match, for the promise `realpath`
+gave the disk's own case here [not run on Windows]. README: no line needed, for it says the file open with unsaved edits is opened as it is,
+which holds now however the folder is spelled. Review (loop-reviewer, foreground: 5.7 min / 92.0k tokens / 19 tool uses; it ran check, no
+extension run, no mutant): APPROVE, no must-fix; three should-fix taken — a comment said the two specs above compared by spelling where one
+did; the drive letter above; the scheme guard, said redundant —. Follow-up: P2-423 (2026-12-03). 211 raw lines in 8 files for an `S`.
 
 ### [x] P2-51 · A problem LeetCode titles with an empty string gets a header that starts with a blank line `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** write the header without a title line when LeetCode's title is empty (no refusal).
