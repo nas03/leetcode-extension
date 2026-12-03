@@ -7798,15 +7798,43 @@ written. [executed] Five mutants, each red: expired entries evicted before a set
 tests), `npm run test:ext` exit 0 (292 passing, VS Code 1.148.0) (2026-12-02). Review (loop-reviewer): CHANGES_REQUIRED for this record alone;
 its should-fix taken — the name, not `.clearCache(` alone, is looked for —, and the exact text of `deactivate` is deliberate, said in the spec.
 
-### [ ] P2-71 · The first spec of `uncommentClassDefinitions` stays green while the class is still a comment `S`
+### [x] P2-71 · The first spec of `uncommentClassDefinitions` stays green while the class is still a comment `S`
 **Why:** Found by a mutation while building P1-1c. `uncomments class definitions in the returned snippet`
 (`src/test/unit/leetcodeCrawler.network.test.ts`) asserts `toContain('class TreeNode:')`, which the commented line `# class TreeNode:` of
 LeetCode's starter satisfies. With `uncommentClassDefinitions` never called, that spec passed; two others went red — the runnable code of a tree
 problem, and since P1-1c the spec over every row of the table.
 **Done when:** the spec asserts what only the uncommented starter meets — `toContain('\nclass TreeNode:')`, or the text of
 `uncommentClassDefinitions(treeSnippet)` — and a run with the call left out turns it red.
+**Done:** this commit — the spec `uncomments class definitions in the returned snippet` (`src/test/unit/leetcodeCrawler.network.test.ts`)
+holds the starter to nine lines written out: the definition comment kept, `class TreeNode:` uncommented with its five lines, the rest as
+LeetCode sent it; the two `toContain`s are gone. The fixture's claim is an assertion of its own: the second line of `treeSnippet` is
+`# class TreeNode:`, so the nine are not LeetCode's. [executed 2026-12-03, macOS arm64] The Why, once more before the change: with the
+crawler's call left out (`processedCode` the starter as sent, in `src/leetcodeCrawler.ts`) the old spec passed and the two the Why names
+went red. After it, on the final spec, the same mutant turns it red with them, 3 of the file's 328, the table's diff starting at `class
+TreeNode:`. [executed, a second mutant] the fixture's class uncommented whole beside the call left out: the nine lines are then the
+starter's own, read by a throwaway `it` that passed, so the table would pass; the fixture's assertion alone is red, `expected
+'class TreeNode:' to be '# class TreeNode:'`. [read, the review's] `toBe(uncommentClassDefinitions(treeSnippet))` in place of the nine
+lines would be green under the first mutant whenever the function is the identity too: the two defects mask each other at this seam.
+No source changed: no CHANGELOG entry, and README and CLAUDE.md name none of it. Gate on the committed tree: check 3590 in 55; ext on
+VS Code 1.149.0 342 passing, 4 pending, then 1 passing, exit 0. 52 raw lines over two files (the spec's 22, BACKLOG's 30), for an `S`.
+**Notes:** The same defect in the function's own second spec is P2-414, filed below.
+**Review:** loop-reviewer, foreground (3.7 min / 86.8k tokens / 40 tool uses): CHANGES_REQUIRED on the record's placeholders alone, filled
+once the final gate had run; three should-fix, all taken: the gate in the record; the comment on the fixture's assertion, worded to the
+claim it makes; the nine lines kept against `toBe(uncommentClassDefinitions(treeSnippet))`, the reason above. Its follow-ups: P2-414's
+Done when asks for its fixture's claim too; the item is named in the lane's handoff for the integrator. No second pass.
 
-### [ ] P2-72 · A Pandas problem made runnable gets an import it does not need, and never a call `S`
+### [ ] P2-414 · The second spec of `uncommentClassDefinitions` stays green while the ListNode's lines are still comments `S`
+**Why:** Found while doing P2-71, the same defect one file over: `uncomments the ListNode block and stops at the first non-comment line`
+(`src/test/unit/text/python.test.ts`) asserts `toContain('class ListNode:')` and `toContain('        self.next = next')`, and LeetCode's
+commented starter satisfies both — `# class ListNode:` holds the first, and `#         self.next = next` the second, its nine spaces
+holding the eight. [executed 2026-12-03, macOS arm64] With the function's step for a class's indented lines made never to match
+(`/^# {4}/` read as `/^NEVER/`), that spec passed with `#     def __init__…` and `#         self.next = next` still comments, while 36
+other specs of the file went red. [read] The first is caught by the spec's own `not.toMatch(/^#\s*class/m)`, the second by nothing in it.
+**Done when:** the spec asserts what only the uncommented starter meets — the lines of `uncommentClassDefinitions(listSnippet)` by
+`toEqual`, as the spec above it does for the tree, with the fixture's claim asserted too, the second line of `listSnippet` being
+`# class ListNode:` (the review of P2-71) —, and a run with that step left out turns it red.
+
+### [!] P2-72 · A Pandas problem made runnable gets an import it does not need, and never a call `S`
 **Why:** Decision left by P1-1c. `isPython` (`src/text/languages.ts`) is true for Pandas, so with `leetcode.makeRunnable` on, a Pandas starter
 gets `from typing import *` above a starter that names nothing of `typing`'s, `pass` in its empty body and no main block: `sampleCalls` makes a
 call of a method alone, and a Pandas starter's `def` stands in no class (`src/text/runnable.ts`). Pinned as it is at the end of
@@ -7815,6 +7843,49 @@ call of a method alone, and a Pandas starter's `def` stands in no class (`src/te
 needs what a table's input becomes in Python, a `DataFrame` LeetCode does not write; README's row of the setting says which.
 **Note (from P2-60, 2026-12-02):** reachable at `auto` since P2-60 — a `.py` file gets a problem LeetCode offers in Pandas alone in Pandas —, and no
 longer by the setting alone. Whether `LeetCode: Run Examples` and `LeetCode: Debug Examples` take such a file was not looked at.
+**Notes (2026-12-03, the text lane):** needs human: the Done when is a decision, so no code changed. The behaviour is pinned by the
+crawler's KNOWN QUIRK spec; the facts around it by two more, true under every way but the second — `sampleCalls` giving no call for
+either captured Pandas problem (`capturedInputs.test.ts`), and Python's readings of the twelve (`capturedStarters.test.ts`).
+[executed 2026-12-03, macOS arm64, Python 3.10.20, vitest 5.1.2; throwaway specs since removed] (1) Nothing of it is Pandas' alone.
+Of the twelve captured Python starters — ten of Python3, two in Pandas — no word outside its comments is a name `typing` exports, by
+`dir(typing)` of that Python (171 names, `cast` among them; a control starter naming `List`, `Optional` and `cast` is read so). The
+Python3 ones annotate with builtins and the classes of the starter's own (`list[int]`, `TreeNode | None`), the Pandas ones with
+`pd.DataFrame` alone: the import is as little needed above a Python3 starter made runnable. The fixture's starters name `List` and
+`Optional` (`src/test/unit/fixtures.ts`), as README's demo shows. A Python3 design problem made runnable gets no main block either
+(`capturedInputs.test.ts`, LRU Cache). (2) What each way gives a file. Left out of the setting: the starter as LeetCode sent it —
+`uncommentClassDefinitions` changes nothing in it, and the LF step is `runnableStarter`'s —, whose empty body Python refuses:
+`IndentationError: expected an indented block after function definition on line 3` of the starter alone, for each of the two, as it
+refuses a Python3 starter's with the setting off. As now: `from typing import *`, `pass` in the body, no main block, and Python
+accepts the file. (3) The Note's question: `LeetCode: Run Examples` and `LeetCode: Debug Examples` take such a file — both read
+`document.languageId`, and a `.py` file is `python` [read: `src/runExamples.ts`, `src/debugExamples.ts`, `PYTHON`'s
+`editorLanguages`] —; what `exampleCases` then makes of a Pandas problem is not read: no capture holds its `metaData` or its
+`exampleTestcases` — the two Pandas captures hold neither, and the eleven `live-examples-*.json` are of other problems [read
+2026-12-03].
+The loop's recommendation: as now — the first half of the title is not Pandas' (1), and the first way hands users a file Python refuses
+(2). Under it README's row of `leetcode.makeRunnable` says that a Pandas starter is made runnable too and what such a file gets, and so
+does `package.json`'s description of the setting, which names Python3 alone too; a bullet under CHANGELOG `[Unreleased]` with them; the
+pinned spec's `KNOWN QUIRK` says decided. No source changes.
+Under "left out": the crawler makes Python3's starter alone runnable; the KNOWN QUIRK spec flips on purpose; and what says a Pandas
+starter is made runnable follows the build — CLAUDE.md's Layout row of `src/leetcodeCrawler.ts`, and the specs of
+`capturedInputs.test.ts` and `capturedStarters.test.ts`, which read `isPython` and call the twelve "the starter the crawler makes
+runnable". README's row and `package.json`'s description name Python3 alone already.
+Under "its examples become calls": a feature of its own, to split — a description's tables read into `pd.DataFrame(…)`, and for Run
+Examples the `metaData` and test cases of a Pandas problem —, on captures yet to be taken (a human's, rule 9).
+A third way the Done when does not name, for a human to weigh: the typing import above a starter that names a name of `typing`'s
+alone. Under it no captured starter gets the import, Python3's neither, and README's demo keeps it because the fixture's starter names
+`List`, as no captured one does. What flips, as far as read: the KNOWN QUIRK spec, the three rows of `MADE_RUNNABLE`
+(`capturedStarters.test.ts`), the LRU Cache spec's first lines (`capturedInputs.test.ts`), README's sentence that the import "stands
+above it".
+Gate on this tree: check 3590 in 55; the extension suite not run again — no file it loads changed, and the baseline's run on the same
+code passed (342 passing, 4 pending, then 1 passing, exit 0). 45 raw lines over one file, BACKLOG alone, for an `S`.
+**Review:** loop-reviewer, foreground (15.5 min / 138.9k tokens / 66 tool uses; it ran check itself): APPROVE, no must-fix; seven
+should-fix, all taken — the opening's "pinned on every side, so no code changed" a non sequitur, as only the KNOWN QUIRK spec pins
+what a way changes; under "left out" the twelve "become ten" was wrong for `capturedStarters.test.ts`, whose readings read
+`runnableCode` and stay true; "line 3" is the starter's; the pointer P2-59 was of the language slugs; `package.json`'s description
+of the setting and a CHANGELOG bullet under "as now"; the third way's cost; how (1) was read, which ran `dir(typing)` after. Its
+reading of `MADE_RUNNABLE` was one row short: all three name no name of `typing`'s, by reading. No second pass.
+**Blocked:** a human's decision — the loop recommends "as now"; unblocked when a human decides.
+**Attempts:** 0
 
 ### [x] P2-75 · The README shows no file in a language other than Python3 `S`
 **Why:** Filed by P1-1d. Since it, `Fetch LeetCode Problem` writes a problem in the comments of another language, and the README says so in words

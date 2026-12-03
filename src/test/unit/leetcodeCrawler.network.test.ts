@@ -292,6 +292,9 @@ describe('fetchProblem', () => {
     expect(body.variables.titleSlug).toBe('two-sum');
   });
 
+  // BACKLOG P2-71. What only the uncommented starter meets, line for line. LeetCode's starter holds the class as a comment,
+  // `# class TreeNode:`, which `toContain('class TreeNode:')` was satisfied by: this spec stayed green with `uncommentClassDefinitions`
+  // never called, and two others alone went red
   it('uncomments class definitions in the returned snippet', async () => {
     post.mockResolvedValue(
       graphqlResponse({
@@ -308,8 +311,23 @@ describe('fetchProblem', () => {
 
     const problem = await new LeetCodeCrawler().fetchProblem(94, 'Binary Tree Inorder Traversal', 'binary-tree-inorder-traversal');
 
-    expect(problem.codeSnippet).toContain('class TreeNode:');
-    expect(problem.codeSnippet).toContain('# Definition for a binary tree node.');
+    // The fixture's claim: LeetCode ships the class as a comment, so the table's second line, `class TreeNode:`, is not the
+    // starter's `# class TreeNode:`
+    expect(treeSnippet.split('\n')[1]).toBe('# class TreeNode:');
+    // The starter as `uncommentClassDefinitions` writes it (src/test/unit/text/python.test.ts) and nothing else: the definition
+    // comment kept, the class uncommented, the rest as LeetCode sent it — `leetcode.makeRunnable` is off, so no import and no
+    // main block are added
+    expect(problem.codeSnippet.split('\n')).toEqual([
+      '# Definition for a binary tree node.',
+      'class TreeNode:',
+      '    def __init__(self, val=0, left=None, right=None):',
+      '        self.val = val',
+      '        self.left = left',
+      '        self.right = right',
+      'class Solution:',
+      '    def inorderTraversal(self, root: Optional[TreeNode]) -> List[int]:',
+      '        ',
+    ]);
     expect(problem.problemNumber).toBe(94);
   });
 
