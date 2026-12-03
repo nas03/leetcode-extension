@@ -13247,7 +13247,7 @@ it; not run. The floor run gives its version and is not on this road.
 looks for the folder of that version alone and asks the service for nothing where it is there (its `else if (inputVersion)`); a spec tries it
 without a VS Code, and that branch is pinned to the library's source; INFRA-20a's record and the helper's doc comment say the road is closed.
 
-### [!] INFRA-180 · The rename into place on a cold cache of the `windows` job: its first result is a human's to read `S`
+### [x] INFRA-180 · The rename into place on a cold cache of the `windows` job: its first result is a human's to read `S`
 **Why:** INFRA-20a moves an install into place by one rename and removes a folder without the mark before it, one try each (`intoPlace`,
 `src/test/vscodeDownload.ts`). On Windows the rename of a folder just written can fail for a moment — `EPERM` or `EBUSY` while another program
 holds a file of it open, as an antivirus does [as remembered, not run] —; nothing was run on Windows (the user has no machine, and CI's job
@@ -13256,6 +13256,13 @@ holds a file of it open, as an antivirus does [as remembered, not run] —; noth
 rename by `EPERM` or `EBUSY` — a bounded retry of the rename and of the removal is built, a spec for each, and the launcher's message names
 what is left.
 **Blocked:** a human's push and reading of that run — unblocked when its log is in this record. **Attempts:** 0 — nothing was built.
+**Done (read by the integrator, 2026-12-03 — the user asked the integrator to read waiting runs for them):** green, nothing built. CI run
+47095637443 (`autonomy` @ `229eaeb`), job `windows`: `Cache not found for input keys: vscode-test-Windows-1.149.0` at 11:25:54; the launcher
+downloaded 379.09 MB into `D:\a\…\.vscode-test\download-7760-i7T2PD\…` by 11:26:23, and `Extension tests on VS Code 1.149.0 (v24.22.3).` was
+printed at 11:26:29 — the rename into place and the removal before it passed, no `EPERM` or `EBUSY` of theirs in the log (the `EBUSY` lines
+there are the suite's own temporary folders, INFRA-211). `Whether the VS Code build is complete` read `is-complete` and the build was saved
+(`vscode-test-Windows-1.149.0`, 370.43 MiB); run 47098417779 restored it, its save skipped by `cache-hit`. One cold run: an antivirus's
+hold on another day is not excluded, and a red there reopens this item.
 
 ### [x] INFRA-195 · The launcher's three staging specs read `os.tmpdir()` as the library does: on Windows that is the machine's temporary folder, not the run's own `S`
 **Why:** INFRA-20b's specs in `src/test/unit/vscodeDownload.test.ts` — `the library stages its archive in a temporary folder of the run's
