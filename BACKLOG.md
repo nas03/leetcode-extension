@@ -7891,6 +7891,54 @@ misleads the next loop, as README's three places did (P2-308).
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-189 · Older readers match a literal space: a README sentence wrapped elsewhere is red as stating no number `S`
+**Why:** The review of INFRA-40. `delay` ("A search starts (\d+) ms after you stop typing"), `hours`, `minutes`, `download`,
+`requestTimeout`, `runLimit`, `retryAfter`, `worstRateLimitWait` and `reportedAfter` are written with a space between their words. The README
+wraps its lines at about 120 characters: a line break put before the `ms` of that sentence [executed 2026-12-03, macOS arm64] turns three
+specs red: the reader with `a number stated where /A search starts (\d+) ms after you stop typing/g reads one: expected 0 to be greater
+than 0`, and the catch-all with `README.md:810 states "50` followed by a line break — its own `\s+` reads the break and no reader's match does.
+`limit` (`at\s+most`), and in one place each `firstRetryWait` and `rateLimitWait`, read a line break, and the three of INFRA-40 do; the rest do
+not. A red is loud, not a pass: the item is small.
+**Done when:** every reader's pattern reads the whitespace between its words as `\s+`, or the item says why one does not; a line break put before
+one number of each reader leaves the spec file green.
+**Notes:** Found by the review of INFRA-40, out of its Done when. No product code.
+
+### [ ] INFRA-188 · A number in a unit the list does not have — `characters`, `requests` — is nobody's outside one phrasing: a human's call `S`
+**Why:** The review of INFRA-40. The catch-all of INFRA-41 lists every number the README states with one of `UNITS` — the search's and the
+seconds —, and each must lie in a reader's match or in `NO_CODE`. "At most 50 characters" it does not see, so `hintWidth` is `unlisted`, and a
+second phrasing of the width — "rows of 50 characters", "50-character rows" —, or any number in characters, requests or results anywhere in
+the README, is nobody's: INFRA-176's hole, and here by the list's own choice. CLAUDE.md's Gotcha of the README says: "a number with another
+unit — "10 results", "42 requests" — is read by nothing".
+**Done when:** a human decides whether `characters` joins `UNITS` — then `hintWidth` drops `unlisted`, and a row of the table of forms reads
+"50 characters" and "50-character" —, or that those units stay out; either way the Gotcha says so, beside INFRA-176's hole.
+**Notes:** Found by the review of INFRA-40, out of its Done when. With `characters` in the list, every number in characters the README states
+needs a reader: the decision is a human's.
+
+### [ ] INFRA-187 · `readBy` takes a word `NUMBER_WORDS` lacks as `NaN`, and a reader of one place passes its one-number check on it `S`
+**Why:** The review of INFRA-40 asked that its record carry what the final spec prints under a mutant. With the README's "ten minutes" made
+"eleven minutes" its reader `downloadDeadline` failed at its second check — `one millisecond before the README's minutes, its download being
+over: expected 'pending' to be 'resolved'` — where the code's deadline of ten minutes has it fail at its first: with "11 minutes" in digits,
+`two milliseconds before the README's minutes: expected 'rejected' to be 'pending'` [executed 2026-12-03, macOS arm64, each a run]. The table
+stops at `ten`: `NUMBER_WORDS.get('eleven')` is `undefined` and `Number('eleven')` is `NaN`, and `readBy` passes — one place, one value as `String`
+writes it —, so the download is given `NaN` milliseconds and the fake clock is advanced by none. INFRA-117's record says that a word the table
+lacks "is red by the reader's one-number check": so it is where the reader reads the word in more than one place and another place is a number
+(`retries`: `one number where the README states NaN; 2; 2; 2`), and not where the place is one.
+**Done when:** `readBy` refuses a number that is not one — `NaN` — in a message that names the word and the phrasing, and a spec of it is red for
+a word the table lacks in one place and for digits that are none, and green for each word of the table and for digits. The readers that read a
+word: the four of INFRA-117, `aboutAMinute`, and `downloadDeadline` of INFRA-40.
+**Notes:** Red either way today, so no change to the README passes; the message is what is wrong. No product code.
+
+### [ ] INFRA-186 · README's "Debug Examples" says nothing of what it writes to disk: its kept folder, and nothing beside the solution `S`
+**Why:** The review of INFRA-74. README's "Run Examples" says: "A script of the extension is written to a folder of its own in the system's temporary
+folder and removed after: nothing is written into your project — the runner has Python write no bytecode, so no `__pycache__` folder is left beside
+your solution." Its "Debug Examples" says of neither: it says the command runs "the same script", and that nothing goes into `.vscode/launch.json`.
+The script's folder, `<tmp>/leetcode-debug-*`, stays until the next run of the command or the deactivation of the extension (CLAUDE.md's Layout,
+`src/debugExamples.ts`); what is left beside the solution is the same script's doing, measured under a plain `python3` alone (INFRA-74's record).
+**Done when:** README's "Debug Examples" says where its script is written and how long it stays, and what is left beside the solution, in words a
+human ratifies: the second as the same script's doing, with what is not measured said or left out; or a human says the second waits for a real
+debugpy session, and the first alone is written. A README sentence changed is checked by `src/test/unit/readme.test.ts` as far as it reads it.
+**Notes:** Found by the review of INFRA-74, out of its Done when ("the two places"). No product code.
+
 ### [ ] INFRA-178 · The catch-all runs the function the `it` of a reader was given, not the spec the runner holds: a reader's spec marked `.skip` or `.todo` passes as one a title leaves out `S`
 **Why:** The review of INFRA-115. vitest 5.1.2 keeps the function of a spec in a WeakMap of the runner's own, and wraps it when it runs it
 — a timeout, the wait for async expects —; the catch-all of INFRA-41 runs `specOf(reader)`, the function the loop of
@@ -8552,7 +8600,7 @@ strips the two itself, and the item's "skipped, not green" is met by the simulat
 (loop-reviewer): APPROVE, the deviation judged right; should-fix taken (the control's own 10 s, the specs' 30 s, the run with the variable
 recorded, the guard against a folder with a `__pycache__`) (2026-12-02)
 
-### [ ] INFRA-74 · Debug Examples is said to leave no `__pycache__` folder beside the solution on the strength of the shared script: no run under a real debugger holds it `S`
+### [x] INFRA-74 · Debug Examples is said to leave no `__pycache__` folder beside the solution on the strength of the shared script: no run under a real debugger holds it `S`
 **Why:** The review of INFRA-72: the bullet under "Fixed" in CHANGELOG and a clause of CLAUDE.md's Layout say it of both commands; it was measured
 for Run Examples alone, whose suite starts a real `python3` — `debugExamples.test.ts` fakes `startDebugging`. Read, not run: debugpy runs the
 same script, and `debugConfiguration` gives the interpreter no flag and no variable but `PYTHONIOENCODING`.
@@ -8583,6 +8631,28 @@ beside which a plain import writes bytecode, and writes here what the folder hel
 road, to decide: (b), and the by-hand run with it where the human has the Python extension — a word of what the folder held makes the clause
 a measurement, not a reading. **Attempts:** 0 — nothing was built: the blocker is a human's decision and a network outside the loop's.
 **Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** the second way: the record says why no real debugpy session runs here — the Python extension is not in the suite's profile, and debugpy is not fetched (rule 9) —, and the two places say "the same script" where they name both commands. Ready.
+**Done (2026-12-03; the second way, the Decision above):** no real debugpy session runs here, and nothing is fetched to start one (rule 9). The
+suite's profile has no Python extension, which contributes the debugger type `debugpy`, and `debugExamples.test.ts` holds it ("the default finds
+no Python extension in the test profile, which has none"): its specs fake `startDebugging`, and the file starts no interpreter. debugpy's
+adapter, which a spec could start itself, is not in the suite's `python3` (the Read above). New, and measured: the runner started as
+`debugConfiguration` has VS Code start it, its `program`, its `args` (none), its `cwd` and its `env` read from the function, under a plain
+`python3`, on a solution beside which a plain import had just written `__pycache__`, leaves `runner.py` and `solution.py` alone and puts the
+report on the error output. The spec of INFRA-72 is a row of a table of two now, Run Examples's start the other, its assertions as they were
+(`STARTS`, `holdsFolderAfter`, in `src/test/unit/text/pythonReads.test.ts`). [executed, macOS arm64, Python 3.10.20] Mutants: the runner's
+line off (`sys.dont_write_bytecode = False`) red in both rows, the listing holding `__pycache__`; the Debug Examples start given the report as
+an argument, red in its row alone, the error output empty. That the script is the same is the suite's to hold: the script the seam writes is
+`runnerScript(cases, file)`, and the configuration is held whole (`debugExamples.test.ts`, `src/test/unit/debugConfiguration.test.ts`). Not
+measured: what debugpy's own start of the interpreter and of the script leaves beside the solution, in a session by hand or where debugpy is
+installed for the suite's `python3`, here or in CI. The two places: the clause of CLAUDE.md's Layout says what was measured for which command,
+and that Debug Examples runs the same script; the bullet of 1.0.5 stands in a published section, which the loop does not edit (rule 3), so one
+under `## [Unreleased]` says that, and that Debug Examples runs the same script. CLAUDE.md's Testing bullet counts the unit spec's two rows. A
+limit: the row follows the configuration's `cwd` and `env` and would not see a change of them, absolute paths and an environment that already
+holds `PYTHONIOENCODING`; they are `debugConfiguration.test.ts`'s to hold. 93 raw lines for an `S`. Gate on the final tree: check 3591 in 55;
+ext 342 passing, 4 pending, then 1 passing, exit 0 (346 passing, none pending, on the tree before the review's wording; the pending differ from
+run to run, which specs were pending not read); `npx vsce ls` the six. Review (loop-reviewer, foreground: 4.0 min / 90.1k tokens / 41 tool
+uses): APPROVE, no must-fix; three should-fix, all taken (the subject of CLAUDE.md's clause; the words "the same script" in the CHANGELOG's
+bullet; the spec's staged comment, the older wording); four follow-ups: one filed in the lane's inbox (INFRA-186), one the limit above, two
+the human's bullet in the memory (the by-hand debugpy run; whether CI's `python3` has debugpy).
 
 ### [x] INFRA-75 · README's "nothing is written into your project" against an interpreter whose start-up writes into the project: a virtual environment kept inside it `S`
 **Why:** The review of INFRA-72. The runner sets `sys.dont_write_bytecode` in `load()`, after the interpreter's start-up and the script's own
@@ -9826,7 +9896,7 @@ Size: 249 raw lines — BACKLOG.md 110 (this record, the heading, INFRA-70, INFR
 178 as the cut-off iteration left them (`S` was the estimate, and held for those); the resumed one added the sentence in the message and its record.
 Follow-ups: INFRA-70, INFRA-71; INFRA-72, which is not this item's (the red `npm run test:ext` above).
 
-### [ ] INFRA-40 · Three more numbers of the README are the code's, and the README's for none: 10000, 50 characters, ten minutes `S`
+### [x] INFRA-40 · Three more numbers of the README are the code's, and the README's for none: 10000, 50 characters, ten minutes `S`
 **Why:** Found while doing INFRA-35, which listed every line of the README that states a number (`git grep -n -i -E
 "most|hours|minutes|[0-9][0-9][0-9][0-9]" -- README.md`). Three more are the code's, and no spec reads any of them from the README: the
 Troubleshooting row of `LeetCode says it lists` says "this version of the extension reads (10000)" — `PROBLEM_LIST_MAX`,
@@ -9840,6 +9910,37 @@ the most is read whole, and one it counts above is refused at its first page; a 
 one row; a download that ends before the deadline resolves and one that does not rejects (`downloadVSCode`, on a download of the test's
 own) — each seen red on its number changed in the README alone and in the code alone. The third is written in words, "ten": the README
 writes the digits, or the reader has a table of the words.
+**Done:** this commit — three readers more in `READERS` (`src/test/unit/readme.test.ts`), each `unlisted`: `listMax` reads "(10000)" in the
+Troubleshooting row of `LeetCode says it lists` and holds `PROBLEM_LIST_MAX` both ways: a list LeetCode counts at exactly that many comes back
+whole (`leetCodeListing(count)`, a LeetCode of the spec's own, paging `count` problems), and one it counts above is refused at its first page,
+one page asked for, with the row's message; `hintWidth` reads "at most 50 characters" in its two places and holds `ROW_WIDTH` through
+`hintRows`: a hint as wide is one row, one character more is wrapped at its space, a word one wider is cut to the width, a shorter one is one
+row; `downloadDeadline` reads "ten minutes" — the table of words has had `ten` since INFRA-70, so the README keeps its word — and holds the
+module's default deadline through `downloadVSCode` under the fake clock, on a folder and an emitter of the spec's own: a download that ends
+one millisecond short resolves, and one still going at the deadline fails with its message. The deadline itself was nobody's before: the
+Why's "each is held to the code by a spec that states its number by hand" was true of the first two alone — `vscodeDownload.test.ts` tries
+deadlines of its own and holds the probe's `DOWNLOAD_DEADLINE` to the module's constant. README's Contributing sentence names the three
+without their digits; CLAUDE.md's Gotcha and the CHANGELOG say the same. Mutants [executed 2026-12-03, macOS arm64, `npm test --
+src/test/unit/readme.test.ts`, one a run, each restored from the index after, the six on the final spec]: the README alone — (9000), 49
+characters in both places, "nine minutes": `listMax` `promise resolved "[ { questionId: '1', …(4) }, …(9000) ]" instead of rejecting`,
+`hintWidth` `expected [ Array(1) ] to deeply equal [ …(2) ]`, `downloadDeadline` `the download had not failed at the README's minutes:
+expected 'pending' to be 'rejected'`; (11000), 51 characters, "11 minutes" in digits: `LeetCode says it lists 11000 problems, more than
+the 10000 …`, `expected [ …(2) ] to deeply equal [ Array(1) ]`, `two milliseconds before the README's minutes: expected 'rejected' to be
+'pending'`; the code alone — `PROBLEM_LIST_MAX` at 90 pages, `ROW_WIDTH` 49, `downloadDeadlineMs` 540_000: `LeetCode says it lists 10000
+problems, more than the 9000 …`, `expected [ …(2) ] to deeply equal [ Array(1) ]`, `two milliseconds before the README's minutes: expected
+'rejected' to be 'pending'`; at 110 pages, 51 and 660_000: `promise resolved "[ …(10000) ]" instead of rejecting`, `expected [
+Array(1) ] to deeply equal [ …(2) ]`, `the download had not failed at the README's minutes: expected 'pending' to be 'rejected'`. In the
+first four the INFRA-115 spec is red too: it runs their bodies. The cut of a long word slicing `ROW_WIDTH + 1` — the reviewer's, by reading:
+57 passed before the assertion it asked for, `hintWidth` red after it; two README lines broken inside `hintWidth`'s and `downloadDeadline`'s
+phrases: 57 passed, the three patterns reading `\s+`. "Eleven minutes" is no mutant of this item: INFRA-187. Size: 205 raw lines for an `S`, 37
+of them the three items filed in the lane's inbox. Gate: `npm run check` 3594 in 55; `npm run test:ext` on VS Code 1.149.0 342 passing, 4
+pending, then 1 passing, exit 0 — before the review and after it. Review (loop-reviewer, foreground, 7.6 min / 133.5k tokens / 36 tool
+uses; it ran check itself and no mutant): APPROVE, no must-fix; three should-fix, all taken — a mutant's message to be the final spec's
+own, for the one recorded was another number's — "eleven" is no word of the table; the "held by hand" of the Why, true of two numbers
+alone; and the cut of a long word held to the width too. Its three follow-ups are INFRA-187, INFRA-188 and INFRA-189 in the lane's inbox,
+the first from the mutant it asked to see again. Beyond the Done when, to ratify: `listMax` asks one page of the list above the most and
+reads nothing of the row's "No list was kept"; `downloadDeadline` leaves the probe's constant to `vscodeDownload.test.ts`, as its Done
+when names `downloadVSCode` alone. Not run: the floor suite (no file the suite loads changed), CI.
 
 ### [ ] INFRA-39 · No spec of the tree asks VS Code what it shows of the search's fallback: the README's two examples are pinned by hand `S`
 **Why:** Found in the review of INFRA-34a. README's row for "841. Keys" says that VS Code hides a line of the fallback unless it matches what was

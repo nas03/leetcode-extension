@@ -111,6 +111,17 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- A unit spec reads three numbers more of the README and holds each to the code: the most problems this version reads — a list of
+  exactly that many comes back whole, and one LeetCode counts above is refused at its first page —, the width of a row of a hint and
+  how long the download of VS Code may take — a row of a cut word and a download that ends one millisecond short included. Before, two
+  of the numbers were held by specs that state them by hand and the third by no spec, and the README's numbers were nobody's (BACKLOG
+  INFRA-40). No change to the extension's behaviour.
+- `LeetCode: Debug Examples` runs the same script as `LeetCode: Run Examples`. The claim of 1.0.5, that both commands leave no `__pycache__`
+  folder beside your solution, was measured for Run Examples alone: a unit spec now starts that script as Debug Examples's configuration has
+  VS Code start it — no argument, in the folder of the solution, with its environment — under a plain `python3`, beside a solution a plain
+  import had just written bytecode for, and holds that the folder is left there too. The test profile has no Python extension, so no real
+  debugpy session runs in the suite: what one leaves beside the solution is still not measured (BACKLOG INFRA-74). No change to the
+  extension's behaviour.
 - The unit spec that lists every number the README states with a unit runs a reader's spec itself when the runner has not run it
   before: run alone by its title, under `.only`, in a shuffled order or with a reader's spec declared after it, it was red on every
   number it lists, each with its reader named. A reader with no spec in the file is named. No change to the extension's behaviour

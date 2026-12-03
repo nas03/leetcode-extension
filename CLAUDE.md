@@ -218,7 +218,10 @@ src/text/runnerScript.ts  runnerScript(cases, solutionPath): the Python of the r
                         LeetCode's prelude of names (P2-99: as remembered, not captured — the names of `sortedcontainers` too when the interpreter can
                         import the package, else a `NameError` for one of them ends with `pip install sortedcontainers`, P2-111; `bisect` the module),
                         PASS/FAIL per example and the count to the file of argv[1], else stderr (pure; P1-11d); `load()` sets `sys.dont_write_bytecode` first, so
-                        no `__pycache__` folder is left beside the solution where Python writes bytecode — Debug Examples runs the same script (INFRA-72);
+                        no `__pycache__` folder is left beside the solution where Python writes bytecode (INFRA-72) — measured for Run Examples, whose suite starts
+                        a real `python3`; Debug Examples runs the same script, and `pythonReads.test.ts` starts it as its configuration has VS Code start
+                        it, under a plain `python3`, with the same result; what a real debugpy session leaves is not measured, for none starts in the
+                        suite (INFRA-74);
                         the report's file is opened with `errors="backslashreplace"`: a line holding a lone surrogate — in what came back, in what was
                         expected, in the last line of a traceback — is written by its code and the examples after it run, where before the run's thread
                         ended at it (P2-196, run by `src/test/unit/text/pythonReads.test.ts`);
@@ -449,8 +452,9 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   (`extensionTestsEnv`), and the suite fails a run on any other VS Code.
 - A spec that holds what a run of Python left beside a solution starts Python with `PYTHONDONTWRITEBYTECODE` and
   `PYTHONPYCACHEPREFIX` out of its environment, whatever the extension host or the vitest worker was started with (INFRA-72): two of
-  `src/test/suite/runExamples.test.ts` (`bytecodeByDefault`, which puts each back as it was) and one of
-  `src/test/unit/text/pythonReads.test.ts`, which skips itself where a plain `import` writes no bytecode either. [executed
+  `src/test/suite/runExamples.test.ts` (`bytecodeByDefault`, which puts each back as it was) and the two rows of
+  `src/test/unit/text/pythonReads.test.ts` — the runner started as each command starts it; under Debug Examples a plain `python3` stands in
+  for the debugger's interpreter (INFRA-74) —, which skip themselves where a plain `import` writes no bytecode either. [executed
   2026-12-01, macOS arm64, VS Code 1.148.0] With `PYTHONDONTWRITEBYTECODE=1` before `npm run test:ext` the two of the suite were green on a
   tree whose runner wrote the folder, and red once the wrapper was in.
 - `src/test/unit/text/python.test.ts` has a real `python3` read the docstring `formatProblemContent` writes, where the machine has one
@@ -888,7 +892,14 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   words to the code: the waits before the first retry and before the second ("half a second to a second", then "one to two seconds"; `half`
   is a number word) to `BACKOFF_BASE_MS` through `retryDelayMs`, and how many times a request is sent again ("twice at most", with "the two
   retries", "two times more" and "those two retries" in one reader; "three answers" in another) to `MAX_RETRIES` through the tries of a
-  request under the fake clock (`triesOf`). A reader is one thing since INFRA-71 (`READERS` in the spec: its
+  request under the fake clock (`triesOf`). Since INFRA-40 three readers more, each `unlisted`, hold numbers the README states with no
+  unit, with a unit the list does not have and in words: the most problems this version reads ("(10000)" in the Troubleshooting row of
+  `LeetCode says it lists`; `PROBLEM_LIST_MAX`: a list of exactly that many comes back whole, one LeetCode counts above is refused at
+  its first page), the width of a row of a hint ("at most 50 characters", in two places; `ROW_WIDTH` through `hintRows`) and how long
+  the download of VS Code is given ("ten minutes"; `downloadDeadlineMs` through `downloadVSCode` under the fake clock, with a folder
+  and an emitter of the spec's own — the default folder is the system's temporary folder, where the deadline would remove the archive
+  a run beside it has staged; the probe's `DOWNLOAD_DEADLINE` is held to the same constant by `vscodeDownload.test.ts`). A reader is
+  one thing since INFRA-71 (`READERS` in the spec: its
   pattern and the spec that
   holds the code to what it reads, the specs run from the table), and a number is read only from what a reader's spec
   read in the run — a pattern alone counted before —: a spec deleted, or one that no longer reads its number, leaves

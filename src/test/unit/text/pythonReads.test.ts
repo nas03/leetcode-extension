@@ -192,9 +192,27 @@ describe.skipIf(!hasPython3)('a real python3 reads what pythonLiteral writes (P2
 // BACKLOG INFRA-72. README says that nothing is written into the project; importing the file is where an interpreter that writes bytecode put a __pycache__ folder
 // beside it. The two variables named below have an interpreter write none, or write it elsewhere than beside a file it imports: the control and the runner both start
 // without them, whatever this process was given. The control imports the file as Python does when nothing is set — where even that writes none, the line of the
-// runner could be dropped and the spec would pass, so there it says so by skipping itself
-describe.skipIf(!hasPython3)('the runner writes nothing beside the solution (INFRA-72)', () => {
-  it('where the interpreter writes bytecode: no __pycache__ folder is left beside the solution', ({ skip }) => {
+// runner could be dropped and the spec would pass, so there it says so by skipping itself.
+// BACKLOG INFRA-74. The runner is started as each command starts it, each start read from the command's own code. Run Examples gives the report's file as the
+// argument (src/runExamples.ts). Debug Examples gives VS Code the fields of a configuration (src/text/debugConfiguration.ts): the script with no argument, in
+// the folder of the solution, so the report is the error output. There a plain `python3` stands in for the interpreter the debugger would start: the suite's
+// profile has no Python extension, so no debugpy session starts here, and what a real one leaves beside the solution is not measured
+
+/** How a command starts the runner in `folder`, where the solution is `solution.py` and the report's file is `report`: what `python3` is given, the folder it starts in, what is added to its environment, and whether the report is read from its file or from the error output. */
+type Start = (folder: string, report: string) => { command: string[]; cwd: string; env: NodeJS.ProcessEnv; reportIsFile: boolean };
+
+/** The two starts, by their titles. */
+const STARTS: readonly [string, Start][] = [
+  ['Run Examples, with the report\'s file as the argument', (folder, report) => ({ command: [join(folder, 'runner.py'), report], cwd: folder, env: {}, reportIsFile: true })],
+  ['Debug Examples, from the fields of its configuration, with no argument', (folder) => {
+    const configuration = debugConfiguration('debugpy', 'answer', join(folder, 'runner.py'), join(folder, 'solution.py'));
+    return { command: [configuration.program, ...configuration.args], cwd: configuration.cwd, env: configuration.env, reportIsFile: false };
+  }],
+];
+
+describe.skipIf(!hasPython3)('the runner writes nothing beside the solution, started as each command starts it (INFRA-72, INFRA-74)', () => {
+  /** The control of the folder, then the runner started by `start`, and the folder held after it. */
+  function holdsFolderAfter(start: Start, skip: () => void): void {
     const env: NodeJS.ProcessEnv = { ...process.env, PYTHONIOENCODING: 'utf-8' };
     ['PYTHONDONTWRITEBYTECODE', 'PYTHONPYCACHEPREFIX'].forEach((name) => { delete env[name]; });
     const folder = mkdtempSync(join(tmpdir(), 'leetcode-python-bytecode-'));
@@ -214,12 +232,20 @@ describe.skipIf(!hasPython3)('the runner writes nothing beside the solution (INF
       rmSync(cache, { recursive: true, force: true });
       const cases: RunnableCases = { kind: 'cases', method: 'answer', returns: 'value', examples: [{ arguments: [], expected: pythonLiteral(number('42')) }] };
       writeFileSync(join(folder, 'runner.py'), runnerScript(cases, solution));
-      const run = spawnSync('python3', [join(folder, 'runner.py'), report], { cwd: folder, encoding: 'utf8', timeout: 20_000, env });
-      expect([run.status, run.stderr], run.stdout).toEqual([0, '']);
-      expect(readFileSync(report, 'utf8').split('\n')).toEqual(['PASS example 1', '1/1 examples passed', '']);
-      expect(readdirSync(folder).sort()).toEqual(['report.txt', 'runner.py', 'solution.py']);
+      // The environment is the control's with what the start adds. The report is read from where the start puts it, and the other output is held empty
+      const { command, cwd, env: added, reportIsFile } = start(folder, report);
+      const run = spawnSync('python3', command, { cwd, encoding: 'utf8', timeout: 20_000, env: { ...env, ...added } });
+      expect([run.status, reportIsFile ? run.stderr : run.stdout], reportIsFile ? run.stdout : run.stderr).toEqual([0, '']);
+      const reported = reportIsFile ? readFileSync(report, 'utf8') : run.stderr;
+      expect(reported.split('\n')).toEqual(['PASS example 1', '1/1 examples passed', '']);
+      // The folder holds the solution and the runner alone: no __pycache__, and the report's file only where the start gives one
+      expect(readdirSync(folder).sort()).toEqual(reportIsFile ? ['report.txt', 'runner.py', 'solution.py'] : ['runner.py', 'solution.py']);
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }
-  });
+  }
+
+  for (const [title, start] of STARTS) {
+    it(`started as ${title}: where the interpreter writes bytecode, no __pycache__ folder is left beside the solution`, ({ skip }) => holdsFolderAfter(start, skip));
+  }
 });
