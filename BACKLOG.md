@@ -613,6 +613,17 @@ The extension API has no accept for a QuickPick. [executed 2026-11-29, P0-9b] Wr
 in VS Code 1.74.0 and 1.148.0, and the floor run passes from this worktree again: these 15 specs ran on 1.74.0. Seen once
 after another had ended exited 1, and its output was cut — not the leftover-instance gotcha, since the runs after it
 passed.
+[2026-12-03, P2-25] Of the fifteen, four run on the real list: the rows a search gives — their lines and order alone; the placeholder and
+the two `matchOn*` flags are read on the test's list —, the two of a failed search, each for a `LeetCodeError` alone (P0-9b: the row
+stays listed whatever is typed, and Enter on it shows the cause), and a pick. Enter on a problem row runs there since P1-3 — on a row of
+a search typed with a difficulty prefix — and since P2-25 on a row of a search without one, which VS Code's own filter lists: "sum"
+typed, two rows are listed, the focus is walked to 3Sum, and the workbench's Enter has the fetch asked for that row's number, title and
+slug — the problem then in the document that was active —, on 1.149.0 and on 1.74.0. On the test's list alone remain the other eleven
+— the pause after a keystroke, the stale answers, a close before the search starts, an empty input, Escape and Enter on an empty list,
+and the real crawler's one request —, and P0-9c's three in the same file: with no file open the report, the editor read again after the
+fetch, and a file shown in its place meanwhile. No keystroke was typed into the real list — its `value` is written, and Enter is the
+workbench's command —, and no row was clicked there (BACKLOG P2-429). Of the eleven, an empty input, Escape and Enter on an empty list
+on the real list are BACKLOG P2-449's.
 **Review (loop-reviewer): CHANGES_REQUIRED, fixed.** Must-fix: the failure of the *latest* search — the toast and the
 emptied list — had no spec; two were added, and P0-9b flips them. Taken: the doc of the seam said it resolves when the
 list closes, although a pick's fetch and insert come first; CLAUDE.md keeps its 219 lines (over its own 200-line note
@@ -8297,7 +8308,7 @@ Gotchas; a difference between the two is filed for a human's decision with its r
 **Notes:** LeetCode has not been seen to send `$(` in a hint (three captured, P2-23b's record), so no user is known to meet it. For the
 integrator to route: the list of hints is `src/showHints.ts`, its spec `src/test/suite/showHints.test.ts`.
 
-### [ ] P2-25 · Enter on a problem row, on VS Code's own QuickPick `S`
+### [x] P2-25 · Enter on a problem row, on VS Code's own QuickPick `S`
 **Why:** P0-9b built a way to run the command on the real list (write its `value` to type, read `activeItems` for the listed
 row, `workbench.action.acceptSelectedQuickOpenItem` to press Enter) and used it for the row of a failed search only. That
 Enter on a *problem* row hands the seam that row's number, title and slug is still exercised on the test's list alone (P0-9a,
@@ -8309,6 +8320,31 @@ P0-9a's "Not verified" says what remains.
 Since P1-3 one such spec is there, for a search typed with a difficulty prefix: 'Enter on a row of such a search fetches that problem'
 (`src/test/suite/pickProblem.test.ts`), on 1.148.0 and 1.74.0. Left for this item: the same for a search without the prefix, whose rows
 VS Code filters itself, and P0-9a's "Not verified".
+**Done:** this commit — one spec more in `src/test/suite/pickProblem.test.ts`, in the suite on VS Code's own QuickPick: 'Enter on a row of
+a search without the prefix, among the rows VS Code lists itself, fetches that problem and inserts it into the document'. "sum" is typed
+into the real list over three problems: the search lists Two Sum and 3Sum, their rows unmarked — Keys and Rooms matches nothing —, VS
+Code's own filter lists both rows, and the walk leaves the focus on 3Sum; the workbench's `acceptSelectedQuickOpenItem` then has the fetch
+asked for `[15, '3Sum', '3sum', 'python3']`, and the document that was active holds the problem above its first line. Before it, on the
+real list, the document was read after Enter on a row of a prefixed search alone (P1-3's spec); on a row VS Code's own filter kept listed
+— an unmarked row —, Enter read the fetch alone (P2-56's spec, on one row of a search without the prefix), with the message (P2-295's,
+on a row of a prefixed search once the prefix was typed away) and on a favourite while its search waits (P2-49's), and the document
+nowhere. No source changed; P0-9a's "Not verified" says what remains on the test's list, and three of those — an empty input, Escape and
+Enter on an empty list — are filed as P2-449. The spec is a pin of cover: the pick reads `selectedItems[0]` and asks whether the row is a
+problem's, never whether it is marked, so the road from Enter to the insert is P1-3's, and each mutant of a source below is caught by other specs
+too; what it alone reads is the document after Enter on a row VS Code's filter kept listed, and that the workbench's accept takes the
+focused row of two unmarked ones, in VS Code's own order. [executed 2026-12-03, macOS arm64] Mutants, each restored and each red at the
+assertion named, on 1.149.0: the number the pick hands over made `0`, its title the row's label, its slug another row's — the fetch's,
+with 23, 17 and 15 failing in the suite —; the seam's `editBuilder.insert` left out — the document's, 65 failing, P2-56's spec green
+under it —; in the spec itself the workbench's close in place of Enter — the fetch's, the one failure of its run. Gate, on the final
+tree: `npm run check` 3820 in 60 files; `npm run test:ext` on 1.149.0 372 passing, none pending, then 1 passing; `npm run test:ext:floor`
+on 1.74.0 372 passing, none pending, then 1 passing; exit 0 for both launches of each. Before the review's fixes the floor read 369
+passing and 3 pending — the specs of the focus, a window without the desktop's focus. Not run: the probe, CI, Linux, Windows.
+Review (loop-reviewer): APPROVE WITH FIXES; it ran `npm run check` and one extension run on 1.149.0, and read the rest. No must-fix in the
+code: one in this record's wording, taken — "the fetch and the message" was false for two of the three specs it named (P2-56's reads the
+fetch alone; P2-49's presses Enter on a favourite while its search waits; P2-295's on a row of a prefixed search once the prefix was
+typed away). Four should-fix taken: P0-9a's pointer names the four of the fifteen that run on the real list, with what of the rows is
+read there; it names P0-9c's three; the gate's sentence is no longer broken mid-sentence; the record says the spec is a pin of cover. Its
+two follow-ups are one item, P2-449. The gate ran again on the final tree, after the fixes: the numbers above. (2026-12-03)
 
 ### [ ] P2-429 · A click on the row of a failed search, on VS Code's own QuickPick `S`
 **Why:** Since BACKLOG P2-424 Enter on that row closes the list and shows the cause, and the row's label names Enter. Every spec presses Enter
@@ -8321,6 +8357,18 @@ on the row and the cause shown, on the newest VS Code and on the floor; if a cli
 click does, and "a click … was not pressed" is gone from the four places.
 **Notes:** From the review of P2-424's build (2026-12-03, lane search). Filed beside P2-25, whose Enter on a problem row is this click's twin;
 the lane has no inbox, so the integrator adds the id to the search line of `scripts/lanes.conf`.
+
+### [ ] P2-449 · An empty input, Escape and Enter on an empty list, on VS Code's own QuickPick `S`
+**Why:** From the review of P2-25. P0-9a's specs of those three run on the test's list alone (`FakeList`): on VS Code's own list nothing reads
+what the command does once its `value` is cleared, when the workbench closes it, and when the workbench's Enter is pressed with no row —
+P0-9a's "Not verified" counts them among the eleven. The activation spec of `src/test/suite/extension.test.ts` reads that the command
+returns once the workbench closed its list, and nothing of a fetch. The comment above the suite on VS Code's own QuickPick says a row is
+read listed by `activeItems`, "in a list of one row"; the walks read several (`listedLabels`, `listedRound`; BACKLOG P1-3, P2-368).
+**Done when:** in that suite three specs — the text cleared leaves no row, or the favourites, and ends the wait; `closeQuickOpen` has the
+command return with nothing fetched or inserted; the workbench's accept with no row listed has it return with nothing fetched —, each green
+on the newest VS Code and on the floor and red under a mutant of its own; the comment above the suite names the walks.
+**Notes:** From the review of P2-25 (2026-12-03, lane search). Filed beside P2-25 and P2-429: the lane has no inbox, so the integrator adds
+the id to the search line of `scripts/lanes.conf`. A click on a row is P2-429's.
 
 ### [x] P2-8 · "Usually temporary" is claimed for two answers nobody has captured `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** a wording that claims nothing: "Try again later." for both messages; specs and README Troubleshooting follow.
