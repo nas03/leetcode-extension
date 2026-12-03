@@ -1481,21 +1481,26 @@ const builtInBinding = (key) => !!key?.chord && /^built-in extension \S/.test(ke
  * versions the proof came at the first press [executed 2026-12-02, macOS]: no longer wait has been seen. The chord is ended by `resolve`'s Escape: completing it
  * would open a preview. The file is opened by Quick Open, as the notebook is (reachNotebook), and closed after: the probe's own file is
  * active again for the checks — by "View: Revert and Close Editor", which the palette lists first for its title, where for "View: Close
- * Editor" it listed "View: Close All Editor Groups" [executed 2026-12-02, macOS, 1.148.0]; the file is never changed. Until INFRA-112 the instance slept 3 s instead. `wait` is each step's wait for the page.
+ * Editor" it listed "View: Close All Editor Groups" [executed 2026-12-02, macOS, 1.148.0]; the file is never changed. Until INFRA-112 the instance slept 3 s instead. `wait` is each step's wait for the page, the probe's deadline unless
+ * another is given (INFRA-214): this is the first Quick Open of its instance, and with 5 s the probe ended on Windows in CI at
+ * "did not list probe.md first", before any check (run 47114214272, VS Code 1.149.0) — a first search of the folder on a cold
+ * runner taking longer is the likely cause, not proven. A wait that the page meets at once costs nothing more; reachProblems
+ * waits so too. reachNotebook keeps its 5 s: reachAndPress tries it three times, and the notebook was reached so on Windows
+ * (run 46778249713, VS Code 1.148.0) as the first Quick Open of the instance with the extension.
  */
-async function builtInsRegistered(app, { version, deadline = REGISTER_DEADLINE, interval = REGISTER_INTERVAL, wait = 5000 }) {
+async function builtInsRegistered(app, { version, deadline = REGISTER_DEADLINE, interval = REGISTER_INTERVAL, wait = DEADLINE }) {
   await app.press(MAC ? ['cmd', 'p'] : ['ctrl', 'p']);
   if (!(await waitFor(() => app.inPage(QUICK_INPUT_OPEN), wait))) {
-    throw new Error(`Quick Open did not open: VS Code ${version} cannot open ${MARKDOWN}, where the probe sees the keybindings of its built-in extensions registered`);
+    throw new Error(`Quick Open did not open within ${wait} ms: VS Code ${version} cannot open ${MARKDOWN}, where the probe sees the keybindings of its built-in extensions registered`);
   }
   await app.text(MARKDOWN);
   if (!(await waitFor(() => app.inPage(`!!document.querySelector('.quick-input-widget .monaco-list-row.focused')?.textContent.includes(${JSON.stringify(MARKDOWN)})`), wait))) {
     await app.press(['escape']);
-    throw new Error(`Quick Open did not list ${MARKDOWN} first: VS Code ${version} cannot open it, where the probe sees the keybindings of its built-in extensions registered`);
+    throw new Error(`Quick Open did not list ${MARKDOWN} first within ${wait} ms: VS Code ${version} cannot open it, where the probe sees the keybindings of its built-in extensions registered`);
   }
   await app.press(['enter']);
   if (!(await waitFor(() => app.inPage(ACTIVE_TAB(MARKDOWN)), wait))) {
-    throw new Error(`${MARKDOWN} did not become the active tab after Enter in Quick Open`);
+    throw new Error(`${MARKDOWN} did not become the active tab within ${wait} ms after Enter in Quick Open`);
   }
   const inFile = `document.querySelector(${JSON.stringify(FILE_FOCUS_TARGET)})?.focus()`;
   let source = null; // what the log named last, said when the wait is done
@@ -1508,7 +1513,7 @@ async function builtInsRegistered(app, { version, deadline = REGISTER_DEADLINE, 
   });
   await app.runCommand('View: Revert and Close Editor');
   if (!(await waitFor(() => app.inPage(ACTIVE_TAB('probe.txt')), wait))) {
-    throw new Error(`probe.txt is not the active tab after "View: Revert and Close Editor" closed ${MARKDOWN}: the checks would read another file`);
+    throw new Error(`probe.txt is not the active tab within ${wait} ms after "View: Revert and Close Editor" closed ${MARKDOWN}: the checks would read another file`);
   }
   return { presses, source };
 }

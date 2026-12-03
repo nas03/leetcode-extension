@@ -13972,6 +13972,29 @@ wait longer than one press has been seen. Eleven mutants, each red. Not measured
 **Ratified (human, 2026-12-02 — the user asked the integrator to take its recommendation):** the proof is a built-in extension's chord started by cmd+k / ctrl+k in `probe.md`, not a command run to the end: ending `cmd+k v` would open a markdown preview. Merged on `autonomy`; both probes green on macOS after the merge.
 **CI, read 2026-12-02 (run 46825992373, `autonomy` @ 2bd58b9, all five jobs green):** on Linux (Node 22) and Windows the probe printed "ctrl+k in probe.md started the chord of a binding of built-in extension vscode.markdown-language-features at press 1" and "all checks passed"; the chord-mode control names its source "built-in extension vscode.git".
 
+### [x] INFRA-214 · On Windows the probe ends before any check: Quick Open did not list probe.md within 5 s `S`
+**Why:** Read by the integrator from CI run 47114214272 (job `windows`, `autonomy` @ 21e544e, VS Code 1.149.0): the gate and
+`npm run test:ext` passed (371 passing), then `node scripts/test/keybinding.test.js` printed its header at 13:20:56 and at 13:21:05 ended,
+exit 1, with `Error: Quick Open did not list probe.md first: VS Code 1.149.0 cannot open it, where the probe sees the keybindings of its
+built-in extensions registered` at `builtInsRegistered` — before any check. That function waits 5 s for Quick Open's focused row to hold
+`probe.md`; `reachProblems` waits `DEADLINE` (30 s) for the same kind of listing. The probe's Windows pass before (run 46778249713, 1.148.0,
+104 PASS) predates INFRA-112, which added this Quick Open. Likely cause: the first file search of the folder on a cold runner takes longer
+than 5 s — not proven.
+**Done when:** each wait of `builtInsRegistered` for the page is the probe's deadline unless another is given, its errors name the wait in
+ms, a unit spec holds the default on a fake clock (a listing at 20 s waited for; none, an error at 30 s and not sooner), whether
+`reachNotebook` needs the same is judged in the record, the probe passes on macOS, and the record says Windows is CI's to read.
+**Done:** this commit (2026-12-03) — `builtInsRegistered`'s `wait` defaults to `DEADLINE` (it was 5000), and its four errors say `within
+${wait} ms`. `reachNotebook` keeps 5 s, the loop's judgment: `reachAndPress` tries it three times, and the notebook was reached on Windows
+in run 46778249713 as the first Quick Open of the instance with the extension; in the instance without it the markdown file's Quick Open now
+comes first — not measured on Windows with 1.149.0, run 47114214272 having ended before that instance: should its next `windows` job show
+the notebook "not got to" after three attempts, the reach gets the deadline too (the review's follow-up). The spec of INFRA-112 gains the
+fake-clock rows and a row for each message's ms; five mutants each red — the default back to 5000 (the late listing rejected), the default
+doubled (no error at 31 s), the ms dropped from the listing's, the open's and the tab's message. Review (loop-reviewer): approve, no
+must-fix; its should-fix, the two messages unpinned, taken. `npm run check` exit 0 (3699 unit tests). [executed, macOS arm64, VS Code
+1.149.0] the probe: "cmd+k in probe.md started the chord … at press 1", "all checks passed; 2 chord(s) not pressed to the end", 137 PASS, 1
+min 36 s. Not run on Windows (no machine): the next push's `windows` job is the evidence — the line "ctrl+k in probe.md started the chord"
+and no "Quick Open did not list probe.md first within 30000 ms"; were that error to come, the cause is no slow listing.
+
 ### [x] INFRA-111 · On 1.74.0 the focused suggest list is sometimes not reached, and with the extension sometimes gone after the chord `S`
 **Why:** Found in INFRA-28 [executed 2026-12-01, macOS arm64, 1.74.0 with `--floor`, sixteen runs of its logic, five failed]. Twice the list
 was never proved focused in ten `ctrl+space` presses — once in the instance without the extension (all nine checks there failed "VS Code's log
