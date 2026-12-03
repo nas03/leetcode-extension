@@ -258,6 +258,19 @@ written before that day — is this list.
   it; with the focus the window's that key is red —; `this.skip()` after an `await` is a pending spec to mocha 10). Which focus the seam asks
   for is stated without keys by the unit spec with `vscode` mocked (P2-192, Testing). Not measured: the terminal
   and a QuickPick, where the seam's `preserveFocus` (P2-180) is the API's promise alone.
+  [executed 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0, the same on both by the API; BACKLOG P2-191's record; a throwaway
+  spec of the suite since removed] The view that is no text editor was read in four kinds, each opened in the fetch's meanwhile by a
+  command of the workbench's and then the active tab of the file's group: the Settings UI (`workbench.action.openSettings`; its tab's
+  `input` is `undefined`), a Markdown preview (`markdown.showPreview`; a `TabInputWebview`) and an image preview (`vscode.open` on a
+  `.png`; a `TabInputCustom`), with which `activeTextEditor` is `undefined`; and a notebook (`vscode.open` on an `.ipynb`; a
+  `TabInputNotebook`), with which `activeTextEditor` is a cell's editor — a document of the scheme `vscode-notebook-cell`, among
+  `visibleTextEditors`, of no `viewColumn`. In each, the file shown again went in front of its group over the view, the view's tab
+  kept behind it. Keys in a window without the desktop's focus (`vscode.window.state.focused` `false`): on 1.74.0 they reach a text
+  editor that has the focus, and on 1.149.0 none. By keys on 1.74.0 there: a key typed after the problem went into no file over each
+  view as the seam stands, and into the file over the Settings UI and a Markdown preview with `editorShowing` changed by hand to read
+  `tabGroups.activeTabGroup` beside `activeTextEditor` where that is `undefined`. A QuickPick of the suite's own and the terminal
+  (`workbench.action.terminal.focus`) took the keys from no file in front in that window, so the corner of P2-190 is by keys
+  unmeasured on every version: it needs a window with the desktop's focus.
 - A diff editor's sides are editors too [executed 2026-12-01, VS Code 1.74.0 and 1.148.0]: with a diff open, both are among `visibleTextEditors`,
   the modified one is `activeTextEditor`, each has `viewColumn` `undefined` — not its group's —, and the tab is a `TabInputTextDiff`, no
   `TabInputText`. So `editorShowing` inserts into that side since P2-180, up to which `hasTab` alone called the document closed: decided by a
@@ -268,7 +281,16 @@ written before that day — is this list.
   side; the diff's one tab is shown in front of its group again, no second one opens, the side was among `visibleTextEditors` at the command's answer in every run so far and is an
   editor of its own, not the one the command read; the focus follows P2-185's rule by that group — by keys on 1.74.0, by the API's answers on both —
   [executed 2026-12-03, VS Code 1.74.0 and 1.149.0]; a
-  suite spec states it (`openDiffAlone`, that file; two of where keys go are BACKLOG P2-197b's), and a unit describe states the options the seam hands the command (`src/test/unit/fetchAndInsert.test.ts`).
+  suite spec states it (`openDiffAlone`, that file), and since BACKLOG P2-197b two more where a key typed afterwards goes — each skipping itself where keys do not
+  reach the window (P2-377) —, and a unit describe states the options the seam hands the command (`src/test/unit/fetchAndInsert.test.ts`).
+  Of those two, under the seam's two mutants of the focus in its command [executed 2026-12-03, macOS arm64, 1.74.0 and 1.149.0, windows without the desktop's focus, the
+  seam changed by hand]: with the diff shown again in the group that is active, `activeTextEditor` is its side whether or not the focus was asked for — 1.74.0 by a
+  throwaway line under the mutant that never asks, since removed; 1.149.0 by an assert of the spec since removed, which held under the same mutant —, so there the API
+  does not tell the focus. With the focus in another group: kept, `activeTextEditor` stays that group's file (the clean tree, both versions); asked for under the mutant
+  that always asks, on 1.149.0 the diff's side is the active editor — the second spec red by that answer —, and on 1.74.0 `activeTextEditor` stayed the other group's
+  file while the key typed after the problem went into the diff's side (a throwaway line, since removed): there the API does not tell either. And on 1.74.0 the key
+  typed after a re-show that kept the focus reached no file, the one typed before it having reached the other file. So under each mutant a key missed the file it was
+  to go into, and P2-377's skip left the specs pending, not red — red only in a window with the focus (BACKLOG P2-197c, a human's run; the skip's cause, P2-428).
   The file is one on disk: an untitled document's text tab keeps it alive, and closing that tab with its diff open closes the document, the diff's tab left
   [executed the same day, both versions]. For a spec: whether a diff is in front is read from
   `visibleTextEditors`, not from the tab model — on 1.74.0, right after the file's own tab was shown over the diff, `tab.isActive` still named the

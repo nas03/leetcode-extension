@@ -760,6 +760,121 @@ suite('fetchAndInsert', () => {
         }
     });
 
+    // The same file, and P2-185's rule on the focus: over the focused file of the diff's group, the diff shown again takes the focus — a key
+    // typed afterwards goes into the file's side. The group is the diff's, read from its tab, as P2-197's decision says. Where keys go is
+    // read from where VS Code's `type` command writes them, as in the spec of P2-185, and the spec skips itself where keys do not reach the
+    // window (P2-185, P2-377). Which focus the seam asks for is stated without keys by a unit spec (`src/test/unit/fetchAndInsert.test.ts`)
+    test('open in a diff editor alone, over the focused file of the diff\'s group: the diff shown again takes the focus, and a key typed afterwards goes into the file', function (this: Mocha.Context) {
+        return (async () => {
+            const { folder, document, original, side } = await openDiffAlone();
+            try {
+                const other = await openUntitled('python', 'other\n');
+                const shown = nothingShown();
+                let keysArrive = false;
+
+                await fetchAndInsert(side, selection, fetchedMeanwhile(shown, async () => {
+                    await vscode.window.showTextDocument(other);
+                    // The premise, as in the spec above (BACKLOG P2-197): the side read is hidden
+                    assert.ok(!vscode.window.visibleTextEditors.some((visible) => visible.document === document), 'the side read is hidden');
+                    // A key typed reaches the file in front, which has the focus, or does not
+                    await type('#');
+                    keysArrive = other.getText() === '#other\n';
+                }));
+                // Read before the skip, so that a fetch that failed on the way is red, not pending: the file as an insert leaves it, in front of its
+                // group again as its side and as no text editor of its own. Of the focus the API says nothing here: the side is the active editor
+                // whether or not it was asked for [executed 2026-12-03, the seam asking never: 1.74.0, by a throwaway line, since removed; 1.149.0,
+                // by an assert of this spec since removed, which held]. Only a key tells (BACKLOG P2-197c: in a window without the desktop's focus
+                // the seam that never asks leaves this spec pending, not red)
+                assert.deepStrictEqual(shown.errors, []);
+                assert.strictEqual(document.getText(), [...problemLines, 'x = 1', ''].join('\n'));
+                assert.ok(diffInFront(original, document), 'the diff is in front again');
+                assert.strictEqual(diffTabsOf(document).length, 1, 'no second diff was opened');
+                assert.deepStrictEqual(textTabsOf(document), [], 'the file has no text tab of its own');
+                assert.deepStrictEqual(shown.information, ['Successfully fetched problem: Binary Tree Inorder Traversal (Easy)']);
+                if (!keysArrive) {
+                    this.skip();
+                }
+                await type('*');
+
+                // As in the spec of P2-185 (BACKLOG P2-377): the three files hold what they held before the key — so it reached no file —:
+                // pending, not red, where VS Code then says the window has not the desktop's focus; any other text is red below
+                if (document.getText() === [...problemLines, 'x = 1', ''].join('\n') && other.getText() === '#other\n' && original.getText() === 'before\n') {
+                    await pause(100);
+                    if (!vscode.window.state.focused) {
+                        this.skip();
+                    }
+                }
+                // The file that had the focus got nothing more — read first, as its text says where a key that went elsewhere went —, and the key
+                // typed after the problem is in the file's side, which took it: alone, so that with it taken off the file is as an insert
+                // leaves it; the diff's other side got nothing either
+                assert.strictEqual(other.getText(), '#other\n', 'the file that had the focus got nothing more: the diff shown again took the focus');
+                const withKey = document.getText();
+                assert.ok(withKey.includes('*'), 'the key typed after the problem went into the file\'s side');
+                assert.strictEqual(withKey.replace('*', ''), [...problemLines, 'x = 1', ''].join('\n'));
+                assert.strictEqual(original.getText(), 'before\n');
+            } finally {
+                await closeDiffAlone(folder);
+            }
+        })();
+    });
+
+    // P2-180's rule for the diff shown again: the focus in a file of another group is not taken — keys keep going into it —, and the diff is
+    // shown again in the group its tab is in, not in the active one
+    test('open in a diff editor alone, the focus in another group: the diff is shown again in front of its own group without the focus, and keys keep going into the file that has it', function (this: Mocha.Context) {
+        return (async () => {
+            const { folder, document, original, side, column } = await openDiffAlone();
+            try {
+                const other = await openUntitled('python', 'other\n');
+                const beside = await openUntitled('python', 'beside\n');
+                const shown = nothingShown();
+                let besideColumn: vscode.ViewColumn | undefined;
+                let keysArrive = false;
+
+                await fetchAndInsert(side, selection, fetchedMeanwhile(shown, async () => {
+                    // The focus to a second group, then another file in front of the diff's group — the diff hidden —, the focus left where it is
+                    besideColumn = (await vscode.window.showTextDocument(beside, vscode.ViewColumn.Beside)).viewColumn;
+                    await vscode.window.showTextDocument(other, { viewColumn: column, preserveFocus: true });
+                    // The premise, as in the spec of BACKLOG P2-197: the side read is hidden. Were it still shown, the problem would go into it with
+                    // no re-show, and both keys would reach the file that has the focus whatever the seam asked for
+                    assert.ok(!vscode.window.visibleTextEditors.some((visible) => visible.document === document), 'the side read is hidden');
+                    // A key typed reaches the file that has the focus, or does not
+                    await type('#');
+                    keysArrive = beside.getText() === '#beside\n';
+                }));
+                // Read before the skip, as above
+                assert.deepStrictEqual(shown.errors, []);
+                assert.notStrictEqual(besideColumn, column, 'the focus is in a second group');
+                assert.strictEqual(document.getText(), [...problemLines, 'x = 1', ''].join('\n'));
+                // In front of its own group again, the file as its side and as no text editor of its own; not focused: VS Code's active
+                // editor is still the other group's file — all the API says of where the focus is (BACKLOG P2-180)
+                assert.strictEqual(diffTabsOf(document).length, 1, 'no second diff was opened');
+                assert.strictEqual(diffGroupColumn(document), column, 'the diff is shown again in the group it was in');
+                assert.ok(diffInFront(original, document), 'the diff is in front again');
+                assert.deepStrictEqual(textTabsOf(document), [], 'the file has no text tab of its own');
+                assert.strictEqual(vscode.window.activeTextEditor?.document, beside, 'the active editor is still the other group\'s file: all the API says of the focus not taken');
+                assert.strictEqual(original.getText(), 'before\n');
+                assert.strictEqual(other.getText(), 'other\n');
+                assert.deepStrictEqual(shown.information, ['Successfully fetched problem: Binary Tree Inorder Traversal (Easy)']);
+                if (!keysArrive) {
+                    this.skip();
+                }
+                await type('*');
+
+                // As above (BACKLOG P2-377)
+                if (beside.getText() === '#beside\n') {
+                    await pause(100);
+                    if (!vscode.window.state.focused) {
+                        this.skip();
+                    }
+                }
+                // Still the file that has the focus: both keys went into it, the one typed after the problem was put in included
+                assert.strictEqual(beside.getText(), '#*beside\n');
+            } finally {
+                await closeDiffAlone(folder);
+            }
+        })();
+    });
+
     // A file on disk, whose document VS Code may keep after its tab is closed: closed is closed, and it is not opened again
     test('a file on disk closed while LeetCode answered is not opened again: that is reported, and the file is as it was', async () => {
         const folder = await mkdtemp(path.join(os.tmpdir(), 'leetcode-closed-'));
