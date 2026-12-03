@@ -173,6 +173,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- An extension test now presses Enter — the workbench's own command — on a row of a search typed without a difficulty
+  prefix, in VS Code's own QuickPick: the rows are left to VS Code's filter, the focus is walked to the second of two,
+  and the fetch is asked for that row's number, title and slug, the problem then in the document that was active.
+  On the real list that was read for a search typed with a prefix alone; without one, Enter had been pressed with the
+  fetch read and the document not. No change to the extension's behaviour (BACKLOG P2-25).
 - The keybinding probe's notebook state is reached through Quick Open. Where Quick Open has not opened within its wait, the reach now presses
   an Escape after the key and waits for the page to read it closed before it gives the state up, so that no quick input is left up for the
   next attempt. Measured on

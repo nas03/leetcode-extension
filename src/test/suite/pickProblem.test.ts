@@ -1375,6 +1375,33 @@ suite("LeetCode: Fetch Problem, on VS Code's own QuickPick", () => {
         assert.strictEqual(document.getText(), formatProblemContent(pascalsTriangleProblem) + 'x = 1\n');
     });
 
+    // BACKLOG P2-25. The same for a search without the difficulty prefix: its rows are unmarked, and VS Code's own filter lists them (P1-3). "sum" is in the
+    // titles of Two Sum and 3Sum and so in both lines; the search lists the two, by number, and Keys and Rooms — among the problems searched — matches
+    // nothing. VS Code lists both rows, in an order of its own that is not in question here (BACKLOG P2-410), and the walk (`listedLabels`) reads both
+    // listed and leaves the focus on 3Sum. The workbench's own Enter hands the command that row: the fetch is asked for its number, title and slug, and
+    // the problem goes above the first line of the document that was active. Until P2-25, on the real list, Enter on a row that VS Code's filter kept
+    // listed read the fetch alone (the spec below, BACKLOG P2-56) or the fetch and the message (P2-295's, further down, on a row of a prefixed search
+    // once the prefix was typed away), and the document nowhere: that was read on a row of a prefixed search alone (the spec above, P1-3)
+    test('Enter on a row of a search without the prefix, among the rows VS Code lists itself, fetches that problem and inserts it into the document', async () => {
+        // Untitled: needs no workspace and writes nothing to disk. Shown, so it is the active editor the command inserts into
+        const document = await openUntitled('python', 'x = 1\n');
+        await vscode.window.showTextDocument(document);
+        const fetched: Fetched[] = [];
+        const { pick, run } = await typedOnQuickPick([twoSum, threeSum, keysAndRooms], 'sum', fetched);
+
+        // No `alwaysShow` on either row: VS Code lists them because their lines hold what was typed, and would hide them otherwise
+        assert.deepStrictEqual(pick.items, [twoSumRow, threeSumRow], 'the search lists the two problems whose title holds "sum", their rows unmarked');
+        assert.deepStrictEqual(await listedLabels(pick), [twoSumRow.label, threeSumRow.label], "VS Code's own list shows both rows");
+        assert.strictEqual(focusedLabel(pick), threeSumRow.label, 'the focus is on 3Sum when Enter is pressed');
+
+        // The workbench's own Enter, as in 'Enter on a row of such a search fetches that problem'
+        await vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
+        await run;
+
+        assert.deepStrictEqual(fetched, [[15, '3Sum', '3sum', 'python3']], 'the fetch is asked for the number, the title and the slug of the row that had the focus');
+        assert.strictEqual(document.getText(), formatProblemContent(pascalsTriangleProblem) + 'x = 1\n', 'the problem went above the first line of the document that was active');
+    });
+
     // BACKLOG P2-56 (a human's decision of 2026-11-30). A title is matched by its words, each somewhere after the one before it. "tree sum" is
     // in no title as the text was typed, and the search lists 0124 Binary Tree Maximum Path Sum for it: until P2-56 the list was empty. The
     // real list shows the row — its line holds the words as typed —, and Enter fetches the problem
