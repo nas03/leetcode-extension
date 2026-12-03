@@ -8,6 +8,7 @@ import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import { PickCrawler, pickProblem, ProblemList } from '../../pickProblem';
 import { ListedProblem } from '../../search/local';
 import { capturedDifficulties, capturedPaidOnly, capturedTitles } from './capturedList';
+import { noWait } from './fixtures';
 
 /**
  * The row that says a search waits for LeetCode's problem list (BACKLOG P2-49): the first search of a day downloads the list before it can
@@ -472,6 +473,53 @@ describe("the row that says a search waits for LeetCode's problem list (BACKLOG 
         expect(labels(list)).toEqual(['0001. Two Sum']);
         expect(list.busy).toBe(false);
         expect(transport).toHaveBeenCalledTimes(2);
+
+        list.escape();
+        await run;
+    });
+
+    // BACKLOG P2-48, a human's decision of 2026-11-30. The day after, LeetCode cannot be reached: the search waits for the refresh to fail —
+    // the row says so meanwhile — and is then answered from the list saved the day before; no row of a failed search comes. The next search
+    // tries LeetCode again. What the crawler answers is its own spec's (src/test/unit/leetcodeCrawler.network.test.ts)
+    it('gives way to the rows of the list saved, and no row of a failed search, once the kept list is a day old and LeetCode cannot refresh it', async () => {
+        let release: () => void = () => undefined;
+        const gate = new Promise<void>((resolveGate) => { release = resolveGate; });
+        let offline = false;
+        const transport = vi.fn<Transport>(async () => {
+            if (offline) {
+                // The first try of the refresh waits for the spec; it fails, as the two after it do at once
+                await gate;
+                throw new Error('Network Error');
+            }
+            return pageOfTwoSum();
+        });
+        const crawler = new LeetCodeCrawler({ transport, wait: noWait });
+        await crawler.fetchProblemList();
+        const list = ownList();
+        const run = opened(list, crawler);
+        // A day passes with the list open, and LeetCode cannot be reached from then on
+        vi.setSystemTime(Date.now() + DAY);
+        offline = true;
+
+        await typed(list, 'two');
+        expect(transport).toHaveBeenCalledTimes(2);
+        expect(list.items).toEqual([downloadingRow]);
+        expect(list.busy).toBe(true);
+
+        release();
+        await settled();
+        await settled();
+        expect(labels(list)).toEqual(['0001. Two Sum']);
+        expect(list.busy).toBe(false);
+        // The day before's download, and the refresh's three tries of its first page (BACKLOG P1-7)
+        expect(transport).toHaveBeenCalledTimes(4);
+        expect(crawler.keepsProblemList()).toBe(false);
+
+        // The next search tries LeetCode again, and is answered from the saved list again
+        await typed(list, 'sum');
+        expect(transport).toHaveBeenCalledTimes(7);
+        expect(labels(list)).toEqual(['0001. Two Sum']);
+        expect(list.busy).toBe(false);
 
         list.escape();
         await run;

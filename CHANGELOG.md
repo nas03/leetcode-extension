@@ -5,6 +5,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ## [Unreleased]
 
 ### Fixed
+- **A search finds the problems of the day before while LeetCode cannot be reached**: every search runs over LeetCode's problem list, which
+  the extension keeps for 24 hours. The next day a search downloaded the list again, and when LeetCode did not answer — offline, or
+  LeetCode down — the search ended in its error row although the list from the day before was still there. The search now runs over that
+  saved list, however old it is, once LeetCode has failed to answer, and asks LeetCode again at the next search; `LeetCode: Refresh
+  Problem List` still reports the failure (BACKLOG P2-48).
 - **`LeetCode: Run Examples` starts `python` on Windows where no interpreter is set**: the command started `python3` on every system when
   `python.defaultInterpreterPath` named none — a name a Windows install of Python may not have, where it is at most the alias that opens
   the Microsoft Store. On Windows it now starts `python`, the name an install of Python puts on the PATH; macOS and Linux keep `python3`.

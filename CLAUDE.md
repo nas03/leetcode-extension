@@ -162,6 +162,10 @@ src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem, fetchH
                         sees what another stored was not run — two windows are beyond the suite, which opens one; README says so) —; every search takes it, through `searchProblemList`
                         (by number since P0-10d, every other form since P0-10e): no search asks LeetCode for itself or keeps results
                         — while `refreshProblemList` asks for the list again on purpose, whatever memory and the store hold (P0-10f);
+                        a list older than a day is downloaded again by the search that finds it so, and when that download fails the search is answered from
+                        the list kept from before, in memory or in the store, whichever LeetCode answered later, however old — the failure is told to nobody,
+                        the list stays dated as it was, and the next search asks LeetCode again; with none kept the search rejects as before, and the
+                        command of the refresh reports its failure (P2-48, a human's decision of 2026-11-30);
                         `keptProblemList()`: that list while it is younger than a day, from memory or the store, else `undefined` —
                         LeetCode asked for nothing, no download started (P2-122);
                         `keepsProblemList()`: whether such a list is kept — what `keptProblemList()` hands out, asked without copying it —;
@@ -430,6 +434,8 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
 - `fetchProblem`, `fetchDailyProblem`, `fetchHints`, `fetchExamples`, `searchProblems`, `fetchProblemList` and `refreshProblemList` reject with a `LeetCodeError` and nothing else (P0-4b, P0-4c, P0-10b, P1-2, P0-10f, P1-10e, P1-11b),
   cache nothing from a failed request, and report an answer of an unexpected shape as `blocked`: a new
   failure class gets a `kind` in `src/leetcodeApi.ts` and a spec; the crawler throws no plain `Error`.
+  One exception, a human's decision (P2-48): a search that finds the list older than a day and cannot download it again resolves with the
+  list kept from before, however old, instead of rejecting; with none kept it rejects, and `refreshProblemList` always does.
   A body a transport resolves with is **JSON by contract** (P2-74, decided as P2-9's rejection was): what `JSON.parse` makes of LeetCode's
   text — no accessor, no hole in a list —, or that text when it is none, which `responseData` refuses as `blocked`; so the reads past
   `request` are unguarded, and only an injected transport can give a body that makes one throw a plain `Error` or come back with a hole.
