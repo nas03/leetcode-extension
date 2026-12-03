@@ -393,10 +393,29 @@ describe('htmlToText: block-level tags', () => {
     expect(htmlToText(html)).toBe(expected);
   });
 
+  // P2-254: the same tags self-closing, which the block-level step below takes too — it would end the line at a division, a
+  // block quote or a heading, and the marker stay alone; a paragraph's was removed at the end. Written with a space or with
+  // attributes before its slash it was taken already, by the attributes; written tight, `<div/>`, it was not: those rows were
+  // red before it
+  it.each([
+    ['a division, <div/>', '<ul><li><div/>one</li></ul>', '• one'],
+    ['a block quote, <blockquote/>', '<ol><li><blockquote/>one</li></ol>', '1. one'],
+    ['a block quote with a space before its slash, <blockquote />', '<ol><li><blockquote />one</li></ol>', '1. one'],
+    ['a heading, <h3/>', '<ul><li><h3/>one</li></ul>', '• one'],
+    ['a heading with attributes, <h3 class="x"/>', '<ul><li>\n\t<h3 class="x"/>one\n</li></ul>', '• one'],
+    ['a run of them', '<ul><li><div/> <p/><blockquote/>one</li></ul>', '• one'],
+    ['a division in uppercase, <DIV/>', '<UL><LI><DIV/>one</LI></UL>', '• one'],
+  ])('keeps the content of a list item on the line of its marker after %s', (_, html, expected) => {
+    expect(htmlToText(html)).toBe(expected);
+  });
+
   // KNOWN QUIRK (pinned, not endorsed): the marker stays alone on its line, with its trailing space, as before P2-251; the
-  // row pins that a rule is not taken for the content of the item
-  it('does not take a rule after a list item for its content', () => {
-    expect(htmlToText('<ul><li><hr>one</li></ul>')).toBe('• \none');
+  // rows pin that a rule is not taken for the content of the item, self-closing or not
+  it.each([
+    ['<hr>', '<ul><li><hr>one</li></ul>'],
+    ['<hr/>', '<ul><li><hr/>one</li></ul>'],
+  ])('does not take a rule after a list item for its content', (_, html) => {
+    expect(htmlToText(html)).toBe('• \none');
   });
 });
 
@@ -410,6 +429,42 @@ describe('htmlToText: paragraphs and line breaks in any case', () => {
     ['<BR/> and <Br />', 'a<BR/>b<Br />c', 'a\nb\nc'],
   ])('ends a line at %s', (_, html, expected) => {
     expect(htmlToText(html)).toBe(expected);
+  });
+});
+
+// P2-254: the inline tags in any case, as every step around them takes its own. Before it `<CODE>x</CODE>` lost its quotes and
+// `<SUP>2</SUP>` its `^`: the tags were removed at the end like any other, their text kept
+describe('htmlToText: inline tags in any case', () => {
+  // The last four steps keep the text between their tags, and the step that removes the tags left at the end gives the same
+  // text for their rows here, which state the outcome alone (as the last four rows of "a tag whose name starts like another"
+  // do); the table below shows what their flags change
+  it.each([
+    ['<CODE>', '<CODE>x</CODE>', "'x'"],
+    ['<CODE> with attributes, each tag in a case of its own', '<CODE CLASS="k">x</code>', "'x'"],
+    ['<SUP>', 'x<SUP>2</SUP>', 'x^2'],
+    ['<SUB>', 'x<SUB>i</SUB>', 'x_i'],
+    ['<STRONG>', '<STRONG>x</STRONG>', 'x'],
+    ['<B>', '<B>x</B>', 'x'],
+    ['<EM>', '<EM>x</EM>', 'x'],
+    ['<I>', '<I>x</I>', 'x'],
+  ])('takes %s as its lowercase form', (_, html, expected) => {
+    expect(htmlToText(html)).toBe(expected);
+  });
+
+  // A `<` in the text between the tags that opens no tag no longer runs on into the closing tag: `< b</B>` was read as one
+  // there, and was removed with it
+  it.each([
+    ['<STRONG>', '<STRONG>a < b</STRONG>', 'a < b'],
+    ['<B>', '<B>a < b</B>', 'a < b'],
+    ['<EM>', '<EM>a < b</EM>', 'a < b'],
+    ['<I>', '<I>a < b</I>', 'a < b'],
+  ])('keeps a < that opens no tag inside %s', (_, html, expected) => {
+    expect(htmlToText(html)).toBe(expected);
+  });
+
+  // A tag inside the passage is still removed after the step, as before
+  it('still removes a tag inside the passage', () => {
+    expect(htmlToText('<B>a <span>b</B>')).toBe('a b');
   });
 });
 

@@ -175,8 +175,9 @@ src/text/python.ts      formatProblemContent (header — title, number, difficul
                         `showHeader` is off (`leetcode.showHeader`) — and the description in the comment syntax of `problem.language`:
                         Python3's docstring, a block or a line comment (P1-1b) — in a line comment every text first takes the path of a description's (`plainIn`;
                         `lineBreaksOfPlainText`, `src/text/html.ts`): a line separator, a carriage return, ends a line and a control character but tab is dropped, a NUL
-                        kept. The description's lines end there; a field of the header keeps its line, its lines joined by a space (`fieldIn`), for the extension reads
-                        the header back by its layout. One path for every language of the line-comment kind, which holds as long as each counts no line break the
+                        kept. The description's lines end there; a field of the header keeps its line, its lines joined by a space, and loses a NUL, in
+                        every kind of comment (`fieldIn`; P2-390), for the extension reads the header back by its layout. One path for every language of the
+                        line-comment kind, which holds as long as each counts no line break the
                         path leaves — their references unread (P2-68; P2-387 needs a human) —, starter code: left out when blank, its shebang kept on the first line, the line breaks at its end left out since P2-66: every file ends with one line break, a line of spaces at a starter's end staying; its line endings made LF since P2-374 — `\r\n`, and a `\r` alone, as `runnableStarter` makes a Python starter's —, the crawler handing the starter on as LeetCode wrote it), docstringUrl (the URL of the header a
                         document's docstring starts with; P1-10c; the examples commands' reader alone, a Python file's being a docstring), problemUrl (the same from the
                         comments a document starts with, in every syntax `LANGUAGES` names — under a line comment's prefix, between a block comment's opener and closer, or in a
@@ -460,10 +461,12 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   [executed 2026-12-02, macOS arm64, Python 3.10.20] — so a file over such a starter is Python's no earlier than its body; most captured
   Python3 starters end in that empty body —; the spec's control holds that refusal by the type and the first words of the message. A carriage
   return inside a line Python reads as a line break, in a field of the header as in a description handed on as it is. A NUL in a field of the
-  header is kept and Python then refuses the file (`ValueError: source code string cannot contain null bytes`; one KNOWN QUIRK row, BACKLOG
-  P2-390), a description's being dropped by `htmlToText` first. [executed, the same day: `docstringText` returning its text — 9 red titles of
-  the file, Python's among them; plain quotes for the raw docstring — 40, Python's three; a NUL dropped from the title — that one row alone,
-  over the whole unit suite. The extension suite: 317 passing, 2 pending, on VS Code 1.149.0]
+  header is dropped before it is written, in every kind of comment (P2-390, a human's decision; `src/test/unit/text/comments.test.ts` has a
+  spec per language), and the spec's control is the same text with the NUL put back, which Python refuses (`ValueError: source code string
+  cannot contain null bytes`); a description's is dropped by `htmlToText` first. [executed, the same day: `docstringText` returning its
+  text — 9 red titles of the file, Python's among them; plain quotes for the raw docstring — 40, Python's three; a NUL dropped from the
+  title — that one row alone, over the whole unit suite, the row as it was before P2-390 —. The extension suite: 317 passing, 2 pending, on
+  VS Code 1.149.0]
 - Tests tagged `KNOWN QUIRK (pinned, not endorsed)` pin current wrong behaviour; flip them on purpose
   when fixing the defect.
 - A spec that starts a real child over a pipe and closes the reader's end reads the death and no errno [executed 2026-12-03, macOS arm64,
