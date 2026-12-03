@@ -3967,6 +3967,24 @@ the heading said `S`.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-433 · A side of a diff still open but hidden, its file also in a hidden text tab: the text tab is shown again, not the diff `S`
+**Why:** The review of P2-415, by reading; not run. Since P2-415 an editor of no column is shown again in the group of the file's text tab
+(`textTabColumn`, `src/fetchAndInsert.ts`), and `diffShownAgain` is reached only where no text tab holds the file. So a command run in a
+diff's side whose diff and the file's own text tab are both hidden behind other files when LeetCode answers has the text tab shown again,
+not the diff it ran in. Before P2-415 the file went in front of the active column. Neither was measured or decided.
+**Done when:** a human decides which shows the file again when a diff and a text tab both hold it; the seam does so, with a unit row with
+`vscode` mocked, and the record says what VS Code did in a throwaway run on both versions.
+**Notes:** needs human. The lane core's file, the seam's.
+
+### [ ] P2-434 · A notebook cell's editor switched away from is reported as a closed file: no row states it `S`
+**Why:** The review of P2-415, by reading; not run. A notebook cell's editor has no column and its document (`vscode-notebook-cell`) has
+no text tab, so `editorShowing` goes to `diffShownAgain`, which finds no diff and answers `undefined`: the command reports the file
+closed. P2-415 did not change it; no spec states it, and whether a command can be run with such an editor active and then lose it was
+not read.
+**Done when:** a throwaway spec reads on both versions what the seam does with a cell's editor hidden meanwhile; then a unit row states
+it, or the seam shows the notebook again by a human's decision.
+**Notes:** free to take; the lane core's file, the seam's.
+
 ### [!] P2-197c · The specs of P2-197b are red by the seam's two mutants of the focus only in a window with the desktop's focus, all but one: a human's run `S`
 **Why:** P2-197b's two suite specs state where a key typed after the problem goes once a diff is shown again (`openDiffAlone`,
 `src/test/suite/fetchAndInsert.test.ts`), and its Done when asked red by the seam's two mutants of the focus in `diffShownAgain` (`src/fetchAndInsert.ts`).
@@ -4084,7 +4102,7 @@ does, `diffTabOf` knows it without naming a class the floor's typings lack — `
 whose fake lists such a tab, and README's sentence and CLAUDE.md say so; where it does not, README's Troubleshooting row says it.
 **Notes:** needs human.
 
-### [ ] P2-415 · `editorShowing` compares two `viewColumn`s that may both be `undefined`: the focus is taken on a re-show where none should be `S`
+### [x] P2-415 · `editorShowing` compares two `viewColumn`s that may both be `undefined`: the focus is taken on a re-show where none should be `S`
 **Why:** Found building P2-192, by reading; not run. `editorShowing` (`src/fetchAndInsert.ts`) takes the focus on a re-show when VS Code's
 `activeTextEditor` and the editor the command read have one `viewColumn`. Both are `undefined` where no group is named: a side of a diff
 editor's [executed 2026-12-01, both versions: CLAUDE.md, Gotchas] and, as the typings of 1.74.0 say, an editor's of a column larger than
@@ -4104,6 +4122,21 @@ passed, and its `showTextDocument` reads `viewColumn: undefined` so too —: a v
 **Notes (P2-191's build, 2026-12-03):** the comparison is now `tabGroups.activeTabGroup.viewColumn` — always a column — against the editor's
 (`isActiveGroup`): an editor of no column gets no focus, so the focus taken by two `undefined`s is gone, by reading; `viewColumn: undefined`
 handed to `showTextDocument` (the active column, not the file's group) stands.
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** an editor of no column is shown again in the group of
+the file's text tab — the active group's where it holds one, else the first —, with the focus by that group's being the active one; the
+seam does not hand `undefined` on.
+**Done:** this commit — measured first [executed 2026-12-03, macOS arm64, a throwaway spec of the suite since removed: a file on disk with
+a text tab hidden behind another file, a diff of it opened by `vscode.diff` in the first group, the seam handed the diff's side, the diff
+closed by `workbench.action.closeActiveEditor` in the fetch; 1.149.0 and 1.74.0]. Since P2-191 the comparison is `isActiveGroup`, and
+`activeTabGroup.viewColumn` is never `undefined`, so the focus the Why feared was no longer taken: the opposite came. With the old seam, in
+one group the file came in front of it asking no focus and a key typed after went into no file (1.74.0, by keys; 1.149.0's window read
+`state.focused` `false` in the run that read keys); with its tab in a second group behind another file, a second tab of it opened in the
+first, the active group (both versions). With the fix: in one group the key went into the file; with the tab in the second group, the
+file was shown there, one tab, and the key went on into the first group's file (1.74.0 by keys; both by tabs). `textTabColumn` replaces
+`hasTab` (`src/fetchAndInsert.ts`); the unit spec's fake takes `noColumn`, a text tab in a group of its own and VS Code's default column,
+and three rows state the corner (`src/test/unit/fetchAndInsert.test.ts`). Each red by a mutant: the editor's own column handed on — all
+three; the focus by the editor's column — the first and third; the first group's tab always — the third; the active group's tab alone —
+the second.
 
 ### [ ] P2-416 · The fake's `showTextDocument` leaves the active editor as it was, where VS Code names the editor shown again `S`
 **Why:** The review of P2-192, by reading; not run. In `src/test/unit/fetchAndInsert.test.ts` the mocked `showTextDocument` puts the editor

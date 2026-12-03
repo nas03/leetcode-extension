@@ -13,6 +13,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - **`LeetCode: Show Hints` shows a hint as it came, where its text holds `$(`**: VS Code draws `$(name)` in the label of a row as an icon and
   drops the name from the text, as it does in the list of problems. An invisible zero-width space now stands between the `$` and the `(` of
   each `$(` in a hint's row, and the hint reads as it came. LeetCode has not been seen to send `$(` in a hint (BACKLOG P2-23b).
+- **A problem fetched from a diff closed meanwhile goes back to the file's own tab**: when you ran a command in a side of a diff editor and
+  closed the diff while LeetCode answered, the file was shown again in the group you were in, without the focus — what you typed next went
+  into no file — and, where its tab was in another group, as a second tab. It is now shown again where its tab is, with the focus when that
+  group is the one you are in (BACKLOG P2-415).
 - **`LeetCode: Run Examples` keeps 100000 characters of what a solution prints on Windows too**: Python ends a printed line with `\r\n`
   there, and the line break was counted as two characters, so fewer were shown than the line under them said. A line break now counts as
   one on every system (BACKLOG INFRA-211).
