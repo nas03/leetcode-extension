@@ -82,6 +82,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   a selection was stretched across the problem. Once the problem is in, the cursor is on the line after it, at its start: one cursor,
   wherever it was before. The editor does not scroll to it. When the description of the same problem is replaced instead, the extension
   moves no cursor (BACKLOG P2-90).
+- **"number. title" lists only the problems whose number starts with the number typed**: `841. Keys` lists 0841, Keys and Rooms, and
+  `41. Keys` — which showed that row until now, its text being in the line `0841. Keys and Rooms` — finds nothing, as `7. Keys` and `4. Keys`
+  do. Until now, when no problem with that number had the title, the search fell back on every problem whose title contains "Keys", whatever
+  its number — rows that VS Code then hid unless their lines matched what was typed, so `7. Keys` showed nothing all the same. To find those
+  problems, type the title alone (`Keys`). A maintainer's decision (BACKLOG INFRA-34b).
 - **Enter on the row of a failed search shows the whole cause**: the row's second line is cut off with `…` past about 90 characters,
   and a long cause — LeetCode's own message among them — could not be read to its end. The row is now labelled
   `Search error — press Enter to show the whole cause`, in place of `Search error`, and Enter on it shows the cause in an error
@@ -174,12 +179,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   that folder turns `npm run check` red for the reading's sake alone; that red is the signal to read the library again and remake the
   reading, not to ignore the library. A unit spec holds the library to no pin and no rule, and the comment to naming the library and
   exactly those test files, found from their code (BACKLOG INFRA-116). No change to the extension's behaviour.
-- Four extension tests ask VS Code's own list what it shows of the search's fallback of "number. title": the search lists 0841 Keys and
-  Rooms for "4. Keys", "7. Keys", "41. Keys" and `Keys`, and VS Code hides the row for the first two — its line does not match what was
-  typed — and lists it for the others. README's row for `841. Keys` said so of its two examples on the strength of a throwaway test of
-  2026-11-30, and nothing in the tree would have noticed VS Code's filter changing. A unit spec now holds README's examples to the tests'
-  table, so an example is measured — on the newest VS Code and on the oldest one the extension declares — before it is written. Measured
-  on macOS with VS Code 1.149.0 and 1.74.0. No change to the extension's behaviour (BACKLOG INFRA-39).
+- Three extension tests type "4. Keys", "7. Keys" and "41. Keys" into VS Code's own list and read it empty, as the search lists nothing for
+  them since the fallback of "number. title" went (see "Changed"; BACKLOG INFRA-34b). Until then they were four, and asked VS Code what it
+  shows of that fallback — the row hidden for the first two, whose lines do not match what was typed, and listed for "41. Keys" and `Keys` —,
+  while a unit spec held README's examples to their table. Measured on macOS with VS Code 1.149.0 and 1.74.0. No change to the extension's
+  behaviour of its own (BACKLOG INFRA-39).
 - A unit spec reads three numbers more of the README and holds each to the code: the most problems this version reads — a list of
   exactly that many comes back whole, and one LeetCode counts above is refused at its first page —, the width of a row of a hint and
   how long the download of VS Code may take — a row of a cut word and a download that ends one millisecond short included. Before, two

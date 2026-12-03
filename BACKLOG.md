@@ -11350,7 +11350,7 @@ INFRA-39. The reviewer ran `npm test -- src/test/unit/readme.test.ts` and `npm r
 Size: 109 raw lines with this one — 70 in this file (this record, INFRA-34b's and INFRA-39's text), 31 the spec, 4 the CHANGELOG bullet, 2 the row of CLAUDE.md, 2 the row of the README: over an `S`'s ~100 by rule 8's count, and by record text alone.
 Follow-ups: INFRA-34b, INFRA-39.
 
-### [ ] INFRA-34b · The fallback of "number. title": whether it goes or stays `S`
+### [x] INFRA-34b · The fallback of "number. title": whether it goes or stays `S`
 **Decision (human, 2026-11-30):** remove the fallback: "841. Keys" lists only 841. Build it as the Done-when's "If it goes" says.
 **Why:** INFRA-34's question, which is not the loop's to answer: what the search keeps a fallback for. The search lists the fallback's lines
 and VS Code then hides each unless it matches what was typed (INFRA-34a's Why), so a user sees one only when what was typed is in the
@@ -11363,6 +11363,43 @@ search then lists nothing for them, and `Keys`, a search by the title, with the 
 sentence — the README has said since INFRA-34a what VS Code shows of the fallback.
 **Blocked:** a human's decision — unblocked when a human has written here whether the fallback goes or stays.
 **Attempts:** 0 — nothing for the loop to try.
+**Done:** this commit — the fallback is gone (2026-12-03); the decision stood at the top from 2026-11-30. `searchProblemList`
+(`src/search/local.ts`) lists nothing for "number. title" when no title match has an id that starts with the number, behind a difficulty prefix
+too: `7. Keys` listed 841, `7. Sum` every "Sum" and `m: 7. keys` 841. README's row for `841. Keys` ends at "0841, Keys and Rooms"; INFRA-34a's
+sentence went with it, and so did its unit spec, INFRA-39's reading of the suite's table (`fallbackInputsIn`) and that reading's spec of its
+own. P0-10a's spec on the fallback states the removal in its four places instead of going — four specs of
+`src/test/unit/search/local.test.ts` —, and so does the crawler's spec of `searchProblems` (`src/test/unit/leetcodeCrawler.network.test.ts`).
+Decisions, none named by the Done when: (1) INFRA-39's four suite specs are three that say the opposite — each types "4. Keys", "7. Keys" or
+"41. Keys" into VS Code's own list and reads `pick.items` empty and no row listed —, which is the change through the command seam; the `Keys`
+row went with the specs whose subject it was, the Done when's last clause read so. (2) A spec of its own holds the README's row to its text and
+to the search — 0841 alone for `841. Keys`, nothing for `7. Keys` and `41. Keys` —, added on the review's word: the Done when names the row's
+end, and INFRA-7's table holds the row to the first problem listed alone. (3) INFRA-39's bullet under CHANGELOG's `## [Unreleased]` says what
+its tests are now, for it said four ask VS Code for the fallback. (4) The Gotcha of the QuickPick's filter keeps its readings and says that the
+search lists nothing for those inputs since this item.
+[executed 2026-12-03, macOS arm64] Tests first, the specs changed and the code as it was: `npm test` on the three files red in five — four of
+`local.test.ts` (`expected [ '841' ] to deeply equal []`, `[ '303', '304' ]`) and the crawler's (`expected [ { questionId: '1', …(4) }, …(3) ] to
+deeply equal []`) —; green after the two lines of `local.ts`. The suite's three with the fallback put back (`numbered.length > 0 ? numbered :
+titles`; `local.ts` staged pristine first and restored from the index after, `git diff` empty on the file): `npm run test:ext` 3 failing, 359
+passing, 8 pending, exit 1, each at `the search lists nothing: no fallback to the title matches`. A first form of the three waited by
+`answered`, which waits for rows (`pick.items.length > 0`), and failed at `search 2 is answered: not within 2 s`; the wait is the spec's own now.
+README's row with INFRA-34a's sentence written back (README staged first and restored from the index after, `git diff` empty on the file): the
+spec of (2) red alone in its file — `expected 'The problems whose title contains "Ke…' to be 'The problems whose title contains "Ke…'`, 1 failed
+and 57 passed.
+**Review (loop-reviewer, foreground; it ran `npm run check` and the three unit files, no mutant and no extension run): APPROVE, no must-fix; its
+two should-fix taken.** (a) The bullet of the CHANGELOG named as changed the two inputs whose visible result did not change — VS Code hid the
+fallback's row for `7. Keys` and `4. Keys` all along — and none of those that did: it names `41. Keys` first now. (b) The suite's three read
+`activeItems` after a fixed pause of 200 ms, where a slow runner could still read the row of the premise listed: they wait for VS Code's list to
+be empty, as the spec fifty lines up does, and the pause is gone — 220 ms each on 1.149.0 and 228 ms on 1.74.0 now. Its follow-ups: the row's text
+held by a spec — taken, (2) —; the premise's comment reworded — taken —; CI's first run of the three on Linux and Windows — a human's to read.
+No second pass.
+Gate, after both: `npm run check` exit 0 (57 files, 3717 tests — 3718 before: INFRA-34a's spec and the reading's went, and one came);
+`npm run test:ext` on 1.149.0 362 passing, 8 pending, then 1 passing, exit 0; `npm run test:ext:floor` on 1.74.0 367 passing, 3 pending, then
+1 passing, exit 0 — the three pass on both —; `npx vsce ls` the six files. This record alone was written after the last gate.
+**Not run:** Linux and Windows, and CI's job `windows`: the suite's two waits — for the list to stop being busy, and for VS Code's list to be
+empty — are unmeasured on their runners.
+Size: 263 raw lines over nine files — `readme.test.ts` 113, 98 of them gone; this record 37 and its heading 2; the suite 35; `local.test.ts` 30;
+the CHANGELOG 16; the Gotcha 13; `local.ts` 8; the crawler's spec 7; README 2 — over an `S`'s ~100 by rule 8's count, 150 of them deletions.
+Follow-ups: none filed.
 
 ### [x] INFRA-35 · README's numbers of the search are the code's, and the README's for none: 10, 300 ms, 5 minutes, 24 hours `S`
 **Why:** Found while doing INFRA-7. README states four numbers of the search — "at most 10 problems" ("Search Examples"), "300 ms after you
