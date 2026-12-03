@@ -7667,8 +7667,11 @@ Gotchas) —.
 once the list is closed, and which of P2-424's ways the row changes by, or none; unblocked when a human's Decision stands here or under P2-424.
 **Attempts:** 0
 **Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** the measured record stands in place of a human's look: (1) to (3) were read from the page itself on both versions, and nothing a look adds would change P2-424's choice. The two decisions: yes, a failed search leaves something to read once the list is closed — by P2-424's way (b) as a notification, which stays in the notification centre —; and the way is P2-424's (b), with (a)'s sentence. Closed; the build is P2-424's.
+**Since P2-424:** (4)'s "once the list is closed nothing remains" no longer holds: the row is labelled `Error — Enter shows it whole`, and Enter on
+it shows the whole cause as an error notification before the list closes. Escape still shows nothing. The record's `aria-label` is
+`<the new label>, <cause>` since, read from the code, not from the page.
 
-### [ ] P2-424 · A failed search's cause is cut off in the list: the row changes, and a human picks the way `M`
+### [x] P2-424 · A failed search's cause is cut off in the list: the row changes, and a human picks the way `M`
 **Why:** P2-22's record: the cause's line in the list is one line about 575 px wide — of its seven causes, 85 to 94 characters are seen in a
 window 970 px wide or wider and 40 to 45 in one 500 px wide; the network one 39 there —, so five of the seven end in an ellipsis, and the
 network one too, as an extension host makes it; and once the list is closed nothing of a failure remains.
@@ -7696,6 +7699,15 @@ that is the one it could not look at. An `M` for (b) alone; (c) and (d) are item
 **Blocked:** a human's decision — the way, or "as now"; unblocked when a human decides here or under P2-22.
 **Attempts:** 0
 **Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** (b), as a notification — `vscode.window.showErrorMessage(cause)`, not modal: it stays in the notification centre once the list is closed, which answers P2-22's "must something remain" without (d), and a suite spec can read it through the recorder of `defaultMessages.test.ts`, where a modal dialog would be a human's look —; Enter on the failed row shows it, and the row's label says so (in place of `Search error`, a wording that names Enter). (a)'s sentence in README's Troubleshooting as well. (c) and (d) are not taken. Ready, an `M`.
+**Built (2026-12-03):** `failureRow` labels the row `Error — Enter shows it whole` (`FAILURE_LABEL`, `src/pickProblem.ts`): it names Enter,
+and holds no digit, no `search` and no word of a captured title, its first word's `er` beginning none. `pickProblem` takes `showErrorMessage`
+(`PickListDeps`; VS Code's by default, both commands of the list hand theirs on): Enter on that row shows the cause as it is and resolves
+with nothing; Escape and Enter on any other row show nothing; nothing while typing. Specs: `src/test/unit/pickProblem.test.ts` (four, under
+"the row of a failed search"), `src/test/suite/pickProblem.test.ts` (Enter on the row on the spec's list and on VS Code's own QuickPick, by
+`workbench.action.acceptSelectedQuickOpenItem`, the message read through the seam's; Escape there shows none), and
+`src/test/suite/defaultMessages.test.ts` (the default reaches `vscode.window.showErrorMessage`). Mutants: the call dropped turned two unit
+specs red; a message shown for any row turned two red. README's Troubleshooting has (a)'s sentence; "Search Examples" and "Network errors"
+name the label and the notification. How a notification lays out a long cause is not read (P2-22's (5)).
 
 ### [ ] P2-23 · Text from LeetCode's answer is shown as it came, where VS Code may read `$(name)` as an icon `S`
 **Why:** The row of a failed search (`detail`, P0-9b) carries text that LeetCode's answer or the HTTP client supplied

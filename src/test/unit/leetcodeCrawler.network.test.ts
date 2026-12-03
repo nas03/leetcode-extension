@@ -814,7 +814,7 @@ describe('searchProblems', () => {
   });
 
   // Used to resolve with [] (after a console.error), which the QuickPick shows as "no matches".
-  // The extension shows this message in its list, under "Search error" (src/pickProblem.ts)
+  // The extension shows this message in its list, under the row of a failed search (`failureRow`, src/pickProblem.ts)
   it('rejects when the request fails instead of resolving with [] as if nothing matched', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     post.mockRejectedValue(new Error('Network Error'));

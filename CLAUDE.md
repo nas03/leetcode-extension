@@ -50,7 +50,9 @@ src/pickProblem.ts      pickProblem(crawler, deps): the list of "LeetCode: Fetch
                         command sets them, and under typed text in the suite's seven readings: the label holds no word a search is likely to
                         type, and its first word begins with two letters — `aw` — that no captured title's word begins with, for letters typed
                         that match a label from its first letter put the row above a favourite whose word began with them (P2-368, a human's
-                        decision; P2-410);
+                        decision; P2-410); a failed search leaves one row, `Error — Enter shows it whole` (`FAILURE_LABEL`), the cause its
+                        `detail`, cut with an ellipsis past about 90 characters (P2-22): Enter on it shows the whole cause through
+                        `deps.showErrorMessage` (VS Code's, a notification, by default) and closes the list; nothing while typing (P2-424);
                         pickAndFetchProblem(crawler, deps): reads the editor first (none: the message, no list), then the language from the
                         setting `leetcode.language` and that document (a value naming none: the message, no list), then fetchAndInsert,
                         which asks for the problem in that language (P1-1d)

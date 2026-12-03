@@ -1070,7 +1070,7 @@ describe('README.md', () => {
     const section = readme.indexOf('### Run Examples');
     expect(section, '"### Run Examples" in README.md').toBeGreaterThan(-1);
     expect(readme.slice(section, readme.indexOf('\n### ', section + 1))).toContain(title);
-    const summary = readme.split('\n').find((line) => line.startsWith('<summary><strong>') && line.includes('Search error'));
+    const summary = readme.split('\n').find((line) => line.startsWith('<summary><strong>') && line.includes('or a search fails</strong>'));
     expect(summary).toMatch(/examples are not run/);
     const rows = table('| The message contains').filter((row) => row.includes(title));
     for (const piece of ['Run Examples needs a Python file open in the editor', 'Run Examples runs Python alone', 'Run Examples runs a file on disk',
@@ -1096,7 +1096,7 @@ describe('README.md', () => {
     for (const piece of [title, 'Uncaught Exceptions', 'input()']) {
       expect(text).toContain(piece);
     }
-    const summary = readme.split('\n').find((line) => line.startsWith('<summary><strong>') && line.includes('Search error'));
+    const summary = readme.split('\n').find((line) => line.startsWith('<summary><strong>') && line.includes('or a search fails</strong>'));
     expect(summary).toMatch(/examples are not run or debugged/);
     const rows = table('| The message contains').filter((row) => row.includes(title));
     for (const piece of ['Debug Examples needs a Python file open in the editor', 'Debug Examples debugs Python alone', 'Debug Examples debugs a file on disk',
@@ -1114,7 +1114,7 @@ describe('README.md', () => {
     expect(readme.slice(section, readme.indexOf('\n### ', section + 1))).toContain(title);
 
     // The summary of the first block of Troubleshooting, the one with the table: what went wrong, as a reader scans for it
-    const summary = readme.split('\n').find((line) => line.startsWith('<summary><strong>') && line.includes('Search error'));
+    const summary = readme.split('\n').find((line) => line.startsWith('<summary><strong>') && line.includes('or a search fails</strong>'));
     expect(summary).toBeDefined();
     expect(summary).toMatch(/hints/i);
 

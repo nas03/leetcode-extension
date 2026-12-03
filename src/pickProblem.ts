@@ -70,8 +70,11 @@ export type PickProblemDeps = Omit<FetchAndInsertDeps, 'fetchProblem' | 'beforeE
   favourites?: FavouritesStore;
 };
 
-/** What the list itself needs: the list, the delay and the favourites. `pickProblem` takes no more than this. */
-export type PickListDeps = Pick<PickProblemDeps, 'createQuickPick' | 'searchDelay' | 'favourites'>;
+/**
+ * What the list itself needs: the list, the delay, the favourites, and what shows the whole cause of a failed search when Enter is
+ * pressed on its row (BACKLOG P2-424). `pickProblem` takes no more than this.
+ */
+export type PickListDeps = Pick<PickProblemDeps, 'createQuickPick' | 'searchDelay' | 'favourites' | 'showErrorMessage'>;
 
 // The store the registered commands keep the favourites in: this extension's `globalState`, which `activate` hands over
 let favouritesOfActivation: FavouritesStore | undefined;
@@ -108,12 +111,22 @@ function isProblemRow(item: vscode.QuickPickItem | undefined): item is ProblemRo
 }
 
 /**
- * The row a failed search leaves in the list: its label says that this is no problem, and under it stands the
- * cause. One failure is one row, not one toast per search. `alwaysShow` keeps the row listed whatever is typed
- * (VS Code hides the rows that do not match what is typed), and as it is no `ProblemRow`, Enter on it fetches nothing.
+ * The row a failed search leaves in the list: its label says that this is no problem and that Enter shows the cause, and under it
+ * stands the cause. One failure is one row, not one toast per search. `alwaysShow` keeps the row listed whatever is typed
+ * (VS Code hides the rows that do not match what is typed), and as it is no `ProblemRow`, Enter on it fetches nothing: it shows the
+ * whole cause as an error notification and closes the list (BACKLOG P2-424), for the row's line ends in an ellipsis past about 90
+ * characters (BACKLOG P2-22) and the notification stays in the notification centre. The label holds no word a search is likely to type.
  */
 function failureRow(cause: string): vscode.QuickPickItem {
-  return { label: 'Search error', detail: cause, alwaysShow: true };
+  return { label: FAILURE_LABEL, detail: cause, alwaysShow: true };
+}
+
+/** The label of the row a failed search leaves (`failureRow`). Until BACKLOG P2-424 it was `Search error`. */
+export const FAILURE_LABEL = 'Error — Enter shows it whole';
+
+/** The cause the row of a failed search stands for, or undefined of any other row. */
+function causeOfFailureRow(item: vscode.QuickPickItem | undefined): string | undefined {
+  return item !== undefined && !isProblemRow(item) && item.label === FAILURE_LABEL ? item.detail : undefined;
 }
 
 /**
@@ -229,7 +242,7 @@ export async function pickAndFetchProblem(crawler: PickCrawler, deps: PickProble
  * Shows the list with `crawler` and resolves with the problem picked — LeetCode's number, the title and LeetCode's own
  * slug, as the search returned them (`pickedProblem`) — or with undefined when the list is closed without a pick: with
  * Escape, on an empty list or on the row of a failed search, which is no problem. A search that fails leaves that one
- * row, which says the cause (`failureRow`); nothing pops up. A search that waits for LeetCode's problem list — the crawler keeps
+ * row, which says the cause (`failureRow`); nothing pops up while typing, and Enter on that row shows the whole cause (BACKLOG P2-424). A search that waits for LeetCode's problem list — the crawler keeps
  * none (`keepsProblemList`), so the list is downloaded first, by the search as the first search of a day does or by a refresh the
  * search shares — is said by one row under the rows the list shows, from the moment it is asked until it answers (`downloadingRow`).
  * Resolves once the list is closed, and an answer still on its way then reaches nothing.
@@ -240,6 +253,7 @@ export async function pickAndFetchProblem(crawler: PickCrawler, deps: PickProble
  */
 export async function pickProblem(crawler: PickCrawler, deps: PickListDeps = {}): Promise<ProblemSelection | undefined> {
   const { createQuickPick = quickPickOfVSCode, searchDelay = 50, favourites: store } = deps;
+  const showErrorMessage = deps.showErrorMessage ?? ((message: string) => vscode.window.showErrorMessage(message));
 
   const quickPick = createQuickPick();
   quickPick.placeholder = 'Number, title or "number. title"; e:, m: or h: first for a difficulty';
@@ -391,9 +405,14 @@ export async function pickProblem(crawler: PickCrawler, deps: PickListDeps = {})
       const item = quickPick.selectedItems[0];
       if (isProblemRow(item)) {
         resolve({ problemNumber: item.problemNumber, problemName: item.problemName, titleSlug: item.titleSlug });
-      } else {
-        resolve(undefined);
+        return;
       }
+      // The row of a failed search: its whole cause, as a notification that outlives the list (BACKLOG P2-424)
+      const cause = causeOfFailureRow(item);
+      if (cause !== undefined) {
+        showErrorMessage(cause);
+      }
+      resolve(undefined);
     });
 
     quickPick.onDidHide(() => {
