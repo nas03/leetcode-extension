@@ -12321,7 +12321,7 @@ npm entry at `/docs`; `rulesFor` blind to the range; `pinsIn` refusing no other 
 `@types/node` on `^24`; CI's oldest Node 20; a quoted `'20'`; a `node-version-file:`. Follow-up INFRA-148.
 **Ratified (human, 2026-12-02 — the user asked the integrator to take its recommendation):** part (2) split out as INFRA-147. The `allow: dependency-type: development` key stands; Dependabot's documented values for `dependency-type` are `direct`, `indirect`, `all`, `production` and `development`, as the integrator remembers them. GitHub's config check after the next push is the proof, and it is INFRA-147's.
 
-### [!] INFRA-147 · Dependabot: INFRA-11's second half, which only its reference answers; close the `@types/node` 26 pull request `S`
+### [x] INFRA-147 · Dependabot: INFRA-11's second half, which only its reference answers; close the `@types/node` 26 pull request `S`
 **Why:** INFRA-11's Done when (2), split out: whether an option limits the npm entry to development dependencies as such, and what
 `ignore` does to the transitive runtime tree and to security updates. INFRA-11 added, offline (rule 9), what its text proposed:
 `allow: - dependency-type: development` on the npm entry, and kept the `axios` ignore rule beside it. Written from memory: that
@@ -12338,6 +12338,7 @@ after the next push is read; the pull request that bumps `@types/node` 22 → 26
 `dependency-name: node16-types` — which ignores that alias's majors, as the gate pins them — matches it. Written without the reference: if the
 rule matches nothing, it skips nothing, and a pull request for a newer major of the alias is red on `manifest.test.ts` until a human closes it.
 **Done by a human (2026-12-02):** the pull request that bumps `@types/node` 22 → 26 (#4) is closed. What stays: GitHub's check of the config, read once `autonomy` reaches `main`; the user said no release is cut now, so that waits for the next push to `main`.
+**Read (integrator, 2026-12-03, after the user merged `autonomy` into `main` at `a79f7e9`):** Dependabot's first runs on the new `.github/dependabot.yml` — `npm_and_yarn` (run 47090301309) and `github_actions` (run 47090300969) — both succeeded: GitHub took the config, `allow: dependency-type: development` among it. They opened one pull request, #5 (`actions/setup-node` 4 → 6), and none for `axios`, `@types/node` or `node16-types`: the ignore rules hold. PR #4 was closed by the user. Closed; the alias question stays unread and the ignore rule is harmless if it matches nothing (a pull request for the alias would be red on `manifest.test.ts`). The open majors of the actions are INFRA-200.
 
 ### [x] INFRA-148 · `@types/node` 22 lets `src/` use Node APIs the floor's extension host lacks `S`
 **Why:** Review of INFRA-11. The Node types follow CI's oldest Node (22), which the launcher, the probe and vsce run on; the extension
@@ -12445,7 +12446,7 @@ Size: 299 added + 27 removed over nine files — BACKLOG.md 57 + 8, `src/test/un
 50, `vscodeVersion.test.ts` 21 + 1, `src/test/vscodeVersion.ts` 13 + 3, CLAUDE.md 9 + 3, CHANGELOG.md 6 + 4, README.md 2 + 1,
 `src/test/stableReleases.ts` 2 + 1 — an `M`'s (2026-12-02).
 
-### [!] INFRA-12d · CI's VS Code cache: the jobs' durations before and after the key by build `S`
+### [x] INFRA-12d · CI's VS Code cache: the jobs' durations before and after the key by build `S`
 **Why:** The last slice of INFRA-12. Whether the key by build saves time is read from GitHub's runs, and only a human can push and read one.
 It stands above INFRA-12c, not under it: INFRA-13's heading follows INFRA-12's block, and `autonomy` turned that line — a block under it
 would cut a hunk of the integration's; `[!]` keeps the lane's choice by file order on INFRA-12b and INFRA-12c.
@@ -12459,6 +12460,7 @@ the job's minutes is what this records; until then the gain is an inference from
 **Read (integrator, 2026-12-03, CI run 47013268234 — the first run with INFRA-12c, the user's push of `autonomy` @ `a04ef10`):** the floor job, a cache miss and a save, took 86 s end to end (start 01:38:45, end 01:40:11). Its hit, and the other jobs' durations, come with the next push.
 **Read (integrator, 2026-12-03, CI run 47046266281 — the second run with INFRA-12c, the user's push of `autonomy` @ `f83fe2d`):** the floor job with a hit took 77 s (05:56:32 to 05:57:49), against 86 s with a miss and a save the run before: the download of 1.74.0 is about 9 s of it on GitHub's runner. The other jobs' durations wait for a run where they pass the gate.
 **Read (integrator, 2026-12-03, CI run 47051737807, the user's push of `autonomy` @ `6f56aed`):** with misses on 1.149.0 and saves, Node 24 took 3 min 33 s (06:39:46 to 06:43:19) and Node 22 3 min 57 s (06:39:47 to 06:43:44); the floor job, a hit, 76 s. Their hits come with the next push.
+**Read (integrator, 2026-12-03, after the user merged `autonomy` into `main` at `a79f7e9`):** the durations with every Linux key a hit (run 47090259084), against the run before (47051737807: both Linux jobs missed, downloaded and saved): Node 24 3 min 25 s against 3 min 33 s, Node 22 4 min 10 s against 3 min 57 s; the floor job 88 s with a hit (76 s and 77 s in the two runs before, 86 s on its miss). The download of a build on GitHub's runner is about 10 s, inside the jobs' own spread: the key by build saves little time, and its worth is that no job fetches a build it already has. Closed with these numbers.
 
 ### [x] INFRA-124 · The floor job under INFRA-12b's step fails in an outage, where today it passes `S`
 **Why:** INFRA-12b's review. The step asks the update service for `stable` in every job it runs in, and ends the process with 1 where the
@@ -12665,7 +12667,21 @@ lane works from the log's titles, and the integrator reads the next run.
 **Notes:** the user has no Windows machine (2026-12-03): no human run is asked; CI is the only Windows evidence.
 **Attempts:** 0
 
-### [!] INFRA-172 · INFRA-12c's cache on GitHub: whether a run restores its build and saves it once, read from its log alone `S`
+### [ ] INFRA-200 · Dependabot's three pull requests for the actions' majors: `checkout` 4 → 7, `setup-node` 4 → 6, `cache` 4 → 6 `S`
+**Why:** with the config on `main` (INFRA-147), Dependabot holds three pull requests open: #1 `actions/cache` 4 → 6, #2 `actions/checkout`
+4 → 7 and #5 `actions/setup-node` 4 → 6 [read 2026-12-03, `gh pr list`]. A human merges no pull request of the loop's, and each changes
+`.github/workflows/ci.yml` alone, which `src/test/unit/ciWorkflow.test.ts` reads — its specs name `actions/checkout@v4` and
+`actions/setup-node@v4` as the steps they expect.
+**Done when:** the loop bumps the three in `ci.yml` itself — `actions/checkout@v7`, `actions/setup-node@v6`, `actions/cache/restore@v6` and
+`actions/cache/save@v6` —, the specs of `ciWorkflow.test.ts` that name a version follow, after reading each action's release notes for a
+breaking change the workflow meets (Node 24 runtime, inputs renamed, `cache: npm` of setup-node); a CHANGELOG `### Development` bullet. Once
+the change reaches `main`, Dependabot closes the three pull requests itself; the integrator reads the next CI run (all four jobs past
+checkout, setup and the cache steps).
+**Notes:** the release notes are on GitHub, outside rule 9's network: the integrator reads them and writes what they say here before the
+lane builds, or the lane builds on the versions alone and CI's run is the evidence.
+**Attempts:** 0
+
+### [x] INFRA-172 · INFRA-12c's cache on GitHub: whether a run restores its build and saves it once, read from its log alone `S`
 **Why:** INFRA-12c was built offline. What `actions/cache/restore` and `actions/cache/save` do in the three jobs of
 `.github/workflows/ci.yml` was read from the actions' documentation, and no run has shown it; a condition that is never met turns no
 test red. It would only have every run download the build again, or a save that fails its job turn the first run of every release red.
@@ -12684,6 +12700,7 @@ be pending with `bash was not found`, never red.
 **Read (integrator, 2026-12-03, CI run 47013268234 — the first run with INFRA-12c, the user's push of `autonomy` @ `a04ef10`):** the floor job printed `[ci] floor=1.74.0`, missed (`Cache not found for input keys: vscode-test-Linux-1.74.0`), downloaded, ran the suite (346 passing, then 1 in its folder run), found the build complete and saved it (`Cache saved with key: vscode-test-Linux-1.74.0`, 125.17 MiB in `gh cache list`); the job took 86 s. The Node 22, Node 24 and Windows jobs failed at `npm run check` (Python 3.12's wording, fixed in `57c2b3e`; Windows: INFRA-185) before their restore ran, so their keys were neither restored nor saved. Still to read: the next run, whose floor job should restore that key and not save it again, and the first run where the other jobs pass the gate.
 **Read (integrator, 2026-12-03, CI run 47046266281 — the second run with INFRA-12c, the user's push of `autonomy` @ `f83fe2d`):** the floor job hit its key (`Cache hit for: vscode-test-Linux-1.74.0`, `Cache restored successfully`), ran the suite (354 passing, then 1 in its folder run) and skipped its save step — restored once, saved once, as INFRA-12c means. The floor half is read. The Node 22, Node 24 and Windows jobs did not reach their restore: Node 22 and Windows failed at `npm run check` (a Node 22 `rmSync` difference, and INFRA-185), and Node 24 at INFRA-12b's own step — the update service's list holds `0.10.6-release` at 367, which `newestStable` refused whole; both fixed in `3b92a7f`. Still to read: those jobs' first restore and save, after the next push.
 **Read (integrator, 2026-12-03, CI run 47051737807, the user's push of `autonomy` @ `6f56aed`):** Node 22 and Node 24 passed the gate and reached the cache for the first time: each printed `[ci] stable=1.149.0`, missed (`Cache not found for input keys: vscode-test-Linux-1.149.0`), ran the suite and the probe, and saved. The floor job hit again. Still to read: the next run, where the two Linux jobs should hit `vscode-test-Linux-1.149.0` — the first job to save it wins, the other's save is refused as the key exists, which the log should show —, and the Windows job, once INFRA-185 lets it past the gate.
+**Read (integrator, 2026-12-03, after the user merged `autonomy` into `main` at `a79f7e9`):** CI run 47090259084: Node 22 and Node 24 each printed `[ci] stable=1.149.0`, hit `vscode-test-Linux-1.149.0`, and skipped their save; the floor job hit `vscode-test-Linux-1.74.0` as before. Every Linux key is read: restored, saved once. Closed. The Windows job's key waits for that job to pass `npm run check` (INFRA-185), and is INFRA-180's.
 
 ### [x] INFRA-13 · Name the audit findings that are left after P2-40 `S`
 **Why:** Found while doing P2-40. With the upgrade, npm's summary of the whole dependency tree went from `5 vulnerabilities
