@@ -3975,6 +3975,10 @@ not the diff it ran in. Before P2-415 the file went in front of the active colum
 **Done when:** a human decides which shows the file again when a diff and a text tab both hold it; the seam does so, with a unit row with
 `vscode` mocked, and the record says what VS Code did in a throwaway run on both versions.
 **Notes:** needs human. The lane core's file, the seam's.
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** the diff the command ran in is shown again, by
+`vscode.diff` as P2-197 shows one, wherever a text tab of the file is hidden too: the editor the command was handed was that diff's side,
+and the user left the file there. A file whose editor had a column — a text tab — keeps P2-415's rule. Ready: the record reads both
+versions in a throwaway run, as the Done when asks.
 
 ### [ ] P2-434 · A notebook cell's editor switched away from is reported as a closed file: no row states it `S`
 **Why:** The review of P2-415, by reading; not run. A notebook cell's editor has no column and its document (`vscode-notebook-cell`) has
