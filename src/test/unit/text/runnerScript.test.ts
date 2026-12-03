@@ -14,6 +14,12 @@ import twoSum from '../responses/live-examples-two-sum.json';
 // suite starts a real one, P2-87's pythonReads.test.ts has one read its texts and run it, and P2-111's runnerPrelude.test.ts has one run it on what its prelude
 // gives). The examples are those `exampleCases` reads from LeetCode's answers as captured on 2026-11-30 (`live-examples-*.json`, `fetchExamples`' own query)
 // — and on 2026-12-01 for a method that returns nothing (P2-182) —, their test cases line by line as the crawler hands them over (P2-95).
+// Each capture by its source, as CLAUDE.md's "Network" convention asks (BACKLOG P2-299, P2-398): every one a human's, made with a script of
+// .claude/loop/live-capture/, unauthenticated, and copied byte for byte; what it holds is in the record of the item named with it —
+//   live-examples-two-sum.json, live-examples-add-two-numbers.json, live-examples-binary-tree-maximum-path-sum.json, live-examples-lru-cache.json
+//     (2026-11-30, capture2.mjs; BACKLOG P2-87)
+//   live-examples-rotate-array.json (2026-12-01, capture3.mjs; BACKLOG P2-182)
+//   live-examples-remove-duplicates-from-sorted-array.json, live-examples-remove-element.json (2026-12-02, capture5.mjs; BACKLOG P2-194)
 
 /** The examples `exampleCases` reads from a captured answer to `fetchExamples`' query, which must be runnable. */
 function captured(capture: { data: { question: { content: string; exampleTestcases: string; metaData: string } } }): RunnableCases {

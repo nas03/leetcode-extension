@@ -962,6 +962,79 @@ describe('the row of a failed search (BACKLOG P2-424)', () => {
     });
 });
 
+// BACKLOG P2-23a. VS Code reads `$(name)` in the label, in the description and in the detail of a row of a list as a theme icon, and the name is gone
+// from the text (CLAUDE.md, Gotchas). So the cause under the row of a failed search goes into its `detail` through `noIcons` (src/text/icons.ts), and
+// LeetCode's title, difficulty and slug into the three lines of a problem row. What a pick and what Enter hand over is as it came: a notification reads
+// no icon, and the fetch asks LeetCode for the problem by what the search returned. The function's own spec is src/test/unit/text/icons.test.ts
+
+/** The zero-width space (U+200B) `noIcons` puts between a `$` and the `(` after it: by its code, for the Read listing shows it as nothing. */
+const ZERO_WIDTH_SPACE = String.fromCharCode(0x200b);
+
+describe('the cause of a failed search in its row (BACKLOG P2-23a)', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    // The three of the item's Done when, and two `$(` in one cause
+    it.each(['$(error) x', '$(no-such-icon) x', '$(x', '$(one) and $(two)'])('the row shows the cause under it with its `$(` made harmless, and keeps the cause as it came for Enter: %s', async (foreign) => {
+        const cause = `Could not reach LeetCode (${foreign}). Check your internet connection, then try again.`;
+        const list = ownList();
+        const asked: Asked[] = [];
+        const errors: [disposed: number, message: string][] = [];
+        const run = pickProblem(crawlerAskedBy(asked), {
+            createQuickPick: () => list,
+            showErrorMessage: (message) => { errors.push([list.disposed, message]); },
+        });
+
+        await typed(list, 'tw');
+        asked[0].reject(new LeetCodeError('network', cause));
+        await settled();
+        const row = list.items[0];
+        expect(list.items).toHaveLength(1);
+        expect(row?.label).toBe(failureLabel);
+        expect(row?.detail).toBe(cause.split('$(').join(`$${ZERO_WIDTH_SPACE}(`));
+        expect(row?.detail?.includes('$(')).toBe(false);
+        expect((row as { cause?: string } | undefined)?.cause).toBe(cause);
+
+        list.pick();
+        await expect(run).resolves.toBeUndefined();
+        expect(errors).toEqual([[1, cause]]);
+    });
+});
+
+describe('the label, the description and the detail of a problem row (BACKLOG P2-23a)', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it('hold LeetCode\'s title, difficulty and slug with their `$(` made harmless; a pick hands over the three as the search returned them', async () => {
+        const problem: ListedProblem = { questionId: '1', title: '$(error) Two Sum', titleSlug: '$(x-two-sum', difficulty: '$(m)edium', paidOnly: true };
+        const list = ownList();
+        const run = opened(list, { searchProblems: async () => [problem], fetchProblem: async () => { throw new Error('a problem was picked: none is fetched here'); } });
+
+        await typed(list, 'two');
+        expect(list.items).toEqual([{
+            problemNumber: 1,
+            problemName: '$(error) Two Sum',
+            titleSlug: '$(x-two-sum',
+            label: `0001. $${ZERO_WIDTH_SPACE}(error) Two Sum`,
+            description: `Difficulty: $${ZERO_WIDTH_SPACE}(m)edium (Premium)`,
+            detail: `$${ZERO_WIDTH_SPACE}(x-two-sum`,
+        }]);
+
+        list.pick();
+        await expect(run).resolves.toEqual({ problemNumber: 1, problemName: '$(error) Two Sum', titleSlug: '$(x-two-sum' });
+    });
+});
+
 // BACKLOG P2-380. The two problems of this file are written by hand, so their difficulties are LeetCode's own, held to the captured pages
 // of the list for every problem of them that the pages hold — 1 on the page of the problems 1 to 100, 118 on that of 101 to 200 —, and
 // since the Notes

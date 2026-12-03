@@ -4,7 +4,7 @@
  * (CLAUDE.md, "UI seam"), and the messages the seam asks to show are recorded, not shown.
  */
 import * as assert from 'assert';
-import { mkdtemp, readFile, rm, writeFile } from 'fs/promises';
+import { mkdtemp, readFile, writeFile } from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -954,7 +954,7 @@ suite('fetchAndInsert', () => {
             assert.strictEqual(document.getText(), 'x = 1\n');
             assert.strictEqual(await readFile(file, 'utf8'), 'x = 1\n');
         } finally {
-            await rm(folder, { recursive: true, force: true });
+            await removeFolder(folder); // VS Code may still hold the file on Windows (EBUSY, INFRA-211)
         }
     });
 
@@ -1007,16 +1007,21 @@ suite('the setting leetcode.insertPosition, as fetchAndInsert reads it', () => {
         await vscode.commands.executeCommand('workbench.action.closeAllEditors');
     });
 
-    for (const [caseName, setting, content, cursor, expected] of [
-        ['the default, wherever the cursor is: above the first line', 'top', 'a\nb\nc\n', new vscode.Position(1, 1), [...problemLines, 'a', 'b', 'c', '']],
-        ['a value the setting does not offer, wherever the cursor is: as the default', 'Cursor', 'a\nb\nc\n', new vscode.Position(1, 1), [...problemLines, 'a', 'b', 'c', '']],
-        ['cursor, the cursor at the start of a line: above that line', 'cursor', 'a\nb\nc\n', new vscode.Position(1, 0), ['a', ...problemLines, 'b', 'c', '']],
-        ['cursor, the cursor further in a line: below that line', 'cursor', 'a\nb\nc\n', new vscode.Position(1, 1), ['a', 'b', ...problemLines, 'c', '']],
+    // BACKLOG P2-90 (a human's decision, 2026-11-30): once the problem is in, the cursor stands on the line after it, at its start — `after`, the line
+    // that follows the problem among the document's lines afterwards. [executed 2026-12-03, VS Code 1.149.0, the seam as it was before] Left to VS
+    // Code, the cursor stayed on the line it was on, moved by the lines put in above it: above the problem at `cursor`, when the problem went below
+    // that line — and a selection was stretched across the problem, its anchor after the problem and its end before it —; on the line after it
+    // already at `top` with the cursor at the document's start, and at `cursor` with the problem above the cursor's line
+    for (const [caseName, setting, content, cursor, expected, after] of [
+        ['the default, wherever the cursor is: above the first line', 'top', 'a\nb\nc\n', new vscode.Position(1, 1), [...problemLines, 'a', 'b', 'c', ''], problemLines.length],
+        ['a value the setting does not offer, wherever the cursor is: as the default', 'Cursor', 'a\nb\nc\n', new vscode.Position(1, 1), [...problemLines, 'a', 'b', 'c', ''], problemLines.length],
+        ['cursor, the cursor at the start of a line: above that line', 'cursor', 'a\nb\nc\n', new vscode.Position(1, 0), ['a', ...problemLines, 'b', 'c', ''], 1 + problemLines.length],
+        ['cursor, the cursor further in a line: below that line', 'cursor', 'a\nb\nc\n', new vscode.Position(1, 1), ['a', 'b', ...problemLines, 'c', ''], 2 + problemLines.length],
         // The document ends with no line break, and the text ends with one: the document ends with an empty line afterwards
-        ['cursor, the cursor at the end of the last line of a document that ends with no line break: below it, on a new line', 'cursor', 'a\nb', new vscode.Position(1, 1), ['a', 'b', ...problemLines, '']],
-        ['cursor, in a document with CRLF line endings: as in one with LF', 'cursor', 'a\r\nb\r\nc\r\n', new vscode.Position(1, 1), ['a', 'b', ...problemLines, 'c', '']],
+        ['cursor, the cursor at the end of the last line of a document that ends with no line break: below it, on a new line', 'cursor', 'a\nb', new vscode.Position(1, 1), ['a', 'b', ...problemLines, ''], 2 + problemLines.length],
+        ['cursor, in a document with CRLF line endings: as in one with LF', 'cursor', 'a\r\nb\r\nc\r\n', new vscode.Position(1, 1), ['a', 'b', ...problemLines, 'c', ''], 2 + problemLines.length],
         // The line break that starts the text below the last line is the document's too
-        ['cursor, at the end of the last line of a CRLF document that ends with no line break: below it, on a new line', 'cursor', 'a\r\nb', new vscode.Position(1, 1), ['a', 'b', ...problemLines, '']],
+        ['cursor, at the end of the last line of a CRLF document that ends with no line break: below it, on a new line', 'cursor', 'a\r\nb', new vscode.Position(1, 1), ['a', 'b', ...problemLines, ''], 2 + problemLines.length],
     ] as const) {
         test(`the problem goes ${caseName}`, async () => {
             const { document, editor } = await openDocument(content);
@@ -1038,6 +1043,9 @@ suite('the setting leetcode.insertPosition, as fetchAndInsert reads it', () => {
             assert.deepStrictEqual(document.getText().split(/\r?\n/), expected);
             assert.deepStrictEqual(shown.errors, []);
             assert.deepStrictEqual(shown.information, ['Successfully fetched problem: Binary Tree Inorder Traversal (Easy)']);
+            // The cursor afterwards: on the line after the problem, at its start, and no other cursor
+            assert.deepStrictEqual([editor.selection.anchor.line, editor.selection.anchor.character, editor.selection.active.line, editor.selection.active.character], [after, 0, after, 0]);
+            assert.strictEqual(editor.selections.length, 1);
         });
     }
 
@@ -1052,6 +1060,8 @@ suite('the setting leetcode.insertPosition, as fetchAndInsert reads it', () => {
 
         assert.deepStrictEqual(document.getText().split(/\r?\n/), ['a', 'b', ...problemLines, 'c', '']);
         assert.deepStrictEqual(shown.errors, []);
+        // The selection is gone once the cursor is moved (BACKLOG P2-90): one cursor, on the line after the problem
+        assert.deepStrictEqual([editor.selection.anchor.line, editor.selection.active.line, editor.selections.length], [2 + problemLines.length, 2 + problemLines.length, 1]);
     });
 
     // Of several cursors the first decides — the primary selection, `editor.selection` —, whatever line the others are on
@@ -1063,9 +1073,11 @@ suite('the setting leetcode.insertPosition, as fetchAndInsert reads it', () => {
 
         await fetchAndInsert(editor, selection, { ...fakeDeps(shown), insertPositionSetting: () => 'cursor' });
 
-        // Below the third line: above the empty line the document ends with
+        // Below the third line: above the empty line the document ends with. One cursor afterwards (BACKLOG P2-90), on the line after the problem:
+        // the empty line
         assert.deepStrictEqual(document.getText().split(/\r?\n/), ['a', 'b', 'c', ...problemLines, '']);
         assert.deepStrictEqual(shown.errors, []);
+        assert.deepStrictEqual([editor.selection.anchor.line, editor.selection.active.line, editor.selections.length], [3 + problemLines.length, 3 + problemLines.length, 1]);
     });
 
     // BACKLOG P2-188: the place is read anew on the second attempt. A keystroke as the problem goes in: a character typed at the cursor,
@@ -1305,6 +1317,32 @@ suite('a problem fetched again into a document that holds its comments', () => {
             assert.deepStrictEqual(shown.errors, []);
         });
     }
+
+    // BACKLOG P2-90. The cursor follows a problem that went in whole (the suite of the setting above); a replaced description moves none: VS Code
+    // puts it, and it is where the user writes — in the solution under the description, at the character of its line it was at. What is read is
+    // that, and not where VS Code counts the line once the description has grown: [executed 2026-12-03, VS Code 1.149.0, the seam as it was
+    // before] on the solution's second line, moved down by the four lines the description grew, 14:8. Red by a seam that moves the cursor as
+    // after an insert — the line after the new description, at its start [executed, the same day, the seam changed by hand]
+    test('a replaced description moves no cursor: it is in the solution still, at the character of its line, and not on the line after the new description', async () => {
+        const { document, editor } = await openDocument(fileHolding(problem).join('\n'));
+        // Further in the solution's second line
+        editor.selection = new vscode.Selection(10, 8, 10, 8);
+        const shown = nothingShown();
+
+        await fetchAndInsert(editor, selection, fetching(shown, again));
+
+        assert.deepStrictEqual(document.getText().split(/\r?\n/), fileHolding(again));
+        assert.deepStrictEqual(shown.information, [replacedMessage]);
+        assert.deepStrictEqual(shown.errors, []);
+        // The premise of what follows: the description grew, so the solution's lines are not where they were — under comments that are not the same
+        assert.ok(commentsOf(again).length > commentsOf(problem).length);
+        const cursor = editor.selection.active;
+        // On the solution's second line still, a cursor and not a selection, at the character it was at: a cursor the seam sets stands at a line's start
+        assert.strictEqual(document.lineAt(cursor.line).text, code[1]);
+        assert.deepStrictEqual([editor.selection.anchor.line, cursor.character], [cursor.line, 8]);
+        // And not where a cursor moved as after an insert would stand: the line after the new description
+        assert.notStrictEqual(cursor.line, commentsOf(again).length);
+    });
 
     // Another problem's comments are not this problem's: it goes in where the setting says, with its starter, and they stay
     test('another problem: it goes in above the first line with its starter, and the file keeps the first problem\'s comments and solution', async () => {

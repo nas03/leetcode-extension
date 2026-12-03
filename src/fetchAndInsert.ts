@@ -6,7 +6,7 @@
 // and reads what it would have shown, without reaching LeetCode.
 import * as vscode from 'vscode';
 import type { LeetCodeProblem } from './leetcodeCrawler';
-import { documentLines, insertion, insertPosition } from './insertPosition';
+import { documentLines, insertion, insertPosition, lineAfter } from './insertPosition';
 import { otherLanguageNote } from './text/languages';
 import { formatProblemComments, formatProblemContent, problemComments } from './text/python';
 
@@ -76,13 +76,15 @@ export const noEditorMessage = 'No active editor found. Please open a file first
 const editRejectedMessage = 'Could not insert the problem: the file that was active when you ran the command did not take it. Open that file and run the command again.';
 
 /**
- * Whether a tab of some group shows `document` as a text editor: whether the user still has it open. A diff editor's tab is not one: a file
- * open in a diff editor alone is `diffTabOf`'s (BACKLOG P2-197).
+ * The column of a group whose tab shows `document` as a text editor — VS Code's active group when it is one of them, else the first —:
+ * whether the user still has it open, and where. `undefined` when no tab does. A diff editor's tab is not one: a file open in a diff editor
+ * alone is `diffTabOf`'s (BACKLOG P2-197).
  */
-function hasTab(document: vscode.TextDocument): boolean {
+function textTabColumn(document: vscode.TextDocument): vscode.ViewColumn | undefined {
   const uri = document.uri.toString();
-  return vscode.window.tabGroups.all.some((group) => group.tabs.some((tab) =>
+  const holding = vscode.window.tabGroups.all.filter((group) => group.tabs.some((tab) =>
     tab.input instanceof vscode.TabInputText && tab.input.uri.toString() === uri));
+  return (holding.find((group) => isActiveGroup(group.viewColumn)) ?? holding[0])?.viewColumn;
 }
 
 /** A diff editor's tab as `diffShownAgain` asks VS Code for it: its two URIs, its label and the group it is in. */
@@ -94,8 +96,10 @@ interface DiffTab {
 }
 
 /**
- * The tab that holds `document` as a side of a diff editor — either side, as P2-198's decision counts them —, for a file no text editor's
- * tab shows: one the user has open in a diff editor alone. `undefined` when none does.
+ * The tab that holds `document` as a side of a diff editor — either side, as P2-198's decision counts them —: for a file no text editor's
+ * tab shows, one the user has open in a diff editor alone (P2-197); and for a side of no column a command ran in, whatever text tab holds
+ * the file too (P2-433). The first such tab of any group: of two diffs of one file, the one the command ran in is not told apart.
+ * `undefined` when none does.
  */
 function diffTabOf(document: vscode.TextDocument): DiffTab | undefined {
   const uri = document.uri.toString();
@@ -172,17 +176,26 @@ async function editorShowing(editor: vscode.TextEditor): Promise<vscode.TextEdit
   if (!vscode.workspace.textDocuments.includes(editor.document)) {
     return undefined;
   }
-  if (!hasTab(editor.document)) {
-    // Open in a diff editor alone, hidden behind another file of its group (BACKLOG P2-197, a human's decision): the diff is shown again and
-    // its side takes the problem, or no diff editor holds the document and nothing does
+  const tabColumn = textTabColumn(editor.document);
+  // Open in a diff editor alone, hidden behind another file of its group (BACKLOG P2-197, a human's decision): the diff is shown again and
+  // its side takes the problem, or no diff editor holds the document and nothing does. So too where the command ran in a side of a diff —
+  // an editor of no column — that is open still, whether or not a text tab holds the file as well (BACKLOG P2-433, a human's decision: the
+  // user left the file there): up to it the text tab was shown again, in front of its group, and the diff stayed hidden [executed
+  // 2026-12-03, VS Code 1.74.0 and 1.149.0, the diff and the text tab in one group]
+  if (tabColumn === undefined || (editor.viewColumn === undefined && diffTabOf(editor.document) !== undefined)) {
     return diffShownAgain(editor);
   }
   // Shown again in front of its own group, over what is in front there, with the focus when that group is VS Code's active one, whatever
   // had the focus in it (`isActiveGroup`): a key typed afterwards goes into the file with the problem, as before P2-180 (P2-185, P2-190 and
   // P2-191, a human's decisions) — over a file of the group, a view that is no text editor (the Settings UI, a Markdown preview, an image
-  // preview) and a notebook alike. With the focus in another group it is not taken, and keys typed go on going where they were going (P2-180)
+  // preview) and a notebook alike. With the focus in another group it is not taken, and keys typed go on going where they were going (P2-180).
+  // An editor of no column — a side of a diff editor the command ran in, the diff closed meanwhile — is shown again in the group of its text
+  // tab (BACKLOG P2-415, a decision): its own column handed on, `undefined`, was VS Code's active column, which opened a second tab of the
+  // file there, and no focus was taken where the group was the active one, so a key typed afterwards went into no file [executed 2026-12-03,
+  // VS Code 1.74.0 and 1.149.0]
+  const column = editor.viewColumn ?? tabColumn;
   // `Thenable` has no `catch`
-  return vscode.window.showTextDocument(editor.document, { viewColumn: editor.viewColumn, preserveFocus: !isActiveGroup(editor.viewColumn) })
+  return vscode.window.showTextDocument(editor.document, { viewColumn: column, preserveFocus: !isActiveGroup(column) })
     .then((shown) => shown, () => undefined);
 }
 
@@ -199,11 +212,13 @@ async function editorShowing(editor: vscode.TextEditor): Promise<vscode.TextEdit
  * before anything is fetched. When another file was shown in front of the editor's while LeetCode answered, the problem goes into the
  * editor that shows its document: the one in another group when the document is shown there — as either side of a diff editor too, in
  * that group or in the file's own (P2-186, P2-198) —, else the one that shows it again in its
- * own group, in front — the diff editor it is open in alone, where that is so (P2-197) —: with the focus when that group is VS Code's active one, otherwise without taking it (`editorShowing`;
+ * own group, in front — the diff editor it is open in alone, where that is so (P2-197), and the diff the command ran in, open still (P2-433) —: with the focus when that group is VS Code's active one, otherwise without taking it (`editorShowing`;
  * BACKLOG P2-41, P2-180, P2-185, P2-191). An edit VS Code refuses — the document changed between the seam's read and it, by a keystroke —
  * is tried once more on the document as it is then, the place read anew (BACKLOG P2-188) — unless the first would have replaced the comments
  * and the second would not, when nothing is written (BACKLOG P2-203). A failed fetch is reported as an error message,
- * and so is a document closed meanwhile and an edit refused twice or not tried again; nothing is inserted then.
+ * and so is a document closed meanwhile and an edit refused twice or not tried again; nothing is inserted then. Once the problem is
+ * in, the cursor stands on the line after it, at the line's start, wherever it was (BACKLOG P2-90, a human's decision; `lineAfter`,
+ * src/insertPosition.ts); of a replaced description the cursor is left where VS Code puts it.
  */
 export async function fetchAndInsert<TProblem>(
   editor: vscode.TextEditor | undefined,
@@ -294,6 +309,14 @@ export async function fetchAndInsert<TProblem>(
         }).then((applied) => applied, () => false);
         if (inserted) {
             outcome = replacement === undefined ? 'inserted' : 'replaced';
+            // The cursor follows the problem (BACKLOG P2-90, a human's decision): once the problem is in, the cursor stands on the line after it, at
+            // the line's start, on the editor that took it — wherever the cursor was. Left to VS Code it stays on the line it was on: above the
+            // problem, at `cursor`, when the problem went below that line [executed 2026-12-03, VS Code 1.149.0]. Of a replaced description the
+            // cursor is left where VS Code puts it: the user's solution is under it, and the cursor is where they write it
+            if (replacement === undefined) {
+                const after = lineAfter(place, text);
+                target.selection = new vscode.Selection(after, 0, after, 0);
+            }
         }
       }
       if (outcome === 'refused') {

@@ -6,7 +6,7 @@ import { isTransient, LeetCodeError, retryAfterMsOf, retryDelayMs, Transport, tr
 import { cacheTtlMinutesOf, LeetCodeCrawler, ListCancellation, PROBLEM_LIST_DEADLINE_MS, ProblemListStore, requestTimeoutSecondsOf } from '../../leetcodeCrawler';
 import { htmlToText } from '../../text/html';
 import { LANGUAGES } from '../../text/languages';
-import { graphqlResponse, noWait, questionListFixture, RawQuestion, treeSnippet, twoSumQuestion } from './fixtures';
+import { graphqlResponse, httpError, noWait, questionListFixture, RawQuestion, tooManyRequests, treeSnippet, twoSumQuestion } from './fixtures';
 
 // Captured from LeetCode on 2026-11-28 and copied byte for byte out of the git-ignored `handoff/`:
 //   handoff/repro/api-probe/responses/r07-details-paid-missing-ranges.json (HTTP 200)
@@ -36,17 +36,6 @@ vi.mock('axios', () => ({
 
 const post = vi.mocked(axios.post);
 const GRAPHQL_URL = 'https://leetcode.com/graphql/';
-
-/** What axios rejects with when LeetCode answers outside 2xx: the status and the parsed body. */
-function httpError(status: number, data?: unknown): Error {
-  return Object.assign(new Error(`Request failed with status code ${status}`), { response: { status, data } });
-}
-
-/** What axios rejects with for an HTTP 429, with the answer's headers as Node gives them: in lower case. */
-function tooManyRequests(retryAfter?: string): Error {
-  const headers = retryAfter === undefined ? {} : { 'retry-after': retryAfter };
-  return Object.assign(new Error('Request failed with status code 429'), { response: { status: 429, data: '', headers } });
-}
 
 /**
  * Opening of the 83 KB HTML page LeetCode sent for a malformed query, as HTTP 499
@@ -730,7 +719,7 @@ describe('searchProblems', () => {
     expect(reversed).toEqual([]);
   });
 
-  it('"number. title": the title matches whose number starts with the number, and all the title matches when none does', async () => {
+  it('"number. title": the title matches whose number starts with the number, and nothing when none does', async () => {
     post.mockResolvedValue(questionListResponse(sumProblems));
 
     const numbered = await new LeetCodeCrawler().searchProblems('16. sum', 10);
@@ -738,8 +727,9 @@ describe('searchProblems', () => {
 
     // Of the eight title matches, two — not 170, whose number starts with 17
     expect(numbered.map(r => r.questionId)).toEqual(['16', '167']);
-    // No title match has a number that starts with 7: the four title matches are listed anyway
-    expect(others.map(r => r.questionId)).toEqual(['1', '167', '170', '653']);
+    // No title match has a number that starts with 7: nothing is listed — until BACKLOG INFRA-34b (a human's decision of 2026-11-30)
+    // the four title matches were, by the fallback
+    expect(others).toEqual([]);
   });
 
   // The title used to be LeetCode's to match, and the number only a filter on what LeetCode answered for it

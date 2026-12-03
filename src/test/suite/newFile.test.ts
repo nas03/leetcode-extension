@@ -18,7 +18,7 @@ import { FAVOURITES_STORE_KEY, FavouritesStore } from '../../favourites';
 import { NewFileCommandDeps, newProblemFile, pickAndNewProblemFile } from '../../newFile';
 import { PickCrawler } from '../../pickProblem';
 import { realPath } from '../../problemFileDisk';
-import { asVSCodeWritesIt, removeFolder } from './everyOS';
+import { asVSCodeWritesIt, inLineEndingsOf, removeFolder } from './everyOS';
 import { FakeList } from './fakeList';
 import { openUntitled } from './untitled';
 import { AUTO, unsupportedLanguageMessage } from '../../text/languages';
@@ -353,7 +353,8 @@ suite('newProblemFile', () => {
 
         assert.deepStrictEqual(requests, []);
         assert.strictEqual(await readFile(file, 'utf8'), '');
-        assert.deepStrictEqual(showing(file), [solution]);
+        // The edit takes the document's line ending, CRLF on Windows (INFRA-211)
+        assert.deepStrictEqual(showing(file), [inLineEndingsOf(editor.document, solution)]);
         assert.strictEqual(vscode.window.activeTextEditor?.document.uri.fsPath, asVSCodeWritesIt(file));
         assert.deepStrictEqual(shown.information, [`${name} already exists: it was opened, not changed.`]);
         assert.deepStrictEqual(shown.errors, []);
@@ -411,8 +412,8 @@ suite('newProblemFile', () => {
             // the edits was open still], so one document of the file is looked for among all that are open, as the command tells one: by the real path
             const realFile = await realPath(file);
             const open = await Promise.all(vscode.workspace.textDocuments.map(async document => (await realPath(document.uri.fsPath)) === realFile ? document.getText() : null));
-            assert.deepStrictEqual(open.filter((text): text is string => text !== null), [solution]);
-            assert.deepStrictEqual(showing(file), [solution]);
+            assert.deepStrictEqual(open.filter((text): text is string => text !== null), [inLineEndingsOf(editor.document, solution)]);
+            assert.deepStrictEqual(showing(file), [inLineEndingsOf(editor.document, solution)]);
             assert.strictEqual(vscode.window.activeTextEditor?.document.uri.toString(), editor.document.uri.toString(), 'the editor in front is the one with the edits');
             assert.deepStrictEqual(shown.information, [`${name} already exists: it was opened, not changed.`]);
             assert.deepStrictEqual(shown.errors, []);

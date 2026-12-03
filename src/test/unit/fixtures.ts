@@ -111,3 +111,20 @@ export const noWait = (): Promise<void> => Promise.resolve();
 export function graphqlResponse(payload: unknown): { data: { data: unknown } } {
   return { data: { data: payload } };
 }
+
+/**
+ * What axios rejects with when LeetCode answers outside 2xx: the status and the parsed body. One copy for every spec file that hands a
+ * transport such a failure (BACKLOG P2-388).
+ */
+export function httpError(status: number, data?: unknown): Error {
+  return Object.assign(new Error(`Request failed with status code ${status}`), { response: { status, data } });
+}
+
+/**
+ * What axios rejects with for an HTTP 429, with the answer's headers as Node gives them: in lower case — `retry-after`, when a
+ * `Retry-After` is given. One copy for the specs of the crawler and of the README (BACKLOG P2-388).
+ */
+export function tooManyRequests(retryAfter?: string): Error {
+  const headers = retryAfter === undefined ? {} : { 'retry-after': retryAfter };
+  return Object.assign(new Error('Request failed with status code 429'), { response: { status: 429, data: '', headers } });
+}

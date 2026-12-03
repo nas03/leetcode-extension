@@ -4,7 +4,7 @@ import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import { htmlToText } from '../../text/html';
 import { exampleCases } from '../../text/exampleCases';
 import { exampleInputs } from '../../text/runnable';
-import { graphqlResponse, noWait, questionListFixture, twoSumQuestion } from './fixtures';
+import { graphqlResponse, httpError, noWait, questionListFixture, twoSumQuestion } from './fixtures';
 // Captured from LeetCode and copied byte for byte into src/test/unit/responses/, each by its source as CLAUDE.md's "Network" convention asks (BACKLOG P2-299).
 // Each human's script sits in .claude/loop/live-capture/, and what the capture holds is in the record of the item named with it:
 //   live-examples-two-sum.json, live-examples-add-two-numbers.json, live-examples-binary-tree-maximum-path-sum.json, live-examples-lru-cache.json,
@@ -63,11 +63,6 @@ function leetCode(requests: Request[], body: unknown = twoSumResponse): Transpor
     requests.push({ query, variables });
     return body;
   };
-}
-
-/** What axios rejects with when LeetCode answers outside 2xx: the status and the parsed body. */
-function httpError(status: number, data?: unknown): Error {
-  return Object.assign(new Error(`Request failed with status code ${status}`), { response: { status, data } });
 }
 
 describe('fetchExamples', () => {

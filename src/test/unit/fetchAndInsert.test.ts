@@ -17,7 +17,8 @@ import { formatProblemContent } from '../../text/python';
 // specs of keys state only in a window keys reach.
 // Since BACKLOG P2-301 the describe before the last holds the seam to saying, in each of its two messages, when the problem came in another language
 // than the one asked for: what only the extension suite held before.
-// Since BACKLOG P2-197 the last describe states which focus the seam asks for when it shows a diff editor again: with the diff's group standing for the file's.
+// Since BACKLOG P2-197 the describe before the last states which focus the seam asks for when it shows a diff editor again: with the diff's group standing for the file's.
+// Since BACKLOG P2-90 the last describe states where the cursor stands once the problem is in: the line after it, on the editor that took it.
 
 /** VS Code's state, as the mocked module reads it: what a spec sets, and what the seam asked of `showTextDocument`. */
 const state = vi.hoisted(() => ({
@@ -29,8 +30,11 @@ const state = vi.hoisted(() => ({
     activeGroup: 1,
     /** `vscode.workspace.textDocuments`. */
     documents: [] as FakeDocument[],
-    /** The documents a text tab shows, by the text of their URI: `hasTab` asks for one and reads no column, so the fake lists them all under the first group. */
-    tabbed: [] as string[],
+    /**
+     * The documents a text tab shows, by the text of their URI: one given alone is listed in every group, where the seam asks whether a tab
+     * shows it and the column it reads is the active group's; one given with a column, in that group alone (BACKLOG P2-415).
+     */
+    tabbed: [] as (string | { uri: string; viewColumn: number })[],
     /** Each call of `vscode.window.showTextDocument`: the document, the options it was asked with, and the editor it resolved with. */
     shown: [] as { document: FakeDocument; options: object; editor: FakeEditor }[],
     /** A file switched away from from the seam's step: it lands — this runs — when the answer of the edit after the step is made. */
@@ -40,6 +44,16 @@ const state = vi.hoisted(() => ({
     /** Each call of `vscode.commands.executeCommand`: the command and what it was asked with. */
     commands: [] as { id: string; args: unknown[] }[],
 }));
+
+/**
+ * `vscode.Selection` as the seam makes one for the cursor it sets once the problem is in (BACKLOG P2-90): an anchor and an active end, each by a line
+ * and a character. Hoisted as the mocked module's state is: the mock hands it out, and the fake editor's setter reads the class.
+ */
+const MockSelection = vi.hoisted(() => class Selection {
+    constructor(readonly anchorLine: number, readonly anchorCharacter: number, readonly activeLine: number, readonly activeCharacter: number) {}
+    get anchor(): { line: number; character: number } { return { line: this.anchorLine, character: this.anchorCharacter }; }
+    get active(): { line: number; character: number } { return { line: this.activeLine, character: this.activeCharacter }; }
+});
 
 vi.mock('vscode', () => {
     class Position {
@@ -65,17 +79,26 @@ vi.mock('vscode', () => {
             return state.active;
         },
         get tabGroups() {
-            // The text tabs are listed in every group, as `hasTab` reads no column of a text tab; each diff lies in the group of its column. A tab
-            // names its group and a diff's tab its label, as VS Code's do
+            // A text tab given alone is listed in every group, one given with a column in its group; each diff lies in the group of its column.
+            // A tab names its group and a diff's tab its label, as VS Code's do
             const tabsOf = (viewColumn: number) => [
-                ...state.tabbed.map((uri) => ({ label: uri, group: undefined as unknown, input: new TabInputText({ toString: () => uri }) })),
+                ...state.tabbed
+                    .filter((tabbed) => typeof tabbed === 'string' || tabbed.viewColumn === viewColumn)
+                    .map((tabbed) => typeof tabbed === 'string' ? tabbed : tabbed.uri)
+                    .map((uri) => ({ label: uri, group: undefined as unknown, input: new TabInputText({ toString: () => uri }) })),
                 ...state.diffTabs.filter((diff) => diff.viewColumn === viewColumn).map((diff) => ({
                     label: diff.label,
                     group: undefined as unknown,
                     input: new TabInputTextDiff({ toString: () => diff.original }, { toString: () => diff.modified }),
                 })),
             ];
-            const groups = [...new Set([1, state.activeGroup, ...state.diffTabs.map((diff) => diff.viewColumn)])]
+            const columns = [
+                1,
+                state.activeGroup,
+                ...state.diffTabs.map((diff) => diff.viewColumn),
+                ...state.tabbed.flatMap((tabbed) => typeof tabbed === 'string' ? [] : [tabbed.viewColumn]),
+            ];
+            const groups = [...new Set(columns)].sort((a, b) => a - b)
                 .map((viewColumn) => ({ viewColumn, tabs: tabsOf(viewColumn) }));
             for (const group of groups) {
                 for (const tab of group.tabs) {
@@ -85,9 +108,9 @@ vi.mock('vscode', () => {
             return { all: groups, activeTabGroup: groups.find((group) => group.viewColumn === state.activeGroup) };
         },
         showTextDocument(document: FakeDocument, options: { viewColumn?: number }) {
-            // In front of the group the options name, over what is in front there, and as an editor of its own: how VS Code shows a
-            // file switched away from again. What another group shows stays
-            const editor = new FakeEditor(document, options.viewColumn);
+            // In front of the group the options name — the active one where they name none, as VS Code's default is —, over what is in front
+            // there, and as an editor of its own: how VS Code shows a file switched away from again. What another group shows stays
+            const editor = new FakeEditor(document, options.viewColumn ?? state.activeGroup);
             state.visible = [...state.visible.filter((visible) => visible.viewColumn !== editor.viewColumn), editor];
             state.shown.push({ document, options, editor });
             return Promise.resolve(editor);
@@ -118,7 +141,7 @@ vi.mock('vscode', () => {
             .map((document) => new FakeEditor(document));
         state.visible = [...state.visible.filter((visible) => visible.viewColumn !== viewColumn), ...sides];
     }
-    return { Position, Range, TabInputText, TabInputTextDiff, window, workspace, commands };
+    return { Position, Range, Selection: MockSelection, TabInputText, TabInputTextDiff, window, workspace, commands };
 });
 
 /** What the seam's step asked to have happen lands: as an edit's answer is made (`FakeEditor.edit`). */
@@ -200,16 +223,43 @@ class FakeEditBuilder {
     }
 }
 
-/** An editor as the seam uses it: in the first group unless it is given another, its cursor at the start of the document. */
+/**
+ * An editor's column where VS Code gives none (`viewColumn` `undefined`): a side of a diff editor's [executed 2026-12-01, VS Code 1.74.0 and
+ * 1.148.0: CLAUDE.md, Gotchas]. Its own value, as `FakeEditor` takes a column left out for the first (BACKLOG P2-415).
+ */
+const noColumn = Symbol('no column');
+
+/** An editor as the seam uses it: in the first group unless it is given another — or `noColumn` —, its cursor at the start of the document. */
 class FakeEditor {
-    readonly selection = { active: { line: 0, character: 0 } };
+    /** The cursor, at the start of the document unless a spec moves it. */
+    private cursor: { active: { line: number; character: number } } = { active: { line: 0, character: 0 } };
+    /** The cursor: what the seam reads the place by, and what it sets once the problem is in (BACKLOG P2-90). */
+    get selection(): { active: { line: number; character: number } } { return this.cursor; }
+    /**
+     * Takes the mocked `Selection` alone, as a real editor is given one: the seam makes a `Selection`, and anything else it might set is refused here
+     * — the seam's catch would then report it. [Whether VS Code refuses another object was not read.]
+     */
+    set selection(value: { active: { line: number; character: number } }) {
+        if (!(value instanceof MockSelection)) {
+            throw new Error('Illegal argument: selection');
+        }
+        this.cursor = value;
+    }
+    /** Puts the cursor at line `line`, character `character`, as a spec sets a `Selection` on a real editor. */
+    moveCursorTo(line: number, character: number): void {
+        this.cursor = { active: { line, character } };
+    }
     /** How many times `edit` was asked. */
     edits = 0;
     /** What the edits that were applied were asked to insert, in order. */
     readonly applied: Insert[] = [];
 
-    /** `viewColumn` is the group the editor is in, which the seam compares with VS Code's active editor's. */
-    constructor(readonly document: FakeDocument, readonly viewColumn = 1) {}
+    /** The group the editor is in, which the seam compares with VS Code's active group; `undefined` for `noColumn`. */
+    readonly viewColumn: number | undefined;
+
+    constructor(readonly document: FakeDocument, column: number | typeof noColumn = 1) {
+        this.viewColumn = column === noColumn ? undefined : column;
+    }
 
     /**
      * VS Code's rules for an edit (CLAUDE.md, Gotchas), as its two sides keep them: the extension host refuses the edit of an
@@ -498,6 +548,52 @@ describe('fetchAndInsert, a file shown again: which focus it asks for (vscode mo
 
         expectShownAgainWith({ viewColumn: 2, preserveFocus: false }, document, editor, shown);
     });
+
+    // BACKLOG P2-415 (a decision). The command ran in a side of a diff editor — an editor of no column —, the diff was closed meanwhile and the
+    // file's own text tab is hidden behind another file. The file is shown again in the group of that tab, by its column, with the focus by
+    // that group: up to P2-415 the seam handed on the side's `undefined`, VS Code's active column, and asked for no focus, for no group's
+    // column is `undefined` [executed 2026-12-03, VS Code 1.74.0 and 1.149.0, a throwaway spec of the suite: in one group the file came in
+    // front of the active group and a key typed afterwards went into no file; with its tab in a second group, a second tab of it opened in
+    // the active one]
+    function noColumnSide(tabs: { viewColumn: number }[]) {
+        const document = new FakeDocument('x = 1\n');
+        const editor = new FakeEditor(document, noColumn);
+        state.visible = tabs.map(({ viewColumn }) => new FakeEditor(new FakeDocument('other\n'), viewColumn));
+        state.documents = [document, ...state.visible.map((visible) => visible.document)];
+        state.tabbed = tabs.map(({ viewColumn }) => ({ uri: document.uri.toString(), viewColumn }));
+        return { document, editor };
+    }
+
+    it('an editor of no column, the file\'s tab in the active group: shown again in front of that group, with the focus', async () => {
+        const { document, editor } = noColumnSide([{ viewColumn: 1 }]);
+        // The fixture's claim: the editor the command read has no column, as a diff's side has none
+        expect(editor.viewColumn).toBeUndefined();
+        state.active = state.visible[0];
+
+        const shown = await insertWith(editor, () => undefined);
+
+        expectShownAgainWith({ viewColumn: 1, preserveFocus: false }, document, editor, shown);
+    });
+
+    it('an editor of no column, the file\'s tab in a second group, the first the active one: shown again in front of the tab\'s group, without the focus', async () => {
+        const { document, editor } = noColumnSide([{ viewColumn: 2 }]);
+        state.active = state.visible[0];
+
+        const shown = await insertWith(editor, () => undefined);
+
+        expectShownAgainWith({ viewColumn: 2, preserveFocus: true }, document, editor, shown);
+    });
+
+    // Tabs of the file in two groups: the active group's is the one shown again, not the first group's
+    it('an editor of no column, the file\'s tabs in two groups, the second the active one: shown again in front of the second, with the focus', async () => {
+        const { document, editor } = noColumnSide([{ viewColumn: 1 }, { viewColumn: 2 }]);
+        state.active = state.visible[1];
+        state.activeGroup = 2;
+
+        const shown = await insertWith(editor, () => undefined);
+
+        expectShownAgainWith({ viewColumn: 2, preserveFocus: false }, document, editor, shown);
+    });
 });
 
 // BACKLOG P2-301. Since BACKLOG P2-60 a problem may come in another language than the one asked for, and the seam says so in each of its two
@@ -683,5 +779,181 @@ describe('fetchAndInsert, a diff shown again: which focus it asks for (vscode mo
         const shown = await insertWith(editor, () => undefined);
 
         expectDiffShownAgainWith({ viewColumn: 1, preserveFocus: false }, [document.uri.toString(), before.uri.toString(), 'the file'], document, editor, shown);
+    });
+
+    // BACKLOG P2-433 (a human's decision, 2026-12-03). The command ran in the diff's side — an editor of no column — and a text tab holds the file as well, both
+    // hidden behind another file: the diff the command ran in is shown again, not the text tab. Up to it the text tab was shown again, in front of its group, and the
+    // diff stayed hidden [executed 2026-12-03, VS Code 1.74.0 and 1.149.0, a throwaway spec of the suite: the diff and the text tab in one group]. A file whose editor
+    // had a column — a text tab's — keeps P2-415's rule: that tab is shown again, though a diff holds the file too. [executed 2026-12-03, this file alone run] Red by
+    // the seam before P2-433 (the first two); by one that shows the diff wherever a diff's tab holds the file, the editor's column not asked (the third)
+    it('the side of no column, a text tab of the file in the diff\'s group too: the diff is shown again, not the text tab, with the focus', async () => {
+        const { document, before } = hiddenDiff();
+        const editor = new FakeEditor(document, noColumn);
+        // The fixture's claim: the editor the command read has no column, as a diff's side has none
+        expect(editor.viewColumn).toBeUndefined();
+        state.tabbed = [{ uri: document.uri.toString(), viewColumn: 1 }];
+        state.active = state.visible[0];
+
+        const shown = await insertWith(editor, () => undefined);
+
+        expectDiffShownAgainWith({ viewColumn: 1, preserveFocus: false }, [before.uri.toString(), document.uri.toString(), 'the file'], document, editor, shown);
+    });
+
+    // The text tab in a second group, the active one: the diff is still what is shown again, in its own group, and the focus is not taken there
+    it('the side of no column, a text tab of the file in another group, the active one: the diff is shown again in its group, without the focus', async () => {
+        const { document, before } = hiddenDiff();
+        const editor = new FakeEditor(document, noColumn);
+        const beside = new FakeEditor(new FakeDocument('beside\n'), 2);
+        state.visible = [...state.visible, beside];
+        state.documents = [...state.documents, beside.document];
+        state.tabbed = [{ uri: document.uri.toString(), viewColumn: 2 }];
+        state.active = beside;
+        state.activeGroup = 2;
+
+        const shown = await insertWith(editor, () => undefined);
+
+        expectDiffShownAgainWith({ viewColumn: 1, preserveFocus: true }, [before.uri.toString(), document.uri.toString(), 'the file'], document, editor, shown);
+    });
+
+    // The control: the command ran in the file's text tab — an editor of a column —, and a diff holds the file too: the text tab is shown again, and VS Code's command
+    // is not asked for
+    it('an editor of a column, a diff holding the file too: its text tab is shown again, not the diff', async () => {
+        const { document, editor } = hiddenDiff();
+        expect(editor.viewColumn).toBe(1);
+        state.tabbed = [{ uri: document.uri.toString(), viewColumn: 1 }];
+        state.active = state.visible[0];
+
+        const shown = await insertWith(editor, () => undefined);
+
+        expect(state.commands).toEqual([]);
+        expect(state.shown).toHaveLength(1);
+        expect(state.shown[0].document).toBe(document);
+        expect(state.shown[0].options).toStrictEqual({ viewColumn: 1, preserveFocus: false });
+        expect(state.shown[0].editor.applied).toEqual([{ line: 0, character: 0, text: inserted }]);
+        expect(document.text).toBe([...problemLines, 'x = 1', ''].join('\n'));
+        expect(shown.errors).toEqual([]);
+        expect(shown.information).toEqual([insertedMessage]);
+    });
+});
+
+// BACKLOG P2-90 (a human's decision, 2026-11-30). Once the problem is in, the cursor stands on the line after it, at the line's start, on the editor
+// that took it — wherever the cursor was. Left to VS Code, the cursor stays on the line it was on: above the problem, at `cursor`, when the problem
+// went below that line [executed 2026-12-03, VS Code 1.149.0]. Of a replaced description the cursor is left where VS Code puts it: the decision names
+// the inserted problem, and the user's solution is under a replaced description. Which line it is, is `lineAfter`'s (src/test/unit/insertPosition.test.ts);
+// here that the seam sets the cursor there, and where it sets none. The suite reads the same on a real editor (src/test/suite/fetchAndInsert.test.ts).
+// [executed 2026-12-03, this file alone run] Red by a seam that sets no cursor (the first three); by one that sets it on the editor the command read
+// (the third); by one that sets it on a replaced description as well (the fourth); by one that sets a plain object for the cursor — which the fake's
+// setter refuses, it taking the mocked `Selection` alone, and the seam's catch reports: eighteen specs of this file, every one whose insert is
+// applied.
+describe('fetchAndInsert, where the cursor is once the problem is in (vscode mocked)', () => {
+    beforeEach(() => {
+        state.visible = [];
+        state.active = undefined;
+        state.activeGroup = 1;
+        state.documents = [];
+        state.tabbed = [];
+        state.shown = [];
+        state.landing = undefined;
+        state.diffTabs = [];
+        state.commands = [];
+    });
+
+    /** The cursor the seam sets: at the start of `line`, its anchor and its active end. */
+    const cursorAt = (line: number) => ({ anchor: { line, character: 0 }, active: { line, character: 0 } });
+
+    /** Runs the seam on `editor` with the setting `setting`, the fetch resolving with `fetched` and `beforeEdit` as the seam's step; gives what it asked to show. */
+    async function run(editor: FakeEditor, setting: unknown, fetched: LeetCodeProblem, beforeEdit: () => void = () => undefined) {
+        const shown = { information: [] as string[], errors: [] as string[] };
+        await fetchAndInsert(editor as unknown as vscode.TextEditor, selection, {
+            fetchProblem: async () => fetched,
+            withProgress: (task) => task({ report: () => undefined }),
+            insertPositionSetting: () => setting,
+            showErrorMessage: (message) => { shown.errors.push(message); },
+            showInformationMessage: (message) => { shown.information.push(message); },
+            beforeEdit,
+        });
+        return shown;
+    }
+
+    it('at top: on the line after the problem, at its start', async () => {
+        const editor = new FakeEditor(new FakeDocument('a\nb\nc\n'));
+        state.visible = [editor];
+
+        const shown = await run(editor, 'top', problem);
+
+        expect(editor.applied).toHaveLength(1);
+        expect(editor.selection).toMatchObject(cursorAt(problemLines.length));
+        expect(shown.errors).toEqual([]);
+    });
+
+    // The case the item was filed for: the cursor further in a line, the problem below that line — and the cursor was left on that line, above the problem
+    it('at cursor, the cursor further in a line — the problem goes below it: on the line after the problem, not on the line the cursor was on', async () => {
+        const editor = new FakeEditor(new FakeDocument('a\nb\nc\n'));
+        editor.moveCursorTo(1, 1);
+        state.visible = [editor];
+
+        const shown = await run(editor, 'cursor', problem);
+
+        expect(editor.applied).toEqual([{ line: 2, character: 0, text: inserted }]);
+        expect(editor.selection).toMatchObject(cursorAt(2 + problemLines.length));
+        expect(shown.errors).toEqual([]);
+    });
+
+    // The problem goes in through the editor that shows the file again (BACKLOG P2-204's spec above): the cursor is that editor's
+    it('through the editor that shows the file again: that editor\'s cursor, and not the one the command read', async () => {
+        const document = new FakeDocument('x = 1\n');
+        const editor = new FakeEditor(document);
+        const other = new FakeEditor(new FakeDocument('other\n'));
+        const before = editor.selection;
+        state.visible = [editor];
+        state.documents = [document, other.document];
+        state.tabbed = [document.uri.toString()];
+        // Something typed and another file shown in the file's group before the first attempt alone, as in the spec above: the first edit is refused
+        // and the file is shown again for the second
+        let steps = 0;
+
+        const shown = await run(editor, 'top', problem, () => {
+            steps += 1;
+            if (steps === 1) {
+                document.type('typed meanwhile\n');
+                state.landing = () => {
+                    state.visible = [other];
+                    state.active = other;
+                };
+            }
+        });
+
+        expect(steps).toBe(2);
+        expect(state.shown).toHaveLength(1);
+        expect(state.shown[0].editor.applied).toHaveLength(1);
+        expect(state.shown[0].editor.selection).toMatchObject(cursorAt(problemLines.length));
+        expect(editor.applied).toEqual([]);
+        expect(editor.selection).toBe(before);
+        expect(shown.errors).toEqual([]);
+    });
+
+    it('a replaced description: no cursor is set', async () => {
+        const editor = new FakeEditor(new FakeDocument(formatProblemContent(problem) + 'x = 1\n'));
+        const before = editor.selection;
+        state.visible = [editor];
+
+        const shown = await run(editor, 'top', problem);
+
+        expect(editor.applied).toEqual([]);
+        expect(editor.selection).toBe(before);
+        expect(shown.errors).toEqual([]);
+    });
+
+    it('an edit refused twice: no cursor is set, and the refusal is reported', async () => {
+        const document = new FakeDocument('x = 1\n');
+        const editor = new FakeEditor(document);
+        const before = editor.selection;
+        state.visible = [editor];
+
+        const shown = await run(editor, 'top', problem, () => { document.type('typed meanwhile\n'); });
+
+        expect(editor.applied).toEqual([]);
+        expect(editor.selection).toBe(before);
+        expect(shown.errors).toEqual(['Could not insert the problem: the file that was active when you ran the command did not take it. Open that file and run the command again.']);
     });
 });

@@ -544,10 +544,31 @@ const joinedBelow = (key) => key?.command === 'notebook.cell.joinBelow' && names
  * not there yet then]; through Quick Open it came up in the notebook editor with its list of cells focused. The state is proved by
  * notebookKey, which then ran `notebook.cell.joinBelow, when: notebookEditorFocused` on both versions — and joined the two cells, which
  * the context's undo reverts.
+ *
+ * Quick Open not open within `wait`: the state is given up — "Quick Open did not open", and reachAndPress reaches anew —, and the key was
+ * pressed: an Escape follows it and the page is read closed after it, `wait` ms at most (INFRA-143). Before, this branch pressed nothing,
+ * and a Quick Open that came up from that key after the wait — shown late, or not at all by a page that does not render it — stayed up.
+ * The Escape is pressed though the page never showed the widget: the key was pressed, and what it opened in VS Code is open whether or
+ * not the page shows it. With nothing up the Escape goes to what has the focus, as `resolve` presses one where its state is not seen; with
+ * the focus in a plain editor it ran nothing [executed, the throwaway below: the Escape pressed after Quick Open had closed resolved to no
+ * command on 1.149.0, and 1.74.0's log, for the Escape after it, said that no when clause matched the context]. A page that reads Quick
+ * Open open after the Escape is left to the failure, and nothing more is pressed there.
+ * [executed 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0, without the extension; a throwaway since removed] The page showed Quick
+ * Open at its first read after the key, 8 to 14 ms after its press returned: a Quick Open not shown within the wait was not brought about,
+ * and this branch was not entered in an instance. The reach was not run through reachAndPress there. With Quick Open left up 1.5 s by the
+ * key alone: Escape closed it — 1.149.0 logged `workbench.action.closeQuickOpen, when: inQuickOpen`; 1.74.0 gave the probe no line of that
+ * key to read, as it does not for the palette's —; on another left up so, the key ran `workbench.action.quickOpenNavigateNextInFilePicker,
+ * when: inFilesPicker && inQuickOpen`, a built-in extension's binding, the picker stayed up, and the reach pressed into it went on in it
+ * and passed; on a third, "Notifications: Clear All Notifications" ran from the palette opened over it, which left no quick input open. So
+ * the Why of INFRA-143 said more than VS Code does — with Quick Open up, its key does not toggle it closed —, and in reachAndPress, where
+ * `clear` runs after a reach that did not get there, the palette met the leftover first. A Quick Open that comes up later than the page
+ * read closed is left to that palette too.
  */
 async function reachNotebook(app, wait = 5000) {
   await app.press(MAC ? ['cmd', 'p'] : ['ctrl', 'p']);
   if (!(await waitFor(() => app.inPage(QUICK_INPUT_OPEN), wait))) {
+    await app.press(['escape']); // the key was pressed: what it opened is not left up for the next attempt (INFRA-143)
+    await waitFor(() => app.inPage(`!(${QUICK_INPUT_OPEN})`), wait);
     return { proof: null, tried: ['Quick Open did not open'] };
   }
   await app.text(NOTEBOOK);
@@ -1460,21 +1481,26 @@ const builtInBinding = (key) => !!key?.chord && /^built-in extension \S/.test(ke
  * versions the proof came at the first press [executed 2026-12-02, macOS]: no longer wait has been seen. The chord is ended by `resolve`'s Escape: completing it
  * would open a preview. The file is opened by Quick Open, as the notebook is (reachNotebook), and closed after: the probe's own file is
  * active again for the checks — by "View: Revert and Close Editor", which the palette lists first for its title, where for "View: Close
- * Editor" it listed "View: Close All Editor Groups" [executed 2026-12-02, macOS, 1.148.0]; the file is never changed. Until INFRA-112 the instance slept 3 s instead. `wait` is each step's wait for the page.
+ * Editor" it listed "View: Close All Editor Groups" [executed 2026-12-02, macOS, 1.148.0]; the file is never changed. Until INFRA-112 the instance slept 3 s instead. `wait` is each step's wait for the page, the probe's deadline unless
+ * another is given (INFRA-214): this is the first Quick Open of its instance, and with 5 s the probe ended on Windows in CI at
+ * "did not list probe.md first", before any check (run 47114214272, VS Code 1.149.0) — a first search of the folder on a cold
+ * runner taking longer is the likely cause, not proven. A wait that the page meets at once costs nothing more; reachProblems
+ * waits so too. reachNotebook keeps its 5 s: reachAndPress tries it three times, and the notebook was reached so on Windows
+ * (run 46778249713, VS Code 1.148.0) as the first Quick Open of the instance with the extension.
  */
-async function builtInsRegistered(app, { version, deadline = REGISTER_DEADLINE, interval = REGISTER_INTERVAL, wait = 5000 }) {
+async function builtInsRegistered(app, { version, deadline = REGISTER_DEADLINE, interval = REGISTER_INTERVAL, wait = DEADLINE }) {
   await app.press(MAC ? ['cmd', 'p'] : ['ctrl', 'p']);
   if (!(await waitFor(() => app.inPage(QUICK_INPUT_OPEN), wait))) {
-    throw new Error(`Quick Open did not open: VS Code ${version} cannot open ${MARKDOWN}, where the probe sees the keybindings of its built-in extensions registered`);
+    throw new Error(`Quick Open did not open within ${wait} ms: VS Code ${version} cannot open ${MARKDOWN}, where the probe sees the keybindings of its built-in extensions registered`);
   }
   await app.text(MARKDOWN);
   if (!(await waitFor(() => app.inPage(`!!document.querySelector('.quick-input-widget .monaco-list-row.focused')?.textContent.includes(${JSON.stringify(MARKDOWN)})`), wait))) {
     await app.press(['escape']);
-    throw new Error(`Quick Open did not list ${MARKDOWN} first: VS Code ${version} cannot open it, where the probe sees the keybindings of its built-in extensions registered`);
+    throw new Error(`Quick Open did not list ${MARKDOWN} first within ${wait} ms: VS Code ${version} cannot open it, where the probe sees the keybindings of its built-in extensions registered`);
   }
   await app.press(['enter']);
   if (!(await waitFor(() => app.inPage(ACTIVE_TAB(MARKDOWN)), wait))) {
-    throw new Error(`${MARKDOWN} did not become the active tab after Enter in Quick Open`);
+    throw new Error(`${MARKDOWN} did not become the active tab within ${wait} ms after Enter in Quick Open`);
   }
   const inFile = `document.querySelector(${JSON.stringify(FILE_FOCUS_TARGET)})?.focus()`;
   let source = null; // what the log named last, said when the wait is done
@@ -1487,7 +1513,7 @@ async function builtInsRegistered(app, { version, deadline = REGISTER_DEADLINE, 
   });
   await app.runCommand('View: Revert and Close Editor');
   if (!(await waitFor(() => app.inPage(ACTIVE_TAB('probe.txt')), wait))) {
-    throw new Error(`probe.txt is not the active tab after "View: Revert and Close Editor" closed ${MARKDOWN}: the checks would read another file`);
+    throw new Error(`probe.txt is not the active tab within ${wait} ms after "View: Revert and Close Editor" closed ${MARKDOWN}: the checks would read another file`);
   }
   return { presses, source };
 }
