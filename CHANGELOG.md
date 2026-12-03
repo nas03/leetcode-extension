@@ -10,6 +10,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   `Could not reach LeetCode ($(error) x)` showed without its `$(error)`, and so did a problem whose title, difficulty or slug held `$(`. An
   invisible zero-width space now stands between the `$` and the `(`, and the text reads as it came. LeetCode has not been seen to send `$(`
   in a title, a difficulty or a slug (BACKLOG P2-23a).
+- **`LeetCode: Show Hints` shows a hint as it came, where its text holds `$(`**: VS Code draws `$(name)` in the label of a row as an icon and
+  drops the name from the text, as it does in the list of problems. An invisible zero-width space now stands between the `$` and the `(` of
+  each `$(` in a hint's row, and the hint reads as it came. LeetCode has not been seen to send `$(` in a hint (BACKLOG P2-23b).
 - **`LeetCode: Run Examples` keeps 100000 characters of what a solution prints on Windows too**: Python ends a printed line with `\r\n`
   there, and the line break was counted as two characters, so fewer were shown than the line under them said. A line break now counts as
   one on every system (BACKLOG INFRA-211).
@@ -294,7 +297,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - Extension tests pin what the two commands of a link and `LeetCode: Show Hints` hand VS Code for a `URL:` line whose address
   holds `$(name)` — the syntax of an icon, to VS Code: the address and the slug as they came, into messages, the title of the list
   of hints, a hint's row and the message of a problem with no hints. Pinned as a known quirk, for BACKLOG P2-23 to measure and
-  to flip. No change to the extension's behaviour (BACKLOG P2-70a).
+  to flip — and measured since, by BACKLOG P2-23a and P2-23b: a hint's row is made harmless, the rest is shown as it came.
+  No change to the extension's behaviour (BACKLOG P2-70a).
 - Extension tests pin what the two commands of a link and `LeetCode: Show Hints` do with the terminal's accessible buffer focused. On a VS Code
   that can focus it — 1.149.0 — each reads the buffer as a file: the link the terminal printed is acted on and its problem asked for, where the
   buffer is no file of the user's; on 1.74.0, which cannot, the problem fetched last is. Pinned as a known quirk, for BACKLOG P2-58 to flip. Theirs

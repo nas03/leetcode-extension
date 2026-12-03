@@ -37,6 +37,8 @@ const thirdHint: Row[] = [
 /** Every hint revealed, the newest on top: in no order that a sort by label gives. */
 const everyRow: Row[] = [...thirdHint, ...secondHint, ...firstHint];
 const labelsOf = (rows: readonly Row[]): string[] => rows.map((row) => row.label);
+/** A zero-width space (U+200B), as `noIcons` writes it (src/text/icons.ts): by its code, for the Read listing shows it as nothing. */
+const ZERO_WIDTH_SPACE = String.fromCharCode(0x200b);
 
 /**
  * BACKLOG P2-73. Two Sum's hints as `fetchHints` hands them over: LeetCode's captured answer (`live-hints-two-sum.json`) as text. Its second
@@ -665,30 +667,32 @@ suite('Show Hints (BACKLOG P1-10g)', () => {
     });
   }
 
-  /** BACKLOG P2-23, with P2-70a. A `URL:` line written by hand with `$(name)` in its address — the address, the slug it names and Pascal's Triangle's file holding it —, and an address that names no problem at all. */
+  /** BACKLOG P2-23, with P2-70a and P2-23b. A `URL:` line written by hand with `$(name)` in its address — the address, the slug it names and Pascal's Triangle's file holding it —, and an address that names no problem at all. */
   const withIconSyntax = 'https://leetcode.com/problems/pascals-triangle$(error)/';
   const withIconSlug = 'pascals-triangle$(error)';
   const fileWithIconSyntax = pascalsTriangleFile.replace(pascalsTriangle.url, withIconSyntax);
 
-  // BACKLOG P2-23, with P2-70a. A `URL:` line written by hand with `$(name)` in its address — what VS Code reads in a label as an icon —
-  // names a slug with it in. KNOWN QUIRK (pinned, not endorsed): the slug goes as it came to LeetCode, into the title of the list, and a hint
-  // holding `$(…)` as it came into its row. What VS Code makes of `$(` in a title and in a row was not measured: P2-23 measures it, and flips
-  // this spec to the harmless form it decides
-  test("with `$(…)` in the address of the active file's URL line, the slug is shown as it came, in the title of the list, and a hint's `$(…)` as it came in its row: KNOWN QUIRK, not made harmless", async () => {
+  // BACKLOG P2-23b, with P2-70a. A `URL:` line written by hand with `$(name)` in its address — what VS Code reads in the label of a row as an
+  // icon, dropping the name from the text (CLAUDE.md, Gotchas) — names a slug with it in. The slug goes as it came to LeetCode, and as it came
+  // into the title of the list, which VS Code shows as it came, reading no icon in a title (P2-23a's reading). A hint holding `$(…)` goes into
+  // its row made harmless (`hintRows`, src/text/hints.ts). Up to P2-23b both went as they came, pinned by P2-70a as a known quirk; the row is
+  // what is flipped
+  test("with `$(…)` in the address of the active file's URL line, the slug goes as it came to LeetCode and into the title of the list, and a hint's `$(…)` into its row made harmless", async () => {
     await showDocument(fileWithIconSyntax);
     const revealed = await revealing(['Keep $(error) in mind.']);
 
     assert.deepStrictEqual(revealed.asked.map((request) => request.slug), [withIconSlug]);
     assert.strictEqual(revealed.pick.title, `Hints for ${withIconSlug}`);
-    assert.deepStrictEqual(labelsOf(revealed.pick.items), ['Keep $(error) in mind.']);
+    assert.deepStrictEqual(labelsOf(revealed.pick.items), [`Keep $${ZERO_WIDTH_SPACE}(error) in mind.`]);
     await escape();
     await ended(revealed.state, 1);
   });
 
-  // The same slug in the message of a problem LeetCode lists no hints for, and an address that names no problem at all in the message that
-  // reports its line (BACKLOG P2-381): KNOWN QUIRK (pinned, not endorsed) as the title's is, and P2-23's to flip. In both LeetCode is asked for
-  // nothing, and no list opens
-  test("with `$(…)` in the address of the active file's URL line, the slug is shown as it came in the message of a problem LeetCode lists no hints for, and an address naming no problem as it came in the message that reports its line: KNOWN QUIRK, not made harmless", async () => {
+  // BACKLOG P2-23b. The same slug in the message of a problem LeetCode lists no hints for, and an address that names no problem at all in the
+  // message that reports its line (BACKLOG P2-381): both go to VS Code as they came, and that is what is shown — a notification's message is shown
+  // as it came, VS Code reading no icon in it (P2-23a's reading, CLAUDE.md, Gotchas) —, so nothing is made harmless there. P2-70a pinned both
+  // as a known quirk, unmeasured. In both LeetCode is asked for nothing, and no list opens
+  test("with `$(…)` in the address of the active file's URL line, the slug goes as it came in the message of a problem LeetCode lists no hints for, and an address naming no problem as it came in the message that reports its line: VS Code shows a notification's message as it came (P2-23a's reading)", async () => {
     for (const [file, kind, slugs, message] of [
       [fileWithIconSyntax, 'information', [withIconSlug], `No hints to show: LeetCode lists none for the problem "${withIconSlug}".`],
       // The problem the crawler remembers is not asked for in its place

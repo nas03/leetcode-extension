@@ -301,7 +301,8 @@ hint is wrapped in rows of at most 50 characters, and its first row is tagged `H
 hides no row, but while the text stands VS Code may list the rows in an order of its own. **Enter** clears the text as it
 reveals the next hint, leaving it on top with its rows together. **Enter** on the last hint closes the list, and so do Escape
 and the focus leaving it for the editor. A hint is a spoiler, so nothing is asked for until the command runs, and the hints
-are not kept: each run asks LeetCode once.
+are not kept: each run asks LeetCode once. A hint's text is shown as it came: where it holds `$(`, which VS Code would draw as
+an icon in a row, an invisible zero-width space stands between the `$` and the `(`, as in the list of problems.
 
 The problem is the one named in the `URL:` line at the top of the active file, in the comments a fetched problem is written
 in: a Python docstring, or the comments of another language — a block comment in a Java file, a line comment in a Go file. The
@@ -664,7 +665,7 @@ leetcode-extension/
 │   ├── text/examples.ts        # Removes the Examples section, before and after the conversion to text
 │   ├── text/python.ts          # The docstring; docstringUrl, which reads the link of a problem back from it, and problemUrl from the comments of every language; problemComments, which finds the description a fetch of the same problem replaces; the starter code with its class definitions uncommented
 │   ├── text/runnable.ts        # The code of a file made runnable: the typing import, `pass` in empty bodies, the main block and the calls
-│   ├── text/hints.ts           # The rows a hint becomes for a list, at most 50 characters each, and the slug in the address of a problem's page
+│   ├── text/hints.ts           # The rows a hint becomes for a list, at most 50 characters each and with `$(` made harmless, and the slug in the address of a problem's page
 │   ├── text/literal.ts         # The value of an example as LeetCode writes it, read into a tree and written back as Python writes it
 │   ├── text/exampleCases.ts    # Each example as the runner of Run Examples takes it: the arguments by the types of metaData, the expected output
 │   ├── text/runnerScript.ts    # The Python script of Run Examples: it imports your file, calls Solution's method on each example — or the methods a design problem's example names — and reports PASS or FAIL

@@ -1,5 +1,6 @@
 // What "LeetCode: Show Hints" shows a hint as, and how it names the problem whose hints it asks for (BACKLOG P1-10f). Pure: no I/O, no `vscode`
 // import, so that vitest reads it. The function of the command is built over it (src/showHints.ts, BACKLOG P1-10g).
+import { noIcons } from './icons';
 
 /**
  * The most characters a row of a hint holds. A row of a list in VS Code is one line, cut off at the width of the list, so rows are kept short enough to
@@ -12,8 +13,13 @@ const ROW_WIDTH = 50;
  * rows of at most 50 characters: a row takes a word when it fits with the space before it, and the next row begins with that word otherwise. A word
  * longer than 50 characters would be cut off by the list, so it is cut here instead, between code points and never inside one: the row before it ends,
  * the word fills rows of 50 characters to its last one, and that last one is a row of its own, so that no row starts with the end of a word. A hint
- * that is blank — empty, or spaces alone — gives no row. The wrap counts what `length` counts, the units of UTF-16, and a cut counts code points: a
- * row never holds more than 50 characters, and where it meets characters of two units it holds fewer.
+ * that is blank — empty, or spaces alone — gives no row. The wrap counts what `length` counts, the units of UTF-16, of the hint as it came, and a cut
+ * counts code points: a row never holds more than 50 characters of the hint, and where it meets characters of two units it holds fewer.
+ *
+ * The wrap over, each row goes through `noIcons` (src/text/icons.ts; BACKLOG P2-23b): a hint is LeetCode's text, and VS Code reads `$(name)` in the
+ * label of a row as an icon and drops the name from the text (CLAUDE.md, Gotchas). The zero-width space that is put in draws nothing, so a row is
+ * still as wide as what it holds of the hint; put in before the wrap it would count a character, and a row would hold one character less of the hint
+ * for each `$(` in it. Where a cut parts a `$(` — a `$` ending one row and the `(` starting the next — no row holds one, and nothing is made harmless.
  */
 export function hintRows(hint: string): string[] {
   const rows: string[] = [];
@@ -45,7 +51,7 @@ export function hintRows(hint: string): string[] {
   if (row !== '') {
     rows.push(row);
   }
-  return rows;
+  return rows.map(noIcons);
 }
 
 /** A row of the list of hints: its text, and — on the first row of a hint alone — which hint it is, counted from the first one LeetCode lists. */

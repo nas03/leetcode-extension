@@ -7842,7 +7842,7 @@ versions: the description with `$(no-such-icon) two` and `$(x`, the title with b
 screen reader's reading of the space, which is in a row's `aria-label`, is a human's look, filed; that no spec holds `src/text/` free of `vscode`
 is left as it is. (2026-12-03)
 
-### [ ] P2-23b · `LeetCode: Show Hints` and the link commands by P2-23a's reading: a hint's row made harmless, P2-70a's five other pins un-pinned `S`
+### [x] P2-23b · `LeetCode: Show Hints` and the link commands by P2-23a's reading: a hint's row made harmless, P2-70a's five other pins un-pinned `S`
 **Why:** P2-23's Why named three commands more, whose six places BACKLOG P2-70a pins as they stand. P2-23a's reading (CLAUDE.md,
 Gotchas) sorts them: a hint's text goes into the label of a row, which VS Code reads `$(name)` in as an icon — the one place to make
 harmless —; the address the two link commands name and the slug the list is titled with and two messages name go into messages and into
@@ -7857,6 +7857,40 @@ Problem in Browser's when VS Code did not open the link; the slug as it came int
 with no hints and into the message that reports a line naming no problem; a hint's `$(…)` as it came into its row. The function after
 the wrap, on each row: the space draws nothing, so a row stays within what is drawn of its text, where before the wrap a `$(` would
 count a character more.
+**Done:** this commit — `hintRows` (`src/text/hints.ts`) puts each row through `noIcons` (`src/text/icons.ts`) once the wrap is over: the wrap
+counts the hint as it came, and a row holds at most its 50 characters, the space drawing nothing. In `src/test/suite/showHints.test.ts` the row's
+spec is flipped — its label `Keep $(error) in mind.` with the space between the `$` and the `(` —, and the two that pin the title and the two
+messages no longer say KNOWN QUIRK: each states that the text goes to VS Code as it came, which a title and a notification show as it came, reading
+no icon (P2-23a's reading). In `src/test/suite/problemLink.test.ts` the same for each link command. No source changed but `hintRows`; the comments
+of the five specs and their titles say since when and why. README's "Show Hints" says a hint is shown as it came; CHANGELOG has its bullet.
+Specs: three of `hintRows` and one of `hintList` in `src/test/unit/text/hints.test.ts` — every `$(` of a row parted and nothing else changed; the
+space put in after the wrap: a row of 50 characters of the hint holds a word ending in `$(` where one character more before it sends the word to a
+row of its own; a cut word's rows made harmless each, and a `$(` the cut parts left as it is, for no row holds one. The page read as well
+(GOTCHAS.md, the bullet on `$(name)` in a row; a throwaway since removed, on 1.149.0 and 1.74.0): with the fix built, the row of a hint held the
+space, drew no `codicon` and was as wide as its text as it came, 132.78 px and 184.5 px; in the same page a raw label and a raw description of a
+list of the spec's own drew `codicon-error` and lost the name; the title stood as it came. Two cells P2-23a left to inference — the space in a
+label, and in a description, which its problem rows rely on — are read. LeetCode has not been seen to send `$(` in a hint: the tree keeps three
+hints, Two Sum's (`live-hints-two-sum.json`; two other captures hold none and one `null`), and none holds one. Mutants [executed 2026-12-03, each
+restored]: the function left out — 4 red of the unit spec, and in the suite 362 passing, 8 pending, 1 failing, the row's spec by its label —; the
+text made harmless before the wrap — 2 red, the order's two. Review (loop-reviewer): APPROVE, no must-fix; four should-fix taken — the lead-in
+comment of a unit spec, which miscounted the units of a row holding the space; CHANGELOG's P2-70a bullet, which said the pins were still to flip;
+the titles of the five specs un-pinned, which said a notification shows the text as it came where their assertions end at what goes to VS Code —
+each names P2-23a's reading now —; README's tree, the row of `text/hints.ts`. Its follow-up is filed as P2-431. Gate on the final tree: check
+3745 in 58 files; ext on VS Code 1.149.0: 368 passing, 3 pending, then 1 passing, exit 0 for both launches; the floor (`npm run test:ext:floor`)
+on 1.74.0: 368 passing, 3 pending, then 1 passing, exit 0 for both. Not run: the probe, CI. (2026-12-03)
+
+### [ ] P2-431 · Text typed into the list of hints against a label that holds the zero-width space: measured by nobody `S`
+**Why:** From the review of P2-23b. Since P2-23b the label of a hint's row holds a zero-width space between the `$` and the `(` of each `$(` of
+the hint, for VS Code reads `$(name)` in a label as an icon. VS Code filters the rows of a QuickPick by their label against the text typed:
+whether `$(error)`, a part of it, or `error` typed lists and orders a row whose label holds the space as it did the hint as it came was not
+measured. No row is hidden by it — every row of the list always shows (BACKLOG P2-81) — and Enter reveals the next hint whatever row has the
+focus, so no user is held up; what may differ is the order of the rows under text typed, which is VS Code's own.
+**Done when:** measured on VS Code's own list, on 1.74.0 and on the newest, by the page (CLAUDE.md, Gotchas: the launcher's debugging port for
+that run alone, read by a child Node): a hint holding `$(error)` revealed, then `$(error)`, `(error)` and `error` typed, each giving which rows
+are listed and in what order; the same typed into a list of the spec's own whose label is the hint as it came; the reading is in CLAUDE.md,
+Gotchas; a difference between the two is filed for a human's decision with its reading, and none is recorded as none.
+**Notes:** LeetCode has not been seen to send `$(` in a hint (three captured, P2-23b's record), so no user is known to meet it. For the
+integrator to route: the list of hints is `src/showHints.ts`, its spec `src/test/suite/showHints.test.ts`.
 
 ### [ ] P2-25 · Enter on a problem row, on VS Code's own QuickPick `S`
 **Why:** P0-9b built a way to run the command on the real list (write its `value` to type, read `activeItems` for the listed
