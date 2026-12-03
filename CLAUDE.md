@@ -344,8 +344,8 @@ The pick command and the daily command read `activeTextEditor` when they run and
 the file that was active then — shown again first when another file was shown in its place meanwhile: in the editor in another group when
 the document is shown there — either side of a diff editor among them, in that group or in front of the file's own (P2-186, P2-198) —, or, a file open in a
   diff editor alone, in the diff shown again by VS Code's own command `vscode.diff`, in front of the group its tab is in (P2-197) —, else in
-front of its own group: with the focus when VS Code's `activeTextEditor` is a file of that group — so from the terminal and from a QuickPick
-too, then (P2-190) —, otherwise without taking it (P2-41, P2-180, P2-185); a closed one is reported (P2-41).
+front of its own group: with the focus when that group is VS Code's active one (`tabGroups.activeTabGroup`) — so from the terminal, a QuickPick,
+a view that is no text editor and a notebook too, then (P2-190, P2-191) —, otherwise without taking it (P2-41, P2-180, P2-185); a closed one is reported (P2-41).
 With no editor both show `noEditorMessage` before anything else runs — the pick command before its list opens, the daily command before its
 fetch —, and with a setting that names no language both show `unsupportedLanguageMessage` there, the missing file first; LeetCode is asked
 for nothing.

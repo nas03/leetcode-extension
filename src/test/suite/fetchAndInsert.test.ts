@@ -545,6 +545,66 @@ suite('fetchAndInsert', () => {
         })();
     });
 
+    // BACKLOG P2-191 (decided by a human, 2026-12-03): shown again over a view that is no text editor in front of its own group — the Settings UI
+    // here; a Markdown preview, an image preview and a notebook alike by P2-191's record — with the focus on that view, the file shown again
+    // takes the focus too: one rule with P2-185 and P2-190, the group being VS Code's active one. Up to P2-191 the seam asked for no focus here,
+    // VS Code's active editor being `undefined`, and a key typed afterwards went into no file [executed 2026-12-03, VS Code 1.74.0; P2-191's
+    // record]. Read by keys as the two specs above read them: a key typed into the file before the view is opened tells whether keys reach the
+    // window — pending where they do not —, and the key typed after the problem is pending, not red, where it reached no file and VS Code then
+    // says the window has not the desktop's focus (BACKLOG P2-377)
+    test('shown again over the Settings UI focused in front of its own group: the file shown again takes the focus, and a key typed afterwards goes into it', function (this: Mocha.Context) {
+        return (async () => {
+            const { document, editor } = await openDocument();
+            const column = editor.viewColumn;
+            const shown = nothingShown();
+            let keysArrive = false;
+            let fileHidden = false;
+            let groupActive = false;
+
+            await fetchAndInsert(editor, selection, fetchedMeanwhile(shown, async () => {
+                // A key typed reaches the file in front, which has the focus, or does not
+                await type('#');
+                keysArrive = document.getText() === '#x = 1\n';
+                await vscode.commands.executeCommand('workbench.action.openSettings');
+                await until(() => vscode.window.activeTextEditor === undefined, 'the Settings UI in front, no active editor');
+                // The premise, from the API: no active editor (waited for above), the file no longer shown, and its group the active one
+                fileHidden = !vscode.window.visibleTextEditors.some((visible) => visible.document === document);
+                groupActive = vscode.window.tabGroups.activeTabGroup.viewColumn === column;
+            }));
+            // Read before the skip, so that a fetch that failed on the way, or a premise not met, is red, not pending
+            assert.deepStrictEqual(shown.errors, []);
+            assert.ok(fileHidden, 'the Settings UI was in front of the file\'s group');
+            assert.ok(groupActive, 'the file\'s group was the active one');
+            if (!keysArrive) {
+                this.skip();
+            }
+            const inserted = [...problemLines, '#x = 1', ''].join('\n');
+            // In front of its own group again, over the Settings UI
+            assert.ok(vscode.window.visibleTextEditors.some((visible) => visible.document === document && visible.viewColumn === column));
+            assert.strictEqual(document.getText(), inserted);
+            assert.deepStrictEqual(shown.information, ['Successfully fetched problem: Binary Tree Inorder Traversal (Easy)']);
+            await type('*');
+
+            // The file holds what it held before the key — so the key reached no file —: pending, not red, where keys no longer reach the
+            // window. Read by a control and not, as the specs above read it, by VS Code's saying that the window has not the desktop's focus
+            // (BACKLOG P2-377): [executed 2026-12-03, VS Code 1.149.0] the window said so while keys reached its focused editor, and this spec
+            // was pending under the seam of P2-185 where it is red now. The control: the file given the focus by the spec itself, and a key
+            // typed; when it arrives, keys reach the window, and the key before it missed the file by the seam's doing
+            if (document.getText() === inserted) {
+                await vscode.window.showTextDocument(document, column);
+                await type('+');
+                if (document.getText() === inserted) {
+                    this.skip();
+                }
+            }
+            // The key typed after the problem is in the file shown again, which took the focus — alone: with it taken off, the file is as
+            // the insert left it
+            const withKey = document.getText();
+            assert.ok(withKey.includes('*'), 'the key typed after the problem went into the file shown again');
+            assert.strictEqual(withKey.replace('*', ''), inserted);
+        })();
+    });
+
     // BACKLOG P2-180 (decided by a human, 2026-11-30): shown in another group meanwhile, the file takes the problem there. Up to it the
     // seam brought the file to the front of the group the command ran in instead — over the file shown there —, and focused it
     test('shown in another group meanwhile: the file takes the problem there, and the group it was in is left as it is, the focus included', async () => {
