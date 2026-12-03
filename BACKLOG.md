@@ -7443,7 +7443,7 @@ says so.
 `languageId`/`uri.scheme` is. Also seen in the probe: `workbench.action.closeAllEditors` left the editor of a disposed output channel
 open — a spec that shows one must not rely on a teardown. Not measured: a diff editor, a webview, the Settings UI.
 
-### [ ] P2-22 · The row of a failed search: can the whole cause be read? `S`
+### [!] P2-22 · The row of a failed search: can the whole cause be read? `S`
 **Why:** Since P0-9b a failed search leaves one row, label `Search error` with the cause as its `detail`, that stays whatever
 is typed and goes with the list when Escape closes it (before P0-9b a toast outlived the list; up to 1.0.4 the list was
 simply empty). Whether VS Code shows a long cause whole (the GraphQL message runs past 100 characters) or cuts it off at the
@@ -7454,6 +7454,97 @@ Host), has recorded here what is visible, and has said whether a failed search m
 is closed. If a cause is cut off, or must outlive the list, a follow-up item says how the row changes (a shorter detail, the
 whole message on demand, or a record elsewhere).
 **Notes:** needs human. The choice of `detail` over one long label was made for the same reason (P0-9b) and is unverified.
+**Measured (2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0; a human's look is to confirm (3)):** the Why's "cannot be measured from the
+extension host" no longer holds: a spec of the suite can read the workbench's page through its debugging port — the port among the
+launcher's `launchArgs` for that run alone, as BACKLOG P2-366's run had it and this one's did —, on the floor too, where the spec starts the
+`node` of the ext host's `PATH`, which speaks to the page (CLAUDE.md, Gotchas: the bullets on reading the page and on a QuickPick's `detail`).
+A throwaway spec, since removed, ran the command on VS Code's own QuickPick, rejected its search with each of seven causes and read the page:
+five the code raises for a search, the network one as the suite names it (`unreachable`, `src/test/suite/pickProblem.test.ts`: axios's detail
+as a browser gives it), and a `graphql` one built as `graphqlError` makes it (`src/leetcodeApi.ts`), with the message captured in
+`src/test/unit/responses/r10-daily.json`. The lane's next session, finishing the item after the first was cut off, wrote the spec anew and read
+again on both versions that day — every number of (3), each as at first; the clip's width and style in (1) and (2); the `aria-label`, the
+`title` and the hover in (4) — and added the rows of the network failure's two texts, as the probe's record gives them. The first reading's
+alone, not read again: the list's own width in (2), which the clip's widths agree with — 25 px less on 1.149.0 and 33 px less on 1.74.0 —, and
+the name of the element that clips, in (1).
+(1) The form. The row is two lines, 44 px: the label, then the cause on a line of its own — one line only, for the cause's element sits in
+`.quick-input-list-label-meta`, `overflow: hidden; text-overflow: ellipsis; white-space: nowrap`, on both versions. A line break in a cause makes
+no second row, the row 44 px still: on 1.149.0 it is drawn where it stands, 9 px wider than the space it replaces; on 1.74.0 it reads as a space.
+(2) The width. The list is 600 px wide from a window about 970 px wide up, and 62 per cent of the window's width below — 496 px at 800, 372 at
+600, 310 at 500, 248 at 400 —; the cause's line has 575 px of it at the full width on 1.149.0, 567 px on 1.74.0, and 471 and 463 px at 800, 347
+and 339 at 600, 285 and 277 at 500, 223 and 215 at 400.
+(3) The characters shown, at the default zoom (a 13-px font), on 1.149.0 / 1.74.0 — in a window as wide as that (1200 and 1024 px here), then in
+one 800, 600, 500 and 400 px wide; the window of 500 px a real one, resized from the page, the others the page laid out as such:
+- 82 characters: whole / whole; then 75/74, 55/54, 45/44, 34/33 —
+`LeetCode did not return data, but an error page or an empty body. Try again later.`
+- 89: whole / whole; then 73/71, 53/51, 43/42, 32/30 — `Could not reach LeetCode (Network Error). Check your internet connection, then try again.`
+- 97: 88/87; then 72/71, 53/52, 44/43, 33/31 — `LeetCode's answer to the problem list has an unexpected shape — the extension may need an update.`
+- 117: 94/92; then 75/73, 54/53, 44/42, 33/32 —
+`The problem list could not be downloaded in time: LeetCode did not deliver all its pages within 2 minutes. Try again.`
+- 132: 92/91; then 76/74, 54/53, 44/42, 35/34 —
+`LeetCode says it lists 10001 problems, more than the 10000 this version of the extension can read. The extension may need an update.`
+- 135: 92/91; then 73/71, 51/50, 41/40, 32/31 —
+`LeetCode refused the request (HTTP 499) and returned no data.`
+`Try again later; if it keeps happening, the extension may need an update.`
+- 262: 87/85; then 70/69, 52/50, 42/40, 32/31 —
+`LeetCode rejected the query (HTTP 400) — the extension may need an update.`
+`LeetCode said: Cannot query field "frontendQuestionId" on type "QuestionNode".`
+`Did you mean "frontendPreviews", "canSeeQuestion", "questionId", "randomQuestionUrl" or "challengeQuestion"?`
+The network failure as an extension host makes it carries the socket's message, which names the proxy: two lengths, each read on both versions,
+the texts the probe's record gives (`SHOWN`, `scripts/test/keybinding.test.js`; executed 2026-12-01, macOS; 1.149.0's detail not read) —
+- 149, the host of 1.148.0: 91/90; then 75/74, 55/53, 44/43, 34/32 —
+`Could not reach LeetCode (Failed to establish a socket connection to proxies: PROXY 127.0.0.1:54015).`
+`Check your internet connection, then try again.`
+- 112, the host of 1.74.0: 86/85; then 68/67, 48/47, 39/39, 32/30 —
+`Could not reach LeetCode (connect ECONNREFUSED 127.0.0.1:54015). Check your internet connection, then try again.`
+So in a window 970 px wide or wider — by the list's width in (2), the first reading's — a cause of up to about 90 characters is whole and a
+longer one ends in an ellipsis: of the seven, the two shortest are whole and five lose their ends — the first is read as far as "…the extension
+may need a", and of the last nothing of what LeetCode said is seen but "sai". The width is the text's, not the count: 89 characters of the
+network one are 548 px and whole, 97 of the first 617 px. The row of 89 is the suite's text: the network failure a user sees is one of the two
+under the seven, and it is cut in a wide window — by the count, the longer ends inside the proxy's address, its port and all the advice after
+it unseen. A timeout is another message, `LeetCode did not answer in time. Try again.`: `classifyRejection` reads axios's `ECONNABORTED` and
+`ETIMEDOUT` before the network error (`src/leetcodeApi.ts`) [read, not run]. In a window 800 px wide all nine are cut, 67 to 76 characters seen.
+(4) What is left to read. The whole cause is in the row while the list is open: the row's `aria-label` is `Search error, <cause>` on both
+versions, and a pointer on the cause's line has it — a hover on 1.149.0 (`.monaco-hover`, seen 1.5 s after mouse events dispatched on the line;
+the hover's own delay not measured; it held all 262 characters of the longest, in a box 518 by 82 px), the line's `title` on 1.74.0 (read from
+the attribute; the tooltip itself not seen). Once the list is closed nothing remains: Enter on the row and Escape end the command and no message
+is shown, as the suite's specs hold. A modal message is not to be read from the suite: VS Code's dialog service refuses a dialog in a test host
+on both versions (CLAUDE.md, Gotchas).
+(5) Not measured: another display's scale (both windows read a device pixel ratio of 1), another zoom level, Linux, Windows, a screen reader, a
+window between 970 and 1024 px wide; how a modal message, a notification or an untitled document shows a long cause; the detail the host of
+1.149.0 gives a network failure — a proxy written into its `process.env` while it runs is not honoured, a search was answered (CLAUDE.md,
+Gotchas) —.
+**The follow-up:** a cause is cut off, so the Done when's follow-up item is filed as P2-424, below, its ways set out for the second decision.
+**Blocked:** a human's — the look the Done when asks for, to confirm (3); and two decisions: whether a failed search must leave something to read
+once the list is closed, and which of P2-424's ways the row changes by, or none; unblocked when a human's Decision stands here or under P2-424.
+**Attempts:** 0
+
+### [!] P2-424 · A failed search's cause is cut off in the list: the row changes, and a human picks the way `M`
+**Why:** P2-22's record: the cause's line in the list is one line about 575 px wide — of its seven causes, 85 to 94 characters are seen in a
+window 970 px wide or wider and 40 to 45 in one 500 px wide; the network one 39 there —, so five of the seven end in an ellipsis, and the
+network one too, as an extension host makes it; and once the list is closed nothing of a failure remains.
+**Done when:** a human picks a way from the Notes, or "as now" — which is (a) alone: README's sentence, and P2-22's record with CLAUDE.md,
+Gotchas, saying what the row is; with (b) picked, the human names which of its three, or lets the loop build a modal message and leave its look
+to the human —; with a way picked it is built — `failureRow` and `pickAndFetchProblem` (`src/pickProblem.ts`), a spec through the seam for each
+thing that changes (the unit one and one on VS Code's own QuickPick), README's Troubleshooting and its line of "Search Examples" saying what a
+user reads, a bullet under CHANGELOG `[Unreleased]`; then P2-22's record and CLAUDE.md, Gotchas, say what the row is.
+**Notes:** needs human. The ways, as P2-22's Done when names them:
+(a) As now. The row stays; README's Troubleshooting says that a pointer on the cause's line shows it whole — VS Code's hover on 1.149.0, the
+line's `title` on 1.74.0, measured on macOS alone.
+(b) The whole cause on demand: Enter on the row shows it. Today Enter "fetches nothing and closes the list" (P0-9b). It would show the cause
+where it wraps — a modal message (`showInformationMessage(cause, { modal: true })`), a notification, which stays in the notification centre, or
+an untitled document —, and the row would say so in its label, `Search error` today. No toast while typing, P0-9b's decision; reached from the
+keyboard. How each of the three shows a long cause is not measured, and not from the suite: a test host shows no dialog (CLAUDE.md, Gotchas),
+so the modal message is a human's look; that the other two can be read from the suite is not tried.
+(c) A shorter detail: a line of at most 80 characters for each failure class a search can raise (`LeetCodeErrorKind`, `src/leetcodeApi.ts`)
+that says what to do, the whole message by (b) or (d). Each message is pinned by its spec and named in README's Troubleshooting, so each class
+is a spec and a row.
+(d) A record elsewhere: an Output channel with one line per failure — the time, the search, the whole cause —, which outlives the list and can
+be copied from; the other commands' failures could go there too.
+The loop's recommendation: (b), and (a)'s sentence with it; (d) too if the answer to P2-22's "must something remain once the list is closed"
+is yes, for (b) leaves nothing once what it showed is closed. Which of (b)'s three the loop cannot say: it had a modal message in mind, and
+that is the one it could not look at. An `M` for (b) alone; (c) and (d) are items of their own if wanted.
+**Blocked:** a human's decision — the way, or "as now"; unblocked when a human decides here or under P2-22.
+**Attempts:** 0
 
 ### [ ] P2-23 · Text from LeetCode's answer is shown as it came, where VS Code may read `$(name)` as an icon `S`
 **Why:** The row of a failed search (`detail`, P0-9b) carries text that LeetCode's answer or the HTTP client supplied
@@ -7464,6 +7555,8 @@ same text went into a toast before P0-9b, which may read it the same way.
 and `$(x` shows; if an icon is read or text is dropped, the row shows the text with `$(` made harmless, and a spec states it
 for the messages that interpolate foreign text.
 **Notes:** From the review of P0-9b. Text without `$(` must come out as it is.
+A spec of the suite can read the row in the page — the launcher's debugging port for that run alone, and how, in P2-22's record and CLAUDE.md,
+Gotchas —, so the measuring wants no human's eye (2026-12-03, the lane search).
 When taken, name the two link commands (`src/problemLink.ts`) too, and `LeetCode: Show Hints` (`src/showHints.ts`): their messages, the
 title of the list of hints, a hint's row, the message of a problem with no hints and the message that reports a line naming no problem carry
 a `URL:` line's address or slug as it came, and `src/test/suite/problemLink.test.ts` (for each link command) and `showHints.test.ts` pin
