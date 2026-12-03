@@ -13202,6 +13202,7 @@ so no spec turned red for it. The message names the setting when Python cannot b
 **Done when:** a human decides whether `interpreterOf` falls back on `python` (or `py -3`) on Windows; if so, the specs of `interpreterOf`
 hold it by `process.platform`, README says so, and CHANGELOG has the line.
 **Notes:** needs a human's decision; nothing to build before it.
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** yes — on Windows, with no `python.defaultInterpreterPath` set, `interpreterOf` falls back on `python`, the name both python.org's installer and the Microsoft Store install put on the PATH (`py -3` is the launcher, not on every install, and is two words where the code takes one); macOS and Linux keep `python3`. Specs of `interpreterOf` per platform, README's Run Examples and Debug Examples lines, a CHANGELOG `[Unreleased]` bullet. The Python extension's own setting still wins wherever it is set. Ready, for the features lane.
 
 ### [ ] INFRA-196 · `.github/dependabot.yml`'s comment still names the probe's spec among the readers of the library's `out/`, which since INFRA-20c it does not read `S`
 **Why:** INFRA-116's comment on `autonomy` names the test files whose code reads the library's transpiled folder, and its spec
