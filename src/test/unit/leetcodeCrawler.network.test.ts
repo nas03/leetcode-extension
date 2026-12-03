@@ -2378,8 +2378,10 @@ describe('the language of the starter (BACKLOG P1-1c)', () => {
     const pandas = await crawler.fetchProblem(175, 'Combine Two Tables', 'combine-two-tables', 'pythondata');
 
     expect(mysql.codeSnippet).toBe('# Write your MySQL query statement below\n');
-    // KNOWN QUIRK (pinned, not endorsed; BACKLOG P2-72): the typing import above the captured Pandas starter, which names nothing of
-    // `typing`'s, and `pass` in its empty body. Its `def` stands in no class, so no example gives a call, and there is no main block
+    // BACKLOG P2-72, decided by a human on 2026-12-03: as now — up to it a KNOWN QUIRK, pinned and not endorsed. A Pandas starter is made
+    // runnable too: the typing import above the captured Pandas starter, which names nothing of `typing`'s, and `pass` in its empty body.
+    // With the setting off Python refuses that starter, as `capturedStarters.test.ts` reads, and leaving Pandas out of the setting would
+    // hand users that file. Its `def` stands in no class, so no example gives a call, and there is no main block
     expect(pandas.codeSnippet).toBe('from typing import *\n\nimport pandas as pd\n\ndef combine_two_tables(person: pd.DataFrame, address: pd.DataFrame) -> pd.DataFrame:\n    pass');
   });
 });

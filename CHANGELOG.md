@@ -72,6 +72,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   that it does not matter how much space you leave between the words — true of the search, which finds the problems, and not of the
   list, where VS Code shows only the lines that match what you typed. Without a difficulty prefix, `two  sum` and `n queens` leave the
   list empty (BACKLOG P2-399).
+- **The README and the setting's description say that `leetcode.makeRunnable` makes a Pandas starter runnable too**: both named the
+  Python3 starter alone. A Pandas starter gets `from typing import *` above it and `pass` in its empty body, as a Python3 one does,
+  and no main block: its `def` stands in no class, so none of its examples becomes a call. What the extension writes does not change —
+  a Pandas starter is made runnable because, left as LeetCode wrote it, its empty body is one Python refuses (BACKLOG P2-72).
 
 ### Added
 

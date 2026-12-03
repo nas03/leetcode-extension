@@ -7834,7 +7834,7 @@ other specs of the file went red. [read] The first is caught by the spec's own `
 `toEqual`, as the spec above it does for the tree, with the fixture's claim asserted too, the second line of `listSnippet` being
 `# class ListNode:` (the review of P2-71) —, and a run with that step left out turns it red.
 
-### [ ] P2-72 · A Pandas problem made runnable gets an import it does not need, and never a call `S`
+### [x] P2-72 · A Pandas problem made runnable gets an import it does not need, and never a call `S`
 **Why:** Decision left by P1-1c. `isPython` (`src/text/languages.ts`) is true for Pandas, so with `leetcode.makeRunnable` on, a Pandas starter
 gets `from typing import *` above a starter that names nothing of `typing`'s, `pass` in its empty body and no main block: `sampleCalls` makes a
 call of a method alone, and a Pandas starter's `def` stands in no class (`src/text/runnable.ts`). Pinned as it is at the end of
@@ -7887,6 +7887,39 @@ reading of `MADE_RUNNABLE` was one row short: all three name no name of `typing`
 **Blocked:** a human's decision — the loop recommends "as now"; unblocked when a human decides.
 **Attempts:** 0
 **Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** as now, the loop's recommendation. A Pandas starter stays made runnable (`from typing import *`, `pass`, no main block), since leaving it out hands users a file Python refuses. README's row of `leetcode.makeRunnable` and `package.json`'s description of the setting say a Pandas starter is made runnable too and what it gets; a CHANGELOG `[Unreleased]` bullet; the KNOWN QUIRK spec says decided. No source change. The third way (the import only above a starter that names a `typing` name) is not taken now. Ready.
+**Done:** this commit — the decision built, no source changed (2026-12-03). README's row of `leetcode.makeRunnable` and the setting's
+description in `package.json` say that a Pandas starter is made runnable too, and what it gets: the typing import and `pass` alone — no main
+block, for its `def` stands in no class, so none of its examples becomes a call. A bullet under CHANGELOG `[Unreleased]`, "Changed". The
+crawler's spec of the captured Pandas starter (problem 175, `leetcodeCrawler.network.test.ts`) is no longer a KNOWN QUIRK: its comment says
+decided, by a human on 2026-12-03, and names why — with the setting off Python refuses that starter, as `capturedStarters.test.ts` reads
+where a `python3` is present (`describe.skipIf(!hasPython3)`); its assertion is as it was. Held since: a spec in `settings.test.ts` reads the
+row and the description for "A Pandas starter is made runnable too" and "no main block"; each of its four assertions was red on its own — the
+first before the row changed, the other three under a mutant apiece: the row's and the description's "no main block" as "no main guard", the
+description's "starter" as "problem" [executed 2026-12-03, vitest 5.1.2]. Left as they were, and filed as P2-421: the features row "A File That
+Runs" and the Quick Start's two paragraphs — a summary and the demo's file, the decision naming the row alone —, and a second reason the row
+does not name, by which Quick Start's "Not built yet" explains the same want of a main block: a database problem's `Input:` stands alone above
+a table, so no `name = value` input is read (both are pinned, `capturedInputs.test.ts`). Limits: the row's reason is unscoped and rests on the
+two captured Pandas starters, both a `def` in no class. Unread still: what the two examples commands make of a Pandas problem — `LeetCode: Run
+Examples` and `LeetCode: Debug Examples` (above, (3)) — on captures a human takes.
+Gate: `npm run check` 3654 in 56; `npx vsce ls` the six files; the extension suite on VS Code 1.149.0: 349 passing, 5 pending, then 1 passing,
+exit 0.
+**Review:** loop-reviewer, foreground (3.9 min / 117.7k tokens / 44 tool uses; it ran check itself): APPROVE, no must-fix; one should-fix,
+taken — the CHANGELOG bullet's closing clause read as though the extension writes the starter Python refuses; three follow-ups — one item
+filed, P2-421, and two limits above. No second pass.
+
+### [ ] P2-421 · README's features row, Quick Start and the Settings row of `leetcode.makeRunnable` say three things of a Pandas starter `S`
+**Why:** Filed by P2-72 (its reviewer's follow-ups). P2-72's decision — a human's, 2026-12-03 — had the Settings row say that a Pandas starter is
+made runnable too and what it gets: the typing import and `pass`, and no main block, "for its `def` stands in no class". (1) The features row
+"A File That Runs" names the Python3 starter alone, and a main block with a call for each example. (2) Quick Start's "Not built yet" gives a
+database problem's want of a main block another reason — its `Input:` stands alone above a table —, also true and also pinned
+(`capturedInputs.test.ts`: "no call either way"). (3) The row's reason is unscoped and rests on the two captured Pandas starters, each
+`import pandas as pd` and a `def` in no class (`capturedStarters.test.ts`), where "Not built yet" scopes its claim to the captured answers.
+The three places were left as they were in P2-72: its decision names the row alone.
+**Done when:** the features row names Pandas beside Python3; the Settings row and "Not built yet" give the two reasons together, or one points
+to the other; and the row's reason says what it rests on — the two captured starters — unless captures of more Pandas problems let a spec of
+`capturedStarters.test.ts` hold it of every captured one and README say it unscoped; a spec holds each changed sentence.
+**Notes:** needs human, for the captures alone: whether more Pandas problems are captured (rule 9; `.claude/loop/live-capture/`, a script
+numbered higher than the last). Without them the item is `S`, with them `M`.
 
 ### [x] P2-75 · The README shows no file in a language other than Python3 `S`
 **Why:** Filed by P1-1d. Since it, `Fetch LeetCode Problem` writes a problem in the comments of another language, and the README says so in words

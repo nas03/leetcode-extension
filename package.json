@@ -159,7 +159,7 @@
 				"leetcode.makeRunnable": {
 					"type": "boolean",
 					"default": false,
-					"description": "Make the Python3 starter code runnable: a typing import above it, pass in every body LeetCode left empty under a one-line def or class, and a main block with a call of the method for each example of the problem. By default the starter code is inserted as LeetCode wrote it."
+					"description": "Make the Python3 starter code runnable: a typing import above it, pass in every body LeetCode left empty under a one-line def or class, and a main block with a call of the method for each example of the problem. A Pandas starter is made runnable too, and gets the typing import and pass alone: it has no main block, for its def stands in no class. By default the starter code is inserted as LeetCode wrote it."
 				},
 				"leetcode.cacheTtlMinutes": {
 					"type": "number",

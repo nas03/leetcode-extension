@@ -133,6 +133,20 @@ describe('leetcode.makeRunnable (BACKLOG P1-5c)', () => {
     expect(read('README.md')).toMatch(/`leetcode\.makeRunnable` are read each time a problem is fetched/);
   });
 
+  // BACKLOG P2-72, decided by a human on 2026-12-03: a Pandas starter is made runnable as Python3's is, and gets the typing
+  // import and `pass` alone — no main block, for its `def` stands in no class, so none of its examples becomes a call. The row
+  // and the description named the Python3 starter alone; both say so now. What the crawler writes is held where it always was:
+  // the spec of the captured Pandas starter, in `leetcodeCrawler.network.test.ts`
+  it('says in the README and in its description that a Pandas starter is made runnable too, and that it gets no main block', () => {
+    const row = read('README.md').split('\n').find((line) => line.startsWith('| `leetcode.makeRunnable`'));
+    const description = setting('leetcode.makeRunnable')?.description;
+
+    expect(row).toContain('A Pandas starter is made runnable too');
+    expect(row).toContain('no main block');
+    expect(description).toContain('A Pandas starter is made runnable too');
+    expect(description).toContain('no main block');
+  });
+
   // That the one crawler `activate` makes reads the setting: the spec of `leetcode.keepExamples` above, whose literal
   // names this reader. That this reader reads VS Code's configuration: src/test/suite/extension.test.ts
 });
