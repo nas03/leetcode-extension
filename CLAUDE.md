@@ -750,7 +750,12 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   1.74.0 for the fallback]. With the words apart but in the line's order the filter lists the row: `tree sum` lists
   `0124. Binary Tree Maximum Path Sum`; the other way round, `sum tree`, it hides it [executed 2026-12-02, macOS, VS Code 1.74.0 and
   1.148.0; two specs of that file, BACKLOG P2-56]. Of that row and those two inputs alone it is measured; of any other it is read from
-  the filter's rule — and it is why a title is matched by its words in the order typed. To ask of one row among several: give the
+  the filter's rule — and it is why a title is matched by its words in the order typed. A space typed needs a space of the line — a need, and
+  not the whole rule: `str str` hides a row whose line has a space between its two "str" —, whatever the search finds without a difficulty
+  prefix, whose rows stay listed: `two  sum` (0001, 0167 and 0170), `n queens` (`0051. N-Queens`) and `str str` (`0606. Construct String from
+  Binary Tree`) each have the search list its rows and VS Code list none of them, where a text their lines hold lists them, and `m: two  sum`
+  lists 0167 [executed 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0; three specs of that file, BACKLOG P2-399]. To ask of one row
+  among several: give the
   QuickPick that row alone as its `items`, then read `activeItems`. `workbench.action.focusNextQuickPickItem` is no command of VS Code's:
   "command not found".
 - At every value change of a QuickPick VS Code puts the focus on the first listed row, and has done so before the extension's `onDidChangeValue`
