@@ -14405,7 +14405,7 @@ edits: the two conflict at a merge when both are built, whichever lands second.
 is a suite spec with a real `python3` on each and README's "In place" saying "as captured"), P2-195, P2-83; by the order of the
 lane's list: P2-83. Size: raw 200 over 5 files.
 
-### [!] P2-200 · The real package `sortedcontainers` has not run the specs of P2-111: its installed branch ran against a stand-in alone `S`
+### [x] P2-200 · The real package `sortedcontainers` has not run the specs of P2-111: its installed branch ran against a stand-in alone `S`
 **Why:** Found while P2-111 was built [2026-12-01]. This machine's `python3` (3.10.20) cannot import `sortedcontainers`, so the branch of the runner that gives `SortedList`, `SortedDict` and
 `SortedSet` ran from a `sortedcontainers.py` written for the spec and put first on `PYTHONPATH` (`src/test/unit/text/runnerPrelude.test.ts`), and the suite's spec (`src/test/suite/runExamples.test.ts`)
 ran its half of a missing package alone. Whether the real package behaves as the other half says — `list(SortedList([3, 1, 2])) == [1, 2, 3]`, `list(SortedDict(b=2, a=1)) == ["a", "b"]` and
@@ -14487,6 +14487,12 @@ CHANGELOG bullets stand where this one does.
 `passed` half, inferred from the proof's line (INFRA-202) —; and what the Windows job made of it. Then `[x]`, with the log's line and the run's
 number here. A step red on Ubuntu with `externally-managed-environment` is the risk above.
 **Attempts:** 0
+**Done (read by the integrator, 2026-12-03 — the user asked the integrator to read waiting runs for them):** CI run 47114214272 (`autonomy` @
+`21e544e`). The step ran green in all four jobs, and PEP 668 refused nothing: on `ubuntu-latest` (Node 22, Node 24 and `floor`) it printed
+`sortedcontainers 2.4.0 from /home/runner/.local/lib/python3.14/site-packages/…`, on `windows-latest` `sortedcontainers 2.4.0 from
+C:\Users\runneradmin\AppData\Roaming\Python\Python312\site-packages\…`. In each job the suite's spec `a real python3: a solution that uses
+sortedcontainers without importing it passes when the interpreter has the package, …` passed, and the run was 371 passing. The real package's
+three facts held where it was installed.
 
 ### [ ] INFRA-201 · A spec on the package that starts another interpreter — INFRA-185's `python` on Windows — leaves CI's step behind: a step by system, and each job's step read `M`
 **Why:** Found by the review of P2-200 [2026-12-03]. The step of the package (`.github/workflows/ci.yml`) is one command in the three jobs, and the
