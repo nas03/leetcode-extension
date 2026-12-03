@@ -1639,7 +1639,7 @@ offline. No capture of a successful answer is under `src/test/` (the loop cannot
 to the queried fields; the captured refusal stands for a rejected lookup. What speaks for that shape: the refusal's own "Did you mean" list
 names `questionId`, it shows that the question there is a `QuestionNode`, and `r07` has such a node's `questionId` as a string (the review).
 Not known either: whether LeetCode gives an anonymous request
-the description of a Premium problem on its day as the challenge (if not, the command reports the Premium message) — P2-31.
+the description of a Premium problem on its day as the challenge (if not, the command reports the Premium message) — P2-31b.
 `npm run check` exit 0 (0 errors / 1 warning, 184/184), `npm run test:ext` 10/10, `npx vsce ls` = the 14 project files (P0-5c's 13 +
 `out/daily.js`) + the axios tree, no test/dev/loop file. Size: raw 529 added + 20 removed — code, manifest and suite registration 141,
 specs 317, the rest this file, CHANGELOG, README and CLAUDE.md; over the ~400 of rule 8, whose measure is still open (P0-1) (2026-11-29).
@@ -11832,6 +11832,30 @@ whether that or this item's refusal is the road for the three commands is for th
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-411 · No captured lookup names a problem whose title gives not its slug `S`
+**Needs human:** a capture, which the loop cannot make (rule 9).
+**Why:** Review of P2-31a. The six specs it added to `src/test/unit/daily.test.ts` hold the guard to `live-daily.json`, whose problem
+(1459, "Apply Discount Every n Orders") has the slug its title gives: asked for by the title's slug, the captured spec that says the
+problem is asked for is green [executed under a mutant; P2-31a's record]. That LeetCode's own slug is the one asked for is told by five
+written specs, on Pascal's Triangle, alone. A capture of the lookup on a day whose challenge's title gives not its slug (an apostrophe,
+a symbol) would hold it to LeetCode's answer too.
+**Done when:** a human captures the lookup's answer on such a day, byte for byte under `src/test/unit/responses/`, and this record names
+the day and the title; a spec of `src/test/unit/daily.test.ts` gives it as the lookup's answer and holds the slug asked of LeetCode to
+the capture's; a mutant asking for the title's slug is red; `npm run check` exits 0.
+
+### [ ] P2-409 · README's Two Sum is a written snapshot: two examples in code blocks, where LeetCode's page states three in inline code `S`
+**Why:** Found by P2-62. The docstring and the runnable file of README's demo are built from `twoSumQuestion`
+(`src/test/unit/fixtures.ts`: a representative snapshot and no live capture, as its header says), and `src/test/unit/readme.test.ts` holds
+both blocks to it. LeetCode's description, as captured (`src/test/unit/responses/live-two-sum.json`), states three examples in
+paragraphs, each input in one piece of inline code, and in no code block; since P2-62 a file fetched with `leetcode.makeRunnable` on
+gets three calls there, and README's third block shows two. The reader is shown a file the extension does not write for the problem
+it names.
+**Done when:** either README says, in one sentence by its Two Sum blocks, that they show a written snapshot and that LeetCode's page
+states three examples (`readme.test.ts` green); or the snapshot states the examples as the capture does and README's blocks follow —
+the readers of `twoSumQuestion` in the unit specs and in the suite read one by one, red first. The loop recommends the sentence now;
+the snapshot is a change of many specs', and whether it is made is a human's call.
+**Notes:** `src/test/unit/text/capturedInputs.test.ts` holds what the capture gives: three inputs between single quotes, three calls.
+
 ### [ ] P2-405 · `newFile.test.ts`: the teardown of the suite of `leetcode.workspaceFolder` closes the editors only after it checks the setting `S`
 **Why:** Found by the review of P2-65. In `src/test/suite/newFile.test.ts` the suite `the setting leetcode.workspaceFolder` (about line 668) has a
 `teardown` that writes the setting back, asserts the default, then runs `workbench.action.closeAllEditors` and `rm(root)`: the order P2-65 took
@@ -12950,7 +12974,7 @@ pending, then 1 passing, exit 0; the floor, `npm run test:ext:floor` on VS Code 
 exit 0. 410 raw lines for an `S` — `L` by its lines, 326 the spec's and 84 the records': past an iteration's ~400 by ten.
 CHANGELOG's Development and CLAUDE.md's Testing name the spec; README not edited, no user-facing change (2026-12-03).
 
-### [ ] P2-62 · No capture shows an example's `Input:` line as LeetCode serves it `S`
+### [x] P2-62 · No capture shows an example's `Input:` line as LeetCode serves it `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** `question` answers with `content`, byte for byte: an ordinary one with lists and strings (`live-two-sum.json`, `live-minimum-window-substring.json`), design ones (`live-lru-cache.json`, `live-find-median-from-data-stream.json`), bits (`live-reverse-bits.json` 190, `live-number-of-1-bits.json` 191), and linked lists / trees (`live-add-two-numbers.json`, `live-merge-k-sorted-lists.json`, `live-binary-tree-maximum-path-sum.json`). Left: a spec runs `exampleInputs` and `sampleCalls` on them.
 **Why:** Review of P1-5b. `exampleInputs` and `sampleCalls` (`src/text/runnable.ts`) read what `htmlToText` makes of a description, and the one description
 with examples under `src/test/` is written (`twoSumQuestion` in `src/test/unit/fixtures.ts`; P2-14). By reading the code, not executed: three inputs would
@@ -12964,7 +12988,70 @@ them; what they show is added to the rules of P1-5b, or recorded here as not Lee
 Python, but Python reads `"a\/b"` with its backslash (a `SyntaxWarning` from 3.12) where JSON reads `a/b` [read from Python's reference; not run]. `pythonLiteral` of the value
 `parseLiteral` reads writes `/`.
 
-### [ ] P2-31 · No capture of a successful daily-challenge answer `S`
+**Done:** this commit (2026-12-03). `src/test/unit/text/capturedInputs.test.ts` (37 specs) reads the twenty-three captures under
+`src/test/unit/responses/` that hold a description — nineteen descriptions: the four `live-examples-*.json` of a `question` capture
+hold its description, byte for byte —: a listing by the folder; the input of each example as `exampleInputs` reads it; and, for the
+twelve whose Python starter the crawler makes runnable, the calls `sampleCalls` makes of them with that starter. The six
+`live-examples-*.json` whose problem has no `question` capture, and Word Frequency (Bash alone), state their inputs alone: no starter
+of LeetCode's is there to make a call with. What they show:
+- **LeetCode states an input in one of three markups**: a code block — the label in the block itself, in fourteen files, twelve
+descriptions —; a span of its own in a paragraph (`example-io`: 94, 190, 191, in no code block); and inline code in a paragraph — Two
+Sum alone, its three examples, in no code block: `htmlToText` writes inline code between single quotes, so `exampleInputs` reads
+`'nums = [2,7,11,15], target = 9'` and `sampleCalls` gave no call: [executed, a throwaway] with `leetcode.makeRunnable` on, LeetCode's
+Two Sum had no main block, where README's file — built from the written fixture (`twoSumQuestion`; P2-14: two examples, in code
+blocks) — has two calls. **The rule of P1-5b is widened,
+the loop's decision, to ratify:** `readInput` reads an input that stands between single quotes without them — the whole input
+alone, as one piece of inline code: a quote at one end is no inline code, and a name alone in `<code>` is in no capture. The spec
+runs the crawler on both captures: three calls for Two Sum, and no main block for LRU Cache.
+- **A design problem's label is `Input` with no colon** (LRU Cache, Find Median from Data Stream): no input is read at all — `[]`,
+where the written text of `runnable.test.ts` (MinStack) has `Input:` alone and reads `['', '']`. No call either way; the doc of
+`exampleInputs` and README say it. `INPUT` of `src/text/examples.ts`, which the removal of the examples reads too, is unchanged.
+- **A database problem's `Input:` stands alone on its line**, a table on the lines below (Combine Two Tables: `['']`; Second Highest
+Salary: `['', '']`): no call, and none for an input written as `name = value` either — the Pandas starter is a function in no class
+—, so a Pandas file fetched with the setting on has no main block. As before this item; README's "Not built yet" says it since.
+- **Not LeetCode's, as far as the nineteen show**, each held by a spec over the forty inputs (thirty-seven `name = value`, three
+empty) and over the code LeetCode states an input in — a control for each search that reads a pattern: a no-break space (every input
+is printable ASCII, and none can hold one whatever LeetCode writes: `decodeEntities` makes a no-break space, raw or written as an
+entity, a plain space on every path a description takes, code blocks and inline code among them [executed, a throwaway] — so the
+Why's second suspect is the code's since P2-16, not LeetCode's to write; the prose of 176 holds one in inline code,
+`null (return&nbsp;None in Pandas)`, which scoped the search); a backslash — no escape in a string, and none for the slash, the
+Notes' case; a boolean (`null` is in four inputs, `true` and `false` in none); an integer with a leading zero: 190 and 191 state a
+decimal (`n = 11`, `n = 43261596`) and write the bits in the explanation — to 32 places in the table of 190, bare (`10000000`) in a
+sentence of 191. The rule of the leading zero stays — a file holding one would not run —; its comment no longer says LeetCode states
+it in an input.
+[read, a throwaway, no spec] With the examples removed, no line of the text starts with `Example`, `Input`, `Output` or
+`Explanation` in any of the twenty-three.
+[mutants, each restored — the cut-off session's run again on the final spec, and two of the reviews'] No unwrapping: 3 red (the rule's
+spec, the row of Two Sum, the crawler's); a quote at the start alone looked for, both ends cut: 1; at the end alone: 1 — none as the
+row first stood, `v = 123'` losing its `v` and reading no way, and 1 once its input starts with a space; a capture left out of the
+listing: 5 (the listing, the three ways, the starter, the forty inputs, the markups) — 2 in the cut-off session's record, 4 before
+the spec of the markups stood, the second review's prediction of 5 run. The first review's: the search for a name alone in `<code>`
+broken to never match, its control line dropped — green, as it predicted: that claim rests on the control, which stays. A first
+reading by tokens gave way to one by the string's ends: no input tells them apart, a string's token never ending in a single quote.
+472 raw lines for an `S` — `L` by its lines: 336 the spec's, 78 this file's, the record and P2-409: past an iteration's ~400, said
+here as INFRA-12c's and P2-65's were.
+The item was begun by a session cut off with the fixes for a first review's wording in its tree — so the unstaged edits read;
+nothing of that review is recorded —, and finished by the next session on the same tree.
+Gate: `npm run check` 3347 in 55, exit 0, on the committed tree; `npm run test:ext:floor` on VS Code 1.74.0 — 337 passing, 3 pending,
+then 1 passing, exit 0; the build was there, no download — and `npm run test:ext` on 1.149.0 — 336 passing, 4 pending, then 1
+passing, exit 0 — each on a tree whose product code is the committed one: the extension suite imports no unit spec, and the edits
+between ran to unit specs and documents alone. `npx vsce ls` the six.
+Review: loop-reviewer, two passes, APPROVE WITH FIXES each, no must-fix. The first, on the tree as the cut-off session left it: ten
+should-fix, all taken — the count of a mutant; a spec comment that misnamed the input a mutant turns red; README and CHANGELOG saying
+"inline code" of what is one whole input in one piece of it; README's reason for a design problem's having no call, its examples
+being lists of calls, and `MinStack` cited there from a written text, `MedianFinder` now from a capture; the Why's stale premise of
+the no-break space; the database problems, unrecorded; the gate line's runs unnamed; the size; "thirty-seven `name = value`",
+asserted since; "in Two Sum alone", read from the inputs since. Beyond it: a spec for the three markups, and one holding that a
+database problem gets no call either way. Not taken, by a run: its follow-up of the integer rule's missing `01.5` — Python 3.10.20,
+this machine's `python3`, takes `01.5` and `00.5` [executed, a throwaway: status 0, `1.5 0.5` printed], so such a file runs. The
+second, on what changed since and on the record as first written: two should-fix, both taken — the listing mutant's count, 5 once
+the spec of the markups stood; P2-409's pointing at P1-5b's Why for the snapshot, the header of `fixtures.ts` now —, and two
+follow-ups taken in words: the CHANGELOG's lead had lost its verb to this session's own edit, and that spec's title says files with
+an `Input:` line. A spec's title in `runnable.test.ts` that said `Input:` stands alone, of a text whose second example has it on the
+label's line, was made true. Follow-up filed: P2-409, README's Two Sum demo a written snapshot of two examples where LeetCode's page
+states three.
+
+### [x] P2-31a · No capture of a successful daily-challenge answer `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** `live-daily.json`: HTTP 200, `{"data":{"activeDailyCodingChallengeQuestion":{"question":{"questionId":"1459","title":"Apply Discount Every n Orders","titleSlug":"apply-discount-every-n-orders"}}}}` — `questionId` is a string. Left: a spec checks `isDailyChallenge` against it.
 **Why:** Found while doing P1-2. Its specs answer the lookup with a shape written to the queried fields: the only captured answer under
 `src/test/` is the refusal of `frontendQuestionId` (`responses/r10-daily.json`), and the loop is offline (P2-14 for `handoff/`). So the
@@ -12972,7 +13059,51 @@ guard `isDailyChallenge` (`src/leetcodeCrawler.ts`) was never checked against wh
 string there, as in the `question(titleSlug:)` answer. Unknown too: whether LeetCode gives an anonymous request the description of a
 Premium problem on its day as the challenge.
 **Done when:** a human captures the answer to the crawler's query (needs human); a spec in `src/test/unit/daily.test.ts` uses it byte for
-byte; whether a Premium problem is described on its day is recorded here, with a spec either way.
+byte.
+**Notes:** P2-31 as filed asked for three things in one Done when: the capture, a spec on it, and whether a Premium problem is described
+on its day as the challenge, "recorded here, with a spec either way". Split here by the loop, in place, for a human to ratify: the first
+two are this item's; the third waits on a second capture, of a day whose challenge is a Premium problem, which only a human can make
+(rule 9): P2-31b's.
+**Done:** this commit. `src/test/unit/daily.test.ts` imports `live-daily.json`, and its header names the source, a human's of 2026-11-30
+(P2-299's convention). Byte for byte is the human's word for the copy, the Done when's: [read] the file's one line is the body the
+record's line names; a copy against the capture's own file nobody proved, the loop reading neither folder. Six specs in a `describe` of
+their own hold the guard to the capture through `fetchDailyProblem`: the fixture's claim, the whole body as the record's line gives it
+(a question with `questionId`, `title` and `titleSlug`, each a string, and nothing else); the capture as the lookup's answer is taken,
+and the problem is asked for and linked by the lookup's slug (for this problem the one its title gives: see below); the challenge's
+title and id, the id read as a number, name it in the error where LeetCode then has no such problem; and the capture with each of its
+three fields made a number is refused as an unexpected shape before any problem is asked for. No source changed. What the capture shows,
+and what is held now: the shape the specs of P1-2 wrote after the query is LeetCode's, `questionId` a string. Not held here, said by a
+run: the day's problem has the slug its title gives, so a fetch by the title's slug passes the captured specs (five of the written ones,
+on Pascal's Triangle, are red under it; P2-411); no capture of problem 1459's own answer is on file, so the problem's answer in these
+specs is the fixture's under the captured question, and the problem's title and number are asserted nowhere in them. Mutants, each run
+once on the final spec and restored: the guard asking a string of `questionId` alone, four red (two written rows, two of the table); the
+capture's id made a number in the file, three red, this file alone of the unit suite; the id not read as a number, two red (the written
+spec of the message and the captured one); the lookup's title dropped, the same two. Red once before the first mutant, by a slip of this
+session's: `liveDailyResponse.data` was given where the transport takes a body, and `responseData` refused it. Gate: check 3415 in 55,
+before the review and after it; ext on VS Code 1.149.0 336 passing, 4 pending, then 1 passing, exit 0, before the review, on a tree whose
+product code is the committed one; the floor not run, nothing of the extension suite having changed. 136 raw lines for the item, the
+block commit's 23 among them (BACKLOG.md, CHANGELOG.md and the spec's), 11 of them P2-411's. README not edited, no user-facing change
+(2026-12-03).
+**Review:** loop-reviewer, foreground, one pass (6.0 min / 106.7k tokens / 49 tool uses): APPROVE, no must-fix; four should-fix, all
+taken. The spec's title, its comment, the CHANGELOG's bullet and this record said "the slug LeetCode sent" where the captured spec
+cannot tell it from the title's; the two placeholders for the size; P2-31b's Why said of 2026-11-28 "an ordinary day", which nothing
+read; P1-2's record pointed at P2-31, a heading gone, and points at P2-31b now. Follow-ups: P2-411 filed, a captured lookup of a day
+whose title gives not its slug (needs human); "byte for byte" said here as the human's word.
+
+### [!] P2-31b · Is a Premium problem described on its day as the challenge? A capture of such a day, and a spec either way `S`
+**Why:** The last clause of P2-31's Done when, which this slice holds: whether LeetCode gives an anonymous request the description of a
+Premium problem on its day as the challenge is not known (P1-2's record says so too). Today one spec of `src/test/unit/daily.test.ts`
+holds the way in which LeetCode withholds it, `reports a Premium-only challenge (captured answer, problem 163)`: a lookup written to
+name problem 163, and the capture of its `question` answer of 2026-11-28 (`r07-details-paid-missing-ranges.json`, `content: null`), asked
+of LeetCode that day; whether that was the problem's day as the challenge was not read. Whether LeetCode answers so on the day is what
+the capture is to show; the way in which LeetCode gives the description has no capture and no spec.
+**Done when:** a human captures, on a day whose challenge is a Premium problem, LeetCode's answers to the crawler's lookup and to its
+problem query, from a request that is not signed in, byte for byte under `src/test/unit/responses/`; what they show is recorded here; a
+spec in `src/test/unit/daily.test.ts` states the daily command's outcome on them: the problem, where LeetCode gives the description;
+`paid-only`, where it withholds it; `npm run check` exits 0.
+**Blocked:** the loop is offline (rule 9), and no capture of such a day is on file. Unblocked when the two captures are under
+`src/test/unit/responses/` and this record names the day.
+**Attempts:** 0 (blocked at selection: nothing built; BACKLOG.md alone)
 
 ### [x] P2-32 · Nothing pins that the daily lookup is not cached `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** the daily lookup is not cached: build the spec as the Done-when says.
@@ -13016,11 +13147,32 @@ size check, fill with `O_CREAT`, `whatIsAt` never `empty`, `whatIsAt` without `i
 should-fix taken: `isFile` (a device or a pipe of zero bytes is no empty file), the seam's docstring on a failed fill, the fake's
 comment. Follow-up: P2-271 (2026-12-01)
 
-### [ ] P2-34 · Two private copies of "does this error carry this code" `S`
+### [x] P2-34 · Two private copies of "does this error carry this code" `S`
 **Why:** Review of P1-9c. `failsWith` (`src/problemFileDisk.ts`) repeats `hasCode` (`src/problemFile.ts`), the seam's own, line for
 line; P1-9c left the seam's module alone, as an item does with a module it does not need to change.
 **Done when:** one exported helper serves both modules, and neither module's behaviour changes: the specs of both pass as they are;
 `npm run check` and `npm run test:ext` exit 0.
+**Done:** this commit — `hasCode` is exported by `src/problemFile.ts` and `src/problemFileDisk.ts` takes it from there: `failsWith`, its
+private copy, is gone; beside the type `PathKind`, the helper is the one value the disk imports of that module. No behaviour changes: the
+specs of both pass as they were, the disk's byte for byte. `src/test/unit/problemFile.test.ts` adds nine rows of `hasCode` on its own —
+exported now, so its answer is pinned: a null error is no throw, which neither module's specs held, for neither passes one. A reader of
+the sources as TypeScript (`codeReaders`) names every function whose own body compares a `.code`, by `===` or by `!==`, with one of its
+parameters or with a string written out, and is held over the `.ts` sources under `src/` outside `src/test` to exactly
+`src/problemFile.ts hasCode`; the disk is held to import it from `./problemFile` and call it, the seam to call it and import it from
+nowhere; 17 fixture rows of the reader. Red first, 12: the nine, the two, and one fixture row — a method's name, not read yet. Mutants,
+the first three run again on the final spec, each once over both modules' specs: the helper inverted — five of the seam's specs red (the
+file that appeared is reported, an error taken for `EEXIST`) and one of the disk's (`ENAMETOOLONG` answered `'nothing'`; its two rows of a
+missing path stayed green, one of the two codes met, inverted), with five of the nine rows —; the guard of null dropped — the row of null
+alone; the copy put back into the disk's module — the two new specs alone, every spec written before green; a copy for one code alone
+(`isEnoent`), beside an import of `hasCode` still used — "declared once" alone red. That last copy is the reviewer's finding: the reader
+read a parameter alone, and the copy passed both specs — the control, run with that reader and the copy in the tree — until the review
+widened it. `npm run check` exit 0 (3443); `npm run test:ext` exit 0 (336 passing, 4 pending, then 1 passing); the floor not run. About
+226 raw lines: 19 of the two sources, 174 the spec, the rest the docs and this record — over the `S` it was filed as. Left as it is: the
+disk loads the seam's module, and through it the text modules, at run time — no cycle (read by the reviewer), no `vscode` (the disk's spec
+loads it with none mocked); a leaf module is for a third module that needs the helper. Review (loop-reviewer): REQUEST CHANGES on one
+number of the record, answered; eight should-fix, seven taken — the reader widened to a code written out, to `!==` and to parentheses, the
+scope of the scan said, `PathKind` named beside the helper in three places, a fixture's title, a dead check, the seam's row in CLAUDE.md,
+CHANGELOG's claim —, one not: three rows of the `typeof` guard, kept, a line each. No second pass (2026-12-03)
 
 ### [x] P2-36 · The workspace half of the problem file's default folder has no spec `S`
 **Why:** Review of P1-9d. `newProblemFile` (`src/newFile.ts`) reads the workspace folders for its default folder — with the setting

@@ -14,6 +14,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   problem fetched last, and the list was titled with that problem's name. The line is now reported by a message that gives the
   address, and LeetCode is asked for nothing, as `LeetCode: Run Examples` and `LeetCode: Debug Examples` refuse such a file. The
   problem fetched last is still used where the active file has no `URL:` line at all (BACKLOG P2-381).
+- **A file made runnable has a call for each example whose input LeetCode states as a whole in one piece of inline code, as Two Sum's
+  are**: LeetCode states Two Sum's examples in paragraphs, each input in one piece of inline code, and in no code block; with
+  `leetcode.makeRunnable` on the file had no main block, for the quotes the extension writes to mark inline code in a description
+  were read as part of the input. Such an input is read without the quotes, and the file has its three calls (BACKLOG P2-62).
 - **In a language of line comments (`//`, `--`, `#`), a line separator in the description ends the comment line there, and in a field of
   the header it is a space**: U+2028 and U+2029, and a carriage return, would have left what follows them as code in a language that counts it a
   line break. A description's line now ends at each of them, each line under the prefix, and a field of the header keeps its line. A control
@@ -93,6 +97,14 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   before: run alone by its title, under `.only`, in a shuffled order or with a reader's spec declared after it, it was red on every
   number it lists, each with its reader named. A reader with no spec in the file is named. No change to the extension's behaviour
   (BACKLOG INFRA-115).
+- A unit spec holds the lookup of today's challenge to LeetCode's own answer, captured on 2026-11-30 (`live-daily.json`, the one capture
+  of a successful lookup): its shape is what the guard takes, and the problem is asked for by the slug of the lookup. The specs written
+  before answered with a shape written after the query. Whether LeetCode describes a Premium problem on its day as the challenge is still
+  not captured (BACKLOG P2-31a, P2-31b). No change to the extension's behaviour.
+- One helper reads the `code` of an error for `New Problem File`'s seam and for the disk behind it: `hasCode`, which the seam kept
+  private, is exported and taken by `src/problemFileDisk.ts`, where a copy of its own had been left. A unit spec reads the sources and
+  fails on a second function that compares an error's `code` as the helper does — for any code or for one (BACKLOG P2-34). No change
+  to the extension's behaviour.
 - A unit spec reads what the README states of a retry in words and holds it to the code: the waits before the first retry and before the
   second — "half a second to a second, then after one to two seconds" — against the backoff, and how many times a request is sent again —
   "twice at most", "three answers" — against the number of retries. A number stated as a rate — "42 requests/second", "5 per second" — is

@@ -84,10 +84,12 @@ src/problemFile.ts      solutionFileName(number, slug, fileEnding) / solutionFol
                         language's extension since P1-1f, by `fileEnding` since P2-80) and the folder of a problem's own file;
                         createProblemFile(problem, deps): the seam that opens that file or fetches the problem and
                         writes it — every effect injected, none defaulted, what ends the file's name among them, told no more of the language than that (P1-9; run by New Problem File, P1-9f); its message
-                        says when the problem came in another language than the one asked for (`otherLanguageNote`; P2-301) (pure)
+                        says when the problem came in another language than the one asked for (`otherLanguageNote`; P2-301); `hasCode(error, code)`: whether an error carries a Node error `code`, read by
+                        the seam for `EEXIST` and by `src/problemFileDisk.ts` since P2-34, one helper for both modules (pure)
 src/problemFileDisk.ts  whatIsAt / writeNewFile / fillEmptyFile: the disk behind three of the seam's deps — a missing file is no
                         failure, a new file is never written over one that is there, an empty one is filled by an append that
-                        creates nothing (Node's `fs`, no `vscode`; P1-9c, P2-33)
+                        creates nothing (Node's `fs`, no `vscode`; P1-9c, P2-33); beside the type `PathKind` it takes `hasCode` from the
+                        seam's module, which reads the code of Node's errors (P2-34)
 src/newFile.ts          pickAndNewProblemFile(crawler, deps): the "New Problem File" command — the language of the setting `leetcode.language`
                         reported when it names none, before the list opens; then pickProblem, then newProblemFile —;
                         newProblemFile(crawler, problem, deps): what runs on a pick — the language from `problemLanguage(setting, undefined)`:
@@ -187,7 +189,7 @@ src/text/runnable.ts    runnableCode(code, calls): the text below the docstring 
                         `pass` in every empty body under a one-line `def` or `class`, `if __name__ == "__main__":` with the calls
                         (pure; P1-5a); exampleInputs(text): the input of each example, from the description as htmlToText writes it
                         with its examples kept; sampleCalls(code, inputs): each as a call of the starter's method —
-                        `print(Solution().twoSum(nums=[2,7,11,15], target=9))` — or none (P1-5b); run by the crawler's fetchProblem when `leetcode.makeRunnable` is on — the setting is P1-5c
+                        `print(Solution().twoSum(nums=[2,7,11,15], target=9))` — or none (P1-5b; an input between the single quotes `htmlToText` writes around inline code is read without them — LeetCode states Two Sum's so —, as `src/test/unit/text/capturedInputs.test.ts` holds on the `Input:` lines of nineteen captured descriptions: P2-62); run by the crawler's fetchProblem when `leetcode.makeRunnable` is on — the setting is P1-5c
 src/text/hints.ts        hintRows(hint): the rows a hint becomes for a list — at most 50 characters, wrapped at its spaces —;
                         hintList(hints, shown): the rows of the hints shown so far, the newest on top, the first row of each
                         tagged with its number; problemSlug(url): the slug in the address of a problem's page — the text after the last `problems/` of the
