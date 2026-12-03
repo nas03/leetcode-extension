@@ -13501,12 +13501,39 @@ red once and reverted: a case's `runs` renamed (the default it named is listed);
 `src/refreshList.ts` (listed). Review (loop-reviewer): APPROVE; should-fix taken (a `const` arrow named, `?` refused, quoted keys read).
 Two defaults of one message function in one function are one key, by design (2026-12-02)
 
-### [ ] P2-38 · CLAUDE.md is past its own 200-line note `S`
+### [x] P2-38 · CLAUDE.md is past its own 200-line note `S`
 **Decision (human, 2026-11-30):** move the Gotchas section into a file of its own that CLAUDE.md points to; the 200-line note stays. Do not touch "Autonomy rules".
 **Why:** Review of P1-9d. Line 3 of `CLAUDE.md` says "keep this file under 200 lines. Detail belongs in BACKLOG.md."; at `fc3cc24`
 the file has 228 lines, and each slice's "Done when" adds to its Layout, Data flow or Gotchas (P1-9d adds nine).
 **Done when:** a human decides — raise or drop the note, or move the Gotchas into a file of their own that `CLAUDE.md` points to —
 and the file or the note is changed to match. The loop only proposes: it changes neither the note nor "Autonomy rules".
+**Done:** this commit — the human's decision, carried out: the Gotchas are `GOTCHAS.md`, beside `CLAUDE.md`, the list moved bullet for
+bullet (37 bullets, 428 lines) under its heading, `# Gotchas (verified 2026-11-28)`, and four lines that say where the list was and where
+a new one goes. `CLAUDE.md` keeps a `## Gotchas` heading, the pointer alone: it imports the file, `@GOTCHAS.md`, which Claude Code reads
+outside code spans and blocks [read 2026-12-03: docs.claude.com/docs/en/claude-code/memory, "CLAUDE.md imports"; that a session's context
+then holds the list was not read from this session], and it says that where the list is not so loaded the file is read before a spec is
+written or an extension run is read. The note of line 3 and "Autonomy rules" are untouched. `CLAUDE.md` went from 953 lines and 157,546
+bytes to 533 and 102,935: past the note still, 99,486 of them in the 490 lines before the pointer. `.vscodeignore` keeps the file out
+of the package, with its `**/` twin (INFRA-145), and `manifest.test.ts` names the file among the docs kept out.
+`src/test/unit/claudeMd.test.ts` (7 specs): the heading is there and imports the file outside code spans and backtick fences; the file is
+at the root, its first line the heading the section had, with its 37 bullets as the list was moved, or more; no bullet is under the
+heading; four readings on text of the spec itself. Red first 3. Mutants, each restored by `git restore` or `git mv` in the command that
+ran the spec: the import dropped, 1 red; the import in a code span, 1; a bullet under the pointer, 1; the file renamed away, 1; the
+heading retitled, 2; the file's first line changed, 1; the two lines of `.vscodeignore` removed, 2 red in `manifest.test.ts`
+(`GOTCHAS.md` among the listed, and not in the spec's list). The move, by git: `git diff --numstat HEAD~1:CLAUDE.md HEAD:GOTCHAS.md`,
+read at this commit, is `5 523`, three hunks (line 1; lines 3 to 491 against the four lines; lines 921 to 953) and none among the
+bullets;
+`git diff -U0 HEAD~1 HEAD -- CLAUDE.md` has three: the row of the Layout, the heading, the 428 lines against the pointer's six.
+SIZE 999 raw lines for an `S`, `L` by its lines, past the ~400 by OVER: 864 are the move, the list typed twice through `Edit` (the rule of
+the Gotchas, copy via Read → Edit), which no allowlisted command cuts. **To ratify: the name of the file; that the pointer is an
+import, so every session's context holds the list as it did — to have it read on demand alone, drop the `@`.** For the integrator: a
+lane that changes a bullet of the old section in `CLAUDE.md` before this is merged into it meets a conflict, the bullet being deleted
+here; its new text goes into `GOTCHAS.md`, at its bullet. At this commit `autonomy` (`d21115d`) holds eight such hunks, at the old lines
+612, 622 (a bullet added), 724, 731, 737, 753, 862 and 878.
+Review (loop-reviewer): APPROVE, no must-fix. Should-fix taken: the floor of the spec's bullets 30 to 37, so that a bullet lost is red, and
+the eight hunks named above; a follow-up of its taken here in one line, `manifest.test.ts` naming the file among the docs kept out.
+Not taken, by its reading too: the spec strips fences of backticks alone, so a fence of tildes or an indented code block put around
+the import would not be seen — over-engineering for a pointer of six lines.
 
 ### [x] P2-44 · Two suite files hold a list of the test's own `S`
 **Why:** P1-9f. `FakeList` (`src/test/suite/pickProblem.test.ts`) and `TestList` (`src/test/suite/newFile.test.ts`) are the
