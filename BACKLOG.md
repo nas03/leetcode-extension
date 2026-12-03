@@ -3967,6 +3967,20 @@ the heading said `S`.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-446 · A page of the list that holds entries past a `total` smaller than its `skip` is taken, against "whole or none" `S`
+**Why:** The review of P2-47, by reading; not run. The download of the problem list is whole or none (P0-10c): a page that comes back short
+before `total` is refused and nothing is kept. The check reads each page's `total` — `questions.length < Math.min(PROBLEM_LIST_PAGE, total -
+skip)`, `downloadProblemList` (`src/leetcodeCrawler.ts`) —, and where LeetCode's `total` has shrunk below the `skip` in hand, `total - skip`
+is negative: no page that holds entries is refused there, and a list of 120 would be kept for a day as LeetCode's list where its last page
+counted 50. Never seen live: the capture of 2026-11-30 answered a `skip` past the end with `total` and no entry, and an empty page is
+refused. Pinned by the fourth row of P2-47's table (`src/test/unit/leetcodeCrawler.network.test.ts`), a KNOWN QUIRK, red by a mutant that
+refuses such a page (`total <= skip`).
+**Done when:** a human decides whether a page at or past its own `total` is refused — one more clause at the check, `blocked` with the
+"unexpected shape" message and nothing kept, the row turned and its tag gone — or taken as today, the row losing its tag with the record
+saying why; `npm run check` and `npm run test:ext` exit 0 after either.
+**Notes:** needs human, the decision alone. The lane core's file, the crawler's. A live reading would say whether LeetCode ever answers a
+`skip` past its `total` with entries; none is needed to decide.
+
 ### [x] P2-433 · A side of a diff still open but hidden, its file also in a hidden text tab: the text tab is shown again, not the diff `S`
 **Why:** The review of P2-415, by reading; not run. Since P2-415 an editor of no column is shown again in the group of the file's text tab
 (`textTabColumn`, `src/fetchAndInsert.ts`), and `diffShownAgain` is reached only where no text tab holds the file. So a command run in a
@@ -4039,6 +4053,19 @@ the integrator's is taken.
 version: a human's at an unlocked desktop, or the integrator's, whose gate on `91a8626` passed the eight — by that record its window had the
 focus; then one mutant, one run, as the Notes say, and the runs are named under P2-197b.
 **Attempts:** 0 — nothing was built.
+
+### [ ] INFRA-218 · No spec holds a unit spec's listener of `process` to coming off: left on, vitest names no rejection nothing handles after it `S`
+**Why:** Measured while building P2-367 (GOTCHAS.md, the bullet on a listener a unit spec puts on `unhandledRejection`): while a listener of the
+spec's is on, vitest's own reports no rejection nothing handles — its worker's returns where another listener stands —, where with none the
+spec stays green and the run ends red by that error alone. One spec puts one on today, the failure's of P2-367
+(`src/test/unit/pickProblem.test.ts`), and takes it off in a `finally` by its own hand. A listener left on — added without the `finally`, or
+one a refactor loses — would keep every rejection nothing handles after it out of the run's report, and nothing would say so. Not read: whether
+a listener left on outlives its file.
+**Done when:** a unit spec reads every file under `src/test/unit/` that calls `process.on` for `unhandledRejection` or `uncaughtException`, and
+is red unless each listener it binds by name is taken off by name — `process.off` or `removeListener` — in the same file, in the `finally` of a
+`try` and in an `afterEach`, which alone runs where the spec never settles; red for a listener never taken off, one taken off in neither, and
+one taken off under another name — said by a throwaway of each —; green on the tree's one.
+**Notes:** found by the lane core while building P2-367 and filed in its inbox; the files are every lane's, for the integrator to route.
 
 ### [ ] P2-428 · P2-377's skip takes a key that reaches no file after one arrived for the window's: on 1.74.0 no mutant of the focus in a diff's command turns a spec red `S`
 **Why:** From the review of P2-197b, by reading. The specs of the focus (P2-180's, P2-185's and the two of P2-197b, `src/test/suite/fetchAndInsert.test.ts`)
@@ -7620,7 +7647,7 @@ undone at the review, the row clicked having to stay under the pointer. Found on
 match score once text is typed.
 About 494 raw lines over eight files for an `S` — `L` by its lines: the two specs' 351, BACKLOG's 55 —, past the ~400 by 94 (2026-12-03).
 
-### [ ] P2-367 · A `keepsProblemList()` that throws leaves the search un-awaited: it is read inside the search's `try` `S`
+### [x] P2-367 · A `keepsProblemList()` that throws leaves the search un-awaited: it is read inside the search's `try` `S`
 **Why:** Found in the review of P2-49. In the search's callback (`src/pickProblem.ts`) `crawler.keepsProblemList()` is called after
 `crawler.searchProblems(…)` and before `await answer`, inside the `try`: a method that throws lands in the `catch`, which shows its message as
 the row of a failed search, and the answer — asked for already — is awaited by nothing, so a rejection of it is one nothing handles. The
@@ -7630,6 +7657,31 @@ the older search's timer, and nothing runs between the callback and that line. B
 **Done when:** a crawler whose `keepsProblemList()` throws gets from the list what a crawler without the method gets — no row —, and the
 search's answer or failure reaches the list as before: the word is read in a `try` of its own or outside the search's; a unit spec for the
 answer and one for the failure.
+**Done:** this commit — the word is read in a `try` of its own (`waitsForProblemList`, `src/pickProblem.ts`): a crawler whose
+`keepsProblemList()` throws is one that says nothing of the list — no row —, and the search's answer or failure reaches the list as for a
+crawler without the method; a unit spec for the answer and one for the failure, each a table of the two crawlers (2026-12-03).
+**Notes (2026-12-03, the lane core — taken by the rule, the first `[ ]` of the core line in file order, P2-197c being `[!]`):**
+[executed, macOS arm64, Node v24.18.0, vitest 5.1.2] The specs ran first on the tree as it stood: each table's control row — a crawler without
+the method — green, its row of the crawler that throws red; the answer's at the rows after the keystroke, one row of a failed search with the
+method's message under it; the failure's at `unhandled`, the listener the spec puts on `process` having heard, by the time `settled()`
+resolved, the `LeetCodeError` its answer was rejected with. With the change the four are green. Two mutants, each restored from the index: the
+throw answered `true` — the answer's row red at the rows, `Awaiting LeetCode's catalogue` alone; the failure's passes under it, reading no row
+before the rejection —; the row of a failed search made of another message — both rows of the failure's red at it, `unhandled` green under it.
+Not changed — the loop's reading, to ratify: `keptProblemList()`, the favourites' word, is read by `showFavourites` with no promise on its
+way — from the list's callback a throw is one a listener of the list's throws to VS Code, and from the start of `pickProblem` one that rejects
+the command before its list opens —, so no answer is left un-awaited there, and a guard that made the favourites say nothing would hide it; not
+measured. Measured on the way, in GOTCHAS.md: while a spec's own listener of `unhandledRejection` is on, vitest names no rejection nothing
+handles — with none, the spec stays green and the run ends `Errors 1 error`, exit 1 —; so the failure's spec asserts what it heard and takes
+its listener off in `finally` and in `afterEach`, and INFRA-218 is filed, that no spec holds the unit specs' listeners to coming off. Gate on
+this tree: `npm run check` 3824 tests in 60 files, before the review and after its fixes; `npm run test:ext` on 1.149.0 368 passing, 3
+pending, then 1 passing, exit 0, with the change — and on the final tree 371 passing, none pending, then 1 passing, exit 0, the window having
+the desktop's focus by that reading; the baseline's were 369 passing, 2 pending: 371 specs each time, and no file of the suite changed. 167
+raw lines in six files for an `S`. Not run: the floor, the probe, CI, Linux, Windows.
+**Review:** loop-reviewer, foreground (5.5 min / 115.4k tokens / 34 tool uses; it ran `npm run check` itself, 3824 in 60, and the file's spec;
+no mutant, no extension run): APPROVE, no must-fix; five should-fix taken — GOTCHAS' `console.log` sentence said "two lines" of what were two
+calls; `uncaughtException` is the function's by reading, not a measurement; the failure's listener comes off in `afterEach` too, where a spec
+that never settles leaves its `finally` unrun, and INFRA-218's Done when asks for both; the third pending is named as the focus's; the
+favourites' word's two callers are named, with the decision not to guard it. Follow-ups: INFRA-218, filed before the review.
 
 ### [x] P2-368 · The row stands above some favourites under text its label holds — `list`, `download` —: a human decides whether it stays `S`
 **Why:** Found in the review of P2-49. The row is marked `alwaysShow`, so VS Code lists it whatever is typed; where it lists it under text
@@ -7782,7 +7834,7 @@ and 1.149.0; by P2-368's five specs, and by a throwaway probe since removed — 
 them, and `list` typed: VS Code listed 0061, 0143 (Reorder List), 0707, the row, 0021, 0141 (Linked List Cycle), the other three hidden, the
 order set gone —]. Not a rule read: six cases on one platform.
 
-### [ ] P2-47 · No live run shows that LeetCode's pages come back full to the last `S`
+### [x] P2-47 · No live run shows that LeetCode's pages come back full to the last `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** 43 requests in a row (`limit: 100`, `skip` 0…4200), all HTTP 200, none refused, the slowest 3.7 s, 2.1 MB in all. `total` was 4128 on every page; 4128 entries fetched, 4128 distinct `frontendQuestionId`s; every page held 100 but `skip: 4100` (28, what `total` leaves) and `skip: 4200` (0: `{"data":{"problemsetQuestionList":{"total":4128,"questions":[]}}}`, captured as `live-list-page-past-end.json`; a full page as `live-list-page-skip100.json`). So no page is short in the middle and P0-10c's decision (1) stands. Left: a spec on the two captured pages; the second review's questions (a page longer than `total` leaves, a `total` that changes between pages) were not seen live.
 **Why:** Found in the review of P0-10c. From P0-10c a fetched list is kept for a day, so the list is whole or there is none: a page that
 comes back short, or a `total` LeetCode does not list, is `blocked`. That rests on P0-10b's Done-when and on no capture — the loop is
@@ -7796,6 +7848,39 @@ decide too (the second review of P0-10c): whether a page's length must be exactl
 that holds more is taken —, what a `total` that changes between pages should do, and whether VS Code limits the size of a stored value (the
 604 KB of the list were written on 1.148.0 and on 1.74.0). P0-10d was built on 2026-11-30 while this was open, on P0-10c's decisions: a search by number
 now takes every page, whole, and sends about 42 requests in a row — worth a live run before a release.
+**Done:** this commit (2026-12-03) — the loop's half, on the capture above. Three specs in `fetchProblemList`
+(`src/test/unit/leetcodeCrawler.network.test.ts`) read the two captured pages, which no spec of the download read before — the page past
+the end none at all, the full one the searches alone (P2-85, P2-298). (1) 'lists the 4128 problems the capture counted, in 42 pages and
+none past the end': the pages as kept are stated first — a full one holds 100 problems, none twice, under `total` 4128; the page past
+the end is the 65 bytes the record quotes, whole —; then a LeetCode that lists 4128 problems as the capture shows it (every page but the
+last the captured full page as LeetCode answered it, the last its first 28 entries — the length the record gives, that page not being
+kept —, and a `skip` from 4200 on the page past the end) hands the crawler 4128 problems in 42 requests, `skip` 0 to 4100 and none past
+the end, the first entries and the last as the crawler lists them, the last the 28th of the page. (2) 'refuses the page past the end, as
+captured, where a page is due, and keeps nothing': answered with it, the crawler refuses it as a page that comes back empty — `blocked`,
+the "unexpected shape" message —, after one request, the store untouched and nothing in memory (`keptProblemList()` `undefined`). (3) The
+two questions the capture does not answer, pinned as
+the rule the crawler kept since P0-10c's second review and no spec held, **to ratify**: a page needs at least what `total` leaves it and
+never exactly that, so a last page that holds more is taken (160 listed where 150 are counted); and each page's own `total` ends the
+requests — one that grows is followed to the new count (150, then 260: three requests), one that shrinks ends the list at the new count
+(300, then 120: two). A `total` that shrinks below the page in hand is the corner: the page LeetCode answers past the end is empty, as
+captured, and refused — that is (2) —; one that yet holds entries is taken today, for `total - skip` is negative there and the check
+refuses nothing (120 listed where the last page counts 50): the table's fourth row, a KNOWN QUIRK, and P2-446 for a human's decision. The
+crawler's comment at the check named a short page "Never captured" and names the capture now. [executed 2026-12-03, macOS arm64, vitest
+5.1.2; six mutants of `src/leetcodeCrawler.ts`, each restored from the index, `git diff --stat` empty after each] The three were green as
+written — they pin what the code does —, and each is red by a mutant: the loop stopped a page early (56 red: (1), and (3)'s first and
+second rows); gone on to the page past the end (70 red: (1), by the captured page past the end refused where the loop asked for it, and
+(3)'s first three rows); the check of a page's length gone (5 red: P0-10c's four short pages and (2)); a page held to exactly what `total`
+leaves (1 red: (3)'s first row, held by no spec before); the first page's `total` ending the requests (2 red: (3)'s second and third rows);
+a page at or past its `total` refused, `total <= skip` (1 red: (3)'s fourth row). Not run: a live request — the loop is offline, and the
+capture is the human's. The size of a stored value is P0-10c's measurement, which stands: 604,546 characters written on 1.148.0 and on
+1.74.0. **Review:** loop-reviewer, foreground (5.6 min / 108.6k tokens / 47 tool uses; it ran `npm run check` itself, 3829 in 60, and the
+describe; no mutant, no extension run): APPROVE WITH FIXES, no must-fix of the content — its one must-fix was the commit's, the spec file
+staged whole. Three should-fix: the first and the third taken — the record said (2) covered a `total` shrunk below the page in hand, which
+pins LeetCode's empty page alone: the fourth row and P2-446 now; (2) reads memory too —; the second it withdrew, the fake's pages being one
+captured page repeated, which the record says. Gate, on the sources as committed: `npm run check` 3830 tests in 60 files, its last run on the
+committed tree; `npm run test:ext` on 1.149.0
+363 passing, 8 pending — the specs that need the desktop's focus —, then 1 passing, exit 0; `npx vsce ls` the six. Not run: the floor, the
+probe, CI, Linux, Windows.
 
 ### [ ] P2-48 · A list older than a day is not served while LeetCode cannot refresh it `S`
 **Decision (human, 2026-11-30):** serve the saved list, however old, when a refresh fails; try the refresh again at the next search. Build it with a spec.

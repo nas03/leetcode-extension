@@ -26,6 +26,11 @@ import wordFrequencyCapture from './responses/live-word-frequency.json';
 // own query for the list, `limit: 100, skip: 100`, unauthenticated, HTTP 200; the problems 101 to 200) and four more on 2026-12-02 — all five as
 // `capturedList.ts` reads them, from which the spec 'title query "sum"' takes the difficulties of the hand-written list below (BACKLOG P2-85, P2-298)
 import { capturedDifficulties, capturedPaidOnly } from './capturedList';
+// Captured by a human on 2026-11-30, byte for byte, by the same script and query: the page of the problems 101 to 200 — which
+// `capturedList.ts` reads with four more pages — and the page past the end of the list, `skip: 4200`, which held `total` and no entry. The
+// specs on them are in `fetchProblemList` (BACKLOG P2-47)
+import capturedPastEndPage from './responses/live-list-page-past-end.json';
+import capturedFullPage from './responses/live-list-page-skip100.json';
 
 // axios is a CommonJS package consumed via a default import. Vitest replaces
 // the module for every importer (including src/leetcodeApi.ts) and the
@@ -1097,6 +1102,106 @@ describe('fetchProblemList', () => {
       message: "LeetCode's answer to the problem list has an unexpected shape — the extension may need an update.",
     });
     expect(skipsOf(transport)).toEqual(skips);
+  });
+
+  // BACKLOG P2-47. A human's capture of 2026-11-30 (`.claude/loop/live-capture/capture.mjs`, the crawler's own query, `limit: 100` and
+  // `skip` 0 to 4200 — 43 requests in a row, all HTTP 200): `total` 4128 on every page, every page full but the last, which held 28
+  // entries, and 4128 entries in all. So LeetCode's pages do not come back short in the middle: a page the table above refuses would be
+  // one of a list that changed while it was asked for. Two of its pages are kept, byte for byte, and read here — a full one and
+  // the one past the end. What the capture does not show, a page longer than `total` leaves and a `total` that changes between pages,
+  // is pinned below as the rule the crawler keeps today, for a human to ratify
+  const capturedList = capturedFullPage.data.problemsetQuestionList;
+  /** An entry of the captured page as the crawler lists its problem: the five fields the query asks for, and `questionId` for LeetCode's id. */
+  const problemOf = ({ frontendQuestionId, title, titleSlug, difficulty, paidOnly }: RawQuestion) => ({ questionId: frontendQuestionId, title, titleSlug, difficulty, paidOnly });
+
+  /**
+   * A fake LeetCode that lists 4128 problems as the capture shows its list: every page but the last is the captured full page as LeetCode
+   * answered it, the last its first 28 entries — the length the record gives, for that page was not kept —, and a `skip` past the end
+   * gets the page past the end as captured.
+   */
+  function leetCodeAsCaptured(): Transport {
+    const { total, questions } = capturedList;
+    return async (_query, variables) => {
+      const { skip } = variables as { skip: number };
+      if (skip >= 4200) {
+        return capturedPastEndPage;
+      }
+      return graphqlResponse({ problemsetQuestionList: { total, questions: skip === 4100 ? questions.slice(0, 28) : questions } }).data;
+    };
+  }
+
+  it('lists the 4128 problems the capture counted, in 42 pages and none past the end', async () => {
+    // The two pages as kept: a full one holds 100 problems, none twice, under one count; the page past the end that count and nothing else
+    expect(capturedList.total).toBe(4128);
+    expect(capturedList.questions).toHaveLength(100);
+    expect(new Set(capturedList.questions.map(question => question.frontendQuestionId)).size).toBe(100);
+    expect(capturedPastEndPage).toEqual({ data: { problemsetQuestionList: { total: 4128, questions: [] } } });
+    const transport = vi.fn<Transport>(leetCodeAsCaptured());
+
+    const problems = await new LeetCodeCrawler({ transport }).fetchProblemList();
+
+    // 41 pages of 100 and one of 28. 4200 is past the end: the page LeetCode answers there is never asked for — given where a page
+    // is due, the spec after this one refuses it
+    expect(skipsOf(transport)).toEqual(Array.from({ length: 42 }, (_, page) => page * 100));
+    expect(problems).toHaveLength(4128);
+    expect(problems.slice(0, 2).map(problem => problem.questionId)).toEqual(['101', '102']);
+    expect(problems[100]?.questionId).toBe('101');
+    expect(problems[4127]).toEqual(problemOf(capturedList.questions[27]));
+  });
+
+  // The page past the end holds `total` and no entry. Answered where a page is due — the list shorter than its `total` says, or counted
+  // differently from the page before —, it is a page that comes back empty: refused as the table's are, by its message, and no list is kept
+  it('refuses the page past the end, as captured, where a page is due, and keeps nothing', async () => {
+    // The captured page answers the first request and a full page every later one, so that a loop that failed to refuse it ends in a red
+    // spec and not in one that never ends
+    const transport = vi.fn<Transport>()
+      .mockResolvedValueOnce(capturedPastEndPage)
+      .mockResolvedValue(graphqlResponse({ problemsetQuestionList: { total: 4128, questions: capturedList.questions } }).data);
+    const { store, values } = fakeStore();
+    const crawler = new LeetCodeCrawler({ transport, listStore: store });
+
+    const error = await rejectionOf(crawler.fetchProblemList());
+
+    expect(error).toMatchObject({
+      kind: 'blocked',
+      message: "LeetCode's answer to the problem list has an unexpected shape — the extension may need an update.",
+    });
+    expect(skipsOf(transport)).toEqual([0]);
+    expect(values.size).toBe(0);
+    expect(crawler.keptProblemList()).toBeUndefined();
+  });
+
+  /**
+   * A fake LeetCode whose list is counted differently from page to page, as no capture shows: the page of index `skip / 100` says the
+   * `total` and holds as many entries as `pages` gives it — `[total, length]` —, its problems numbered from `skip` on. A page it does
+   * not name is a list LeetCode counts as empty, an error (above), so that a loop that failed to stop ends in a red spec.
+   */
+  function listingCountedPerPage(pages: Record<number, readonly [total: number, length: number]>): Transport {
+    return async (_query, variables) => {
+      const { skip } = variables as { skip: number };
+      const [total, length] = pages[skip / 100] ?? [0, 0];
+      const questions = Array.from({ length }, (_, index) => listed(skip + index + 1));
+      return graphqlResponse({ problemsetQuestionList: { total, questions } }).data;
+    };
+  }
+
+  // The rule the crawler keeps: a page needs at least what `total` leaves it — never exactly that —, and each page's own `total` is
+  // what ends the requests. The last row is a corner of it, against "whole or none": where `total` has shrunk below the `skip` in hand,
+  // `total - skip` is negative and the check refuses no page that holds entries. LeetCode's page past the end is empty, as captured, and
+  // refused; one with entries there was never seen
+  it.each([
+    ['the last page holds more than `total` leaves: taken', { 0: [150, 100], 1: [150, 60] }, 160, [0, 100]],
+    ['a `total` that grows is followed to the new count', { 0: [150, 100], 1: [260, 100], 2: [260, 60] }, 260, [0, 100, 200]],
+    ['a `total` that shrinks ends the list at the new count', { 0: [300, 100], 1: [120, 20] }, 120, [0, 100]],
+    ['a `total` that shrinks below the page in hand, which yet holds entries: the page is taken — KNOWN QUIRK (pinned, not endorsed), BACKLOG P2-446', { 0: [300, 100], 1: [50, 20] }, 120, [0, 100]],
+  ] as const)('a list LeetCode counts differently from page to page: %s', async (_, pages, count, skips) => {
+    const transport = vi.fn<Transport>(listingCountedPerPage(pages));
+
+    const problems = await new LeetCodeCrawler({ transport }).fetchProblemList();
+
+    expect(skipsOf(transport)).toEqual(skips);
+    // Numbered from 1 to the count: none left out and none taken twice
+    expect(problems.map(problem => Number(problem.questionId))).toEqual(Array.from({ length: count }, (_, index) => index + 1));
   });
 
   // A count that is no true count would be paged through, 100 entries a request. 100 pages — 10,000 problems — is

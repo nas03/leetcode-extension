@@ -521,6 +521,82 @@ describe("the row that says a search waits for LeetCode's problem list (BACKLOG 
     });
 });
 
+// BACKLOG P2-367. The crawler's word on the problem list — `keepsProblemList()`, read as a search is asked (BACKLOG P2-49) — was read inside the search's own
+// `try`: a method that threw ended the search as a failed one, its message as the row of a failed search, and the answer — asked for already — was awaited by
+// nothing, so a rejection of it was one nothing handled. Found in the review of P2-49, and out of reach of the real crawler, whose method reads memory and the
+// store [read; `keptListToServe`, src/leetcodeCrawler.ts]. The word is read in a `try` of its own since: a crawler whose method throws is one that says nothing
+// of the list, and the search's answer or failure reaches the list as it does for a crawler without the method — the first row of each table, the control.
+// A rejection nothing handles is Node's to report, to every listener of `process`. Heard here through a listener of the spec's own, and asserted on:
+// while that one is on, vitest's own reports none (GOTCHAS.md, the bullet on a listener a spec puts on `unhandledRejection`), so the spec says what it
+// heard itself and the listener comes off in `finally` and in `afterEach` — were the assertion left out, a rejection nothing awaited would be green
+describe('a crawler whose `keepsProblemList()` throws (BACKLOG P2-367)', () => {
+    /**
+     * What reached the listener the failure's spec puts on `process`: the rejection of the search's answer, were it awaited by nothing. The listener is
+     * the describe's, so that `afterEach` takes it off too: in a spec that never settles — a timeout — the spec's own `finally` does not run, and left
+     * on it would keep vitest from naming every rejection nothing handles after it (GOTCHAS.md, the bullet on a listener a spec puts on `unhandledRejection`)
+     */
+    let unhandled: unknown[] = [];
+    const hear = (reason: unknown): void => { unhandled.push(reason); };
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        unhandled = [];
+    });
+
+    afterEach(() => {
+        process.off('unhandledRejection', hear);
+        vi.useRealTimers();
+    });
+
+    /** The crawlers of the two tables: one that says nothing of the list, as a crawler without the method — the control —, and one whose method throws. */
+    const crawlers: [string, (() => boolean) | undefined][] = [
+        ['says nothing of the list', undefined],
+        ['has a `keepsProblemList()` that throws', (): boolean => { throw new Error('the store is gone'); }],
+    ];
+    const unreachable = 'Could not reach LeetCode (Network Error). Check your internet connection, then try again.';
+
+    it.each(crawlers)('gets the answer of a search in its rows, as for a crawler that %s', async (_, keeps) => {
+        const list = ownList();
+        const asked: Asked[] = [];
+        const run = opened(list, crawlerAskedBy(asked, keeps));
+
+        // No row meanwhile: neither the row that says a search waits for the problem list nor the row of a failed search with the thrown message
+        await typed(list, '8');
+        expect(asked).toHaveLength(1);
+        expect(labels(list)).toEqual([]);
+        expect(list.busy).toBe(true);
+
+        asked[0].resolve([twoSum]);
+        await settled();
+        expect(labels(list)).toEqual(['0001. Two Sum']);
+        expect(list.busy).toBe(false);
+
+        list.escape();
+        await run;
+    });
+
+    it.each(crawlers)('gets the failure of a search as the row of a failed search, the rejection handled, as for a crawler that %s', async (_, keeps) => {
+        const list = ownList();
+        const asked: Asked[] = [];
+        process.on('unhandledRejection', hear);
+        try {
+            const run = opened(list, crawlerAskedBy(asked, keeps));
+            await typed(list, '8');
+            asked[0].reject(new LeetCodeError('network', unreachable));
+            await settled();
+            // Read first: before BACKLOG P2-367 the list had the thrown message as its failure row, and this was the rejection nothing awaited
+            expect(unhandled).toEqual([]);
+            // The search's own failure, not the method's message
+            expect(list.items).toEqual([failureRowOf(unreachable)]);
+            expect(list.busy).toBe(false);
+            list.escape();
+            await run;
+        } finally {
+            process.off('unhandledRejection', hear);
+        }
+    });
+});
+
 // BACKLOG P2-366. VS Code puts the focus on the first row it lists and scrolls back to the top whenever rows are set, so on its own list the row that
 // says a search waits for the problem list took the focus off the row walked to when it came, and the answer took it when the row went — the suite's
 // reading, on that list (src/test/suite/pickProblem.test.ts). The command now gives the focus back to the problem focused before, with the scroll kept,

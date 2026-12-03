@@ -47,7 +47,7 @@ src/pickProblem.ts      pickProblem(crawler, deps): the list of "LeetCode: Fetch
                         — (P2-55, a human's decision); while a search waits for LeetCode's problem list — the crawler keeps none
                         (`keepsProblemList()`): the first search of a day downloads it, so does a search once the list is a day old, and a
                         search asked while a refresh with nothing kept is on its way shares that download (P2-369: the row's detail says each
-                        case, a human's decision) —, one row under the rows shown,
+                        case, a human's decision; P2-367: a crawler whose `keepsProblemList()` throws is one that says nothing of the list — no row, the search awaited as before) —, one row under the rows shown,
                         `Awaiting LeetCode's catalogue`, says so from the moment the search is asked until it answers: the
                         favourites stay above it — those VS Code's filter still lists — and pickable, a failed search's row gives way to
                         it, it stays through a click on a star and while a newer search waits, and Enter on it closes the list (P2-49) — as the
