@@ -1,5 +1,7 @@
-import { readdirSync, readFileSync } from 'fs';
+import { EventEmitter } from 'events';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'fs';
 import { createRequire } from 'module';
+import { tmpdir } from 'os';
 import { join, resolve, sep } from 'path';
 import ts from 'typescript';
 import type { RunnerTask, RunnerTestCase, TestContext } from 'vitest';
@@ -11,8 +13,10 @@ import { TIME_LIMIT_MS } from '../../runExamples';
 import { ListedProblem, searchProblemList } from '../../search/local';
 import { parseSearchQuery } from '../../search/query';
 import { showHints } from '../../showHints';
+import { hintRows } from '../../text/hints';
 import { LANGUAGES, ProblemLanguage, problemLanguage } from '../../text/languages';
 import { docstringUrl, formatProblemContent, problemUrl, uncommentClassDefinitions } from '../../text/python';
+import { downloadVSCode } from '../vscodeDownload';
 import { capturedDifficulties, capturedPaidOnly } from './capturedList';
 import { treeSnippet, twoSumQuestion } from './fixtures';
 // Captured by a human on 2026-11-30 (`.claude/loop/live-capture/capture.mjs`, unauthenticated, HTTP 200), byte for byte (BACKLOG P2-59)
@@ -337,8 +341,9 @@ interface Reader {
    */
   readonly pattern: RegExp;
   /**
-   * A phrasing the list of the catch-all of INFRA-41 does not read, by design: it states its number with no unit — "above `120`" — or in
-   * words — "five to ten seconds", "about a minute" —, and the list reads digits with a unit.
+   * A phrasing the list of the catch-all of INFRA-41 does not read, by design: it states its number with no unit — "above `120`" —, in
+   * words — "five to ten seconds", "about a minute" —, or with a unit the list does not have — "at most 50 characters" (INFRA-40) —,
+   * and the list reads digits with a unit.
    */
   readonly unlisted?: true;
   /** The title of its spec. */
@@ -492,6 +497,21 @@ async function typedFor(text: string, elapsed: number): Promise<{ asked: Search[
 const catalogueList: Transport = async () => ({
   data: { problemsetQuestionList: { total: catalogue.length, questions: catalogue.map(({ questionId, ...problem }) => ({ frontendQuestionId: questionId, ...problem })) } },
 });
+
+/**
+ * A LeetCode that counts `count` problems — as many as this version reads at most (BACKLOG INFRA-40) — and answers each page of the
+ * list query from `skip` on: at most `limit` entries, and never more than 100, whatever `limit` asks for.
+ */
+function leetCodeListing(count: number): Transport {
+  return async (_query, variables) => {
+    const { limit, skip } = variables as { limit: number; skip: number };
+    const questions = Array.from({ length: Math.max(0, Math.min(limit, 100, count - skip)) }, (_, at) => {
+      const n = skip + at + 1;
+      return { frontendQuestionId: String(n), title: `Problem ${n}`, titleSlug: `problem-${n}`, difficulty: 'Easy', paidOnly: false };
+    });
+    return { data: { problemsetQuestionList: { total: count, questions } } };
+  };
+}
 
 /** The clock a kept list or problem is read from: a fetch, then the moment the README's keeping is up. */
 const NOW = Date.parse('2026-11-30T12:00:00Z');
@@ -801,6 +821,96 @@ const READERS: Record<string, Reader> = {
     title: 'how many answers a request LeetCode keeps rate-limiting is given before its message: the README\'s answers, each one a try',
     holds: async (stated) => {
       expect(await triesOf(answers429(String(MAX_RETRY_AFTER_MS / 1000))), 'tries of a request LeetCode keeps rate-limiting').toBe(stated());
+    },
+  },
+  // Since INFRA-40. Three numbers more that the README states and no spec read from it: with no unit, with a unit the list does not have,
+  // and in words. The first two were held by specs that state their numbers by hand (leetcodeCrawler.network.test.ts, text/hints.test.ts);
+  // the third was nobody's: vscodeDownload.test.ts tries deadlines of its own and holds the probe's constant to the module's. Between the
+  // words any whitespace is read, so that a line of the README wrapped elsewhere turns no reader red.
+  // The Troubleshooting row of `LeetCode says it lists`: "LeetCode counts more problems than this version of the extension reads (10000)"
+  listMax: {
+    pattern: /this version of the extension reads\s+\((\d+)\)/g,
+    unlisted: true,
+    title: 'the most problems this version reads: a list LeetCode counts at exactly that many comes back whole, and one it counts above is refused at its first page',
+    holds: async (stated) => {
+      const most = stated();
+      // At exactly the most: read whole, the last problem of it the last one LeetCode lists
+      const whole = await new LeetCodeCrawler({ transport: leetCodeListing(most) }).fetchProblemList();
+      expect(whole, 'problems read of a list as long as the README says this version reads').toHaveLength(most);
+      expect(whole[whole.length - 1]?.questionId).toBe(String(most));
+
+      // One more: refused once the first page is in, before a second is asked for
+      const asked = vi.fn<Transport>(leetCodeListing(most + 1));
+      await expect(new LeetCodeCrawler({ transport: asked }).fetchProblemList()).rejects.toMatchObject({
+        kind: 'blocked',
+        message: `LeetCode says it lists ${most + 1} problems, more than the ${most} this version of the extension can read. The extension may need an update.`,
+      });
+      expect(asked, 'pages asked for of a list longer than the README says this version reads').toHaveBeenCalledTimes(1);
+    },
+  },
+  // Since INFRA-40. "wrapped in rows of at most 50 characters" under "Show Hints"; "at most 50 characters each" in the tree's line for text/hints.ts
+  hintWidth: {
+    pattern: /at most\s+(\d+)\s+characters/g,
+    unlisted: true,
+    title: 'the width of a row of a hint: a hint as wide is one row, one character more is wrapped at its space, a longer word is cut to it, and a shorter one is one row',
+    holds: async (stated) => {
+      const width = stated();
+      // A word shorter than the width and one after it fill a row to the width exactly: no word is cut here, each fits
+      const full = `${'x'.repeat(width - 3)} ab`;
+      expect(full, 'a hint as wide as the README says a row may be').toHaveLength(width);
+      expect(hintRows(full)).toEqual([full]);
+      // The same word one letter longer: one character wider than a row may be, so the row ends before it and the next begins with it
+      const over = `${'x'.repeat(width - 3)} abc`;
+      expect(over, 'a hint one character wider than the README says a row may be').toHaveLength(width + 1);
+      expect(hintRows(over)).toEqual(['x'.repeat(width - 3), 'abc']);
+      // A word wider than a row is cut into rows of the width, its last one what is left: the cut keeps to the width too
+      expect(hintRows('x'.repeat(width + 1))).toEqual(['x'.repeat(width), 'x']);
+      expect(hintRows('a shorter one')).toEqual(['a shorter one']);
+    },
+  },
+  // Since INFRA-40. "A download of VS Code that has not finished after ten minutes fails the run" under "Automated Tests and CI": in words, so
+  // the list of the catch-all reads no number there. The keybinding probe's `DOWNLOAD_DEADLINE` is held to the same constant by
+  // vscodeDownload.test.ts
+  downloadDeadline: {
+    pattern: /has not finished after\s+(\w+)\s+minutes/g,
+    unlisted: true,
+    title: 'how long the download of VS Code is given: one that ends one millisecond short of the README\'s minutes resolves, and one still going at them fails with its message',
+    holds: async (stated) => {
+      const given = stated() * 60 * 1000;
+      // The clock and the timers: the deadline is a timer
+      vi.useFakeTimers();
+      // A folder of the spec's own under the temporary folder — at the deadline the module removes from `tmp` an archive the download
+      // staged, and in the system's folder that could be one a run of the suite has staged —, and an emitter of the spec's own for the
+      // signals. The deadline is the module's default
+      const tmp = mkdtempSync(join(tmpdir(), 'readme-download-'));
+      const signals = new EventEmitter();
+      /** `promise` with how it stands read beside it: `pending` until it settles, then how it did. */
+      const tracked = (promise: Promise<unknown>) => {
+        const state = { settled: 'pending' as 'pending' | 'resolved' | 'rejected' };
+        promise.then(() => { state.settled = 'resolved'; }, () => { state.settled = 'rejected'; });
+        return state;
+      };
+      try {
+        // Ends one millisecond short of the deadline: still going two milliseconds short, over one short
+        const inTime = downloadVSCode(() => new Promise<string>((resolve) => { setTimeout(() => resolve('the executable'), given - 1); }), { tmp, signals });
+        const inTimeState = tracked(inTime);
+        await vi.advanceTimersByTimeAsync(given - 2);
+        expect(inTimeState.settled, 'two milliseconds before the README\'s minutes').toBe('pending');
+        await vi.advanceTimersByTimeAsync(1);
+        expect(inTimeState.settled, 'one millisecond before the README\'s minutes, its download being over').toBe('resolved');
+        await expect(inTime).resolves.toBe('the executable');
+
+        // Never ends: still going one millisecond short of the deadline; failed at it, with the message that names it
+        const late = downloadVSCode(() => new Promise<string>(() => undefined), { tmp, signals });
+        const lateState = tracked(late);
+        await vi.advanceTimersByTimeAsync(given - 1);
+        expect(lateState.settled, 'the download failed before the README\'s minutes').toBe('pending');
+        await vi.advanceTimersByTimeAsync(1);
+        expect(lateState.settled, 'the download had not failed at the README\'s minutes').toBe('rejected');
+        await expect(late).rejects.toThrow(`the download of VS Code did not finish within ${given} ms`);
+      } finally {
+        rmSync(tmp, { recursive: true, force: true });
+      }
     },
   },
 };
@@ -1293,7 +1403,7 @@ describe('README.md', () => {
       // others alike: a list that saw nothing would pass for that
       for (const [of, reader] of Object.entries(READERS)) {
         for (const match of [...readme.matchAll(reader.pattern)]) {
-          // An `unlisted` phrasing states its number with no unit or in words: the list, which reads digits with a unit, sees none in it by design
+          // An `unlisted` phrasing states its number with no unit, in words, or with a unit the list does not have: the list, which reads digits with a unit, sees none in it by design
           expect.soft(reader.unlisted === true || hits.some((hit) => inside(hit, [match])), `the list sees no number in "${match[0]}", which the reader ${of} reads`).toBe(true);
         }
       }

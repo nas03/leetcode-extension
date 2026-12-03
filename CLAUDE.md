@@ -863,7 +863,14 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   words to the code: the waits before the first retry and before the second ("half a second to a second", then "one to two seconds"; `half`
   is a number word) to `BACKOFF_BASE_MS` through `retryDelayMs`, and how many times a request is sent again ("twice at most", with "the two
   retries", "two times more" and "those two retries" in one reader; "three answers" in another) to `MAX_RETRIES` through the tries of a
-  request under the fake clock (`triesOf`). A reader is one thing since INFRA-71 (`READERS` in the spec: its
+  request under the fake clock (`triesOf`). Since INFRA-40 three readers more, each `unlisted`, hold numbers the README states with no
+  unit, with a unit the list does not have and in words: the most problems this version reads ("(10000)" in the Troubleshooting row of
+  `LeetCode says it lists`; `PROBLEM_LIST_MAX`: a list of exactly that many comes back whole, one LeetCode counts above is refused at
+  its first page), the width of a row of a hint ("at most 50 characters", in two places; `ROW_WIDTH` through `hintRows`) and how long
+  the download of VS Code is given ("ten minutes"; `downloadDeadlineMs` through `downloadVSCode` under the fake clock, with a folder
+  and an emitter of the spec's own — the default folder is the system's temporary folder, where the deadline would remove the archive
+  a run beside it has staged; the probe's `DOWNLOAD_DEADLINE` is held to the same constant by `vscodeDownload.test.ts`). A reader is
+  one thing since INFRA-71 (`READERS` in the spec: its
   pattern and the spec that
   holds the code to what it reads, the specs run from the table), and a number is read only from what a reader's spec
   read in the run — a pattern alone counted before —: a spec deleted, or one that no longer reads its number, leaves
