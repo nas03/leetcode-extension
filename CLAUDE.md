@@ -315,7 +315,8 @@ command reads them (P1-1e) —, which asks `activeDailyCodingChallengeQuestion` 
 the same path from `fetchProblem(id, title, slug, language)` on.
 The pick command and the daily command read `activeTextEditor` when they run and hand it to `fetchAndInsert` (P0-9c): the problem goes into
 the file that was active then — shown again first when another file was shown in its place meanwhile: in the editor in another group when
-the document is shown there — either side of a diff editor among them, in that group or in front of the file's own (P2-186, P2-198) —, else in
+the document is shown there — either side of a diff editor among them, in that group or in front of the file's own (P2-186, P2-198) —, or, a file open in a
+  diff editor alone, in the diff shown again by VS Code's own command `vscode.diff`, in front of the group its tab is in (P2-197) —, else in
 front of its own group: with the focus when VS Code's `activeTextEditor` is a file of that group — so from the terminal and from a QuickPick
 too, then (P2-190) —, otherwise without taking it (P2-41, P2-180, P2-185); a closed one is reported (P2-41).
 With no editor both show `noEditorMessage` before anything else runs — the pick command before its list opens, the daily command before its
@@ -748,7 +749,14 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   `TabInputText`. So `editorShowing` inserts into that side since P2-180, up to which `hasTab` alone called the document closed: decided by a
   human, and two suite specs put a problem into that side, in another group and over the file's own (`diffInFront`, `src/test/suite/fetchAndInsert.test.ts`;
   BACKLOG P2-186). It takes the original side as well when that holds the file, by a human's decision too, and a third spec puts a
-  problem into that side, in another group (BACKLOG P2-198, 2026-12-02). A file whose only tab is a diff's still reads as closed, and is reported; no spec holds that (BACKLOG P2-197). For a spec: whether a diff is in front is read from
+  problem into that side, in another group (BACKLOG P2-198, 2026-12-02). A file whose only tab is a diff's, hidden behind another file of its group, reads as open since P2-197 (a human's decision): the seam shows that diff again
+  through VS Code's command `vscode.diff` — the two URIs of its tab's input, the tab's label, `viewColumn` the tab's group's — and inserts into the file's
+  side; the diff's one tab is shown in front of its group again, no second one opens, the side was among `visibleTextEditors` at the command's answer in every run so far and is an
+  editor of its own, not the one the command read; the focus follows P2-185's rule by that group — by keys on 1.74.0, by the API's answers on both —
+  [executed 2026-12-03, VS Code 1.74.0 and 1.149.0]; a
+  suite spec states it (`openDiffAlone`, that file; two of where keys go are BACKLOG P2-197b's), and a unit describe states the options the seam hands the command (`src/test/unit/fetchAndInsert.test.ts`).
+  The file is one on disk: an untitled document's text tab keeps it alive, and closing that tab with its diff open closes the document, the diff's tab left
+  [executed the same day, both versions]. For a spec: whether a diff is in front is read from
   `visibleTextEditors`, not from the tab model — on 1.74.0, right after the file's own tab was shown over the diff, `tab.isActive` still named the
   diff, where the visible editors were that tab's editor alone —; a diff is opened by `vscode.diff` (`executeCommand('vscode.diff', original,
   modified, title)`) in the group that is active, and a spec waits for `diffInFront` after it, not on the command's answer alone; and untitled

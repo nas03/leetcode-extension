@@ -15,8 +15,9 @@ import { formatProblemContent } from '../../text/python';
 // by the time the first edit's answer comes back — the order 1.74.0 gives, and 1.148.0 does not (BACKLOG P2-204's record).
 // Since BACKLOG P2-192 the describe before the last states which focus the seam asks for when it shows a file again: what the suite's two
 // specs of keys state only in a window keys reach.
-// Since BACKLOG P2-301 the last describe holds the seam to saying, in each of its two messages, when the problem came in another language
+// Since BACKLOG P2-301 the describe before the last holds the seam to saying, in each of its two messages, when the problem came in another language
 // than the one asked for: what only the extension suite held before.
+// Since BACKLOG P2-197 the last describe states which focus the seam asks for when it shows a diff editor again: with the diff's group standing for the file's.
 
 /** VS Code's state, as the mocked module reads it: what a spec sets, and what the seam asked of `showTextDocument`. */
 const state = vi.hoisted(() => ({
@@ -32,6 +33,10 @@ const state = vi.hoisted(() => ({
     shown: [] as { document: FakeDocument; options: object; editor: FakeEditor }[],
     /** A file switched away from from the seam's step: it lands — this runs — when the answer of the edit after the step is made. */
     landing: undefined as (() => void) | undefined,
+    /** The tabs of diff editors, each by the text of its sides' URIs, with its label and its group's column: `diffTabOf` asks for one (BACKLOG P2-197). */
+    diffTabs: [] as { original: string; modified: string; label: string; viewColumn: number }[],
+    /** Each call of `vscode.commands.executeCommand`: the command and what it was asked with. */
+    commands: [] as { id: string; args: unknown[] }[],
 }));
 
 vi.mock('vscode', () => {
@@ -40,6 +45,9 @@ vi.mock('vscode', () => {
     }
     class TabInputText {
         constructor(readonly uri: { toString(): string }) {}
+    }
+    class TabInputTextDiff {
+        constructor(readonly original: { toString(): string }, readonly modified: { toString(): string }) {}
     }
     /** `vscode.Range` as the seam makes one for a replace: from a line's character to another line's. */
     class Range {
@@ -55,7 +63,23 @@ vi.mock('vscode', () => {
             return state.active;
         },
         get tabGroups() {
-            return { all: [{ viewColumn: 1, tabs: state.tabbed.map((uri) => ({ input: new TabInputText({ toString: () => uri }) })) }] };
+            // The text tabs are listed in every group, as `hasTab` reads no column of a text tab; each diff lies in the group of its column. A tab
+            // names its group and a diff's tab its label, as VS Code's do
+            const tabsOf = (viewColumn: number) => [
+                ...state.tabbed.map((uri) => ({ label: uri, group: undefined as unknown, input: new TabInputText({ toString: () => uri }) })),
+                ...state.diffTabs.filter((diff) => diff.viewColumn === viewColumn).map((diff) => ({
+                    label: diff.label,
+                    group: undefined as unknown,
+                    input: new TabInputTextDiff({ toString: () => diff.original }, { toString: () => diff.modified }),
+                })),
+            ];
+            const groups = [...new Set([1, ...state.diffTabs.map((diff) => diff.viewColumn)])].map((viewColumn) => ({ viewColumn, tabs: tabsOf(viewColumn) }));
+            for (const group of groups) {
+                for (const tab of group.tabs) {
+                    tab.group = group;
+                }
+            }
+            return { all: groups };
         },
         showTextDocument(document: FakeDocument, options: { viewColumn?: number }) {
             // In front of the group the options name, over what is in front there, and as an editor of its own: how VS Code shows a
@@ -71,7 +95,27 @@ vi.mock('vscode', () => {
             return state.documents;
         },
     };
-    return { Position, Range, TabInputText, window, workspace };
+    const commands = {
+        executeCommand(id: string, ...args: unknown[]) {
+            state.commands.push({ id, args });
+            if (id === 'vscode.diff') {
+                showDiffAgain(args[0] as { toString(): string }, args[1] as { toString(): string }, (args[3] as { viewColumn?: number } | undefined)?.viewColumn ?? 1);
+            }
+            return Promise.resolve(undefined);
+        },
+    };
+    /**
+     * VS Code's command `vscode.diff` shows a diff again (BACKLOG P2-197's record): its sides in front of the group the options name, over what is in front
+     * there, each an editor of its own — not the editor the command read. What another group shows stays
+     */
+    function showDiffAgain(original: { toString(): string }, modified: { toString(): string }, viewColumn: number): void {
+        const sides = [original, modified]
+            .map((uri) => state.documents.find((document) => document.uri.toString() === uri.toString()))
+            .filter((document): document is FakeDocument => document !== undefined)
+            .map((document) => new FakeEditor(document));
+        state.visible = [...state.visible.filter((visible) => visible.viewColumn !== viewColumn), ...sides];
+    }
+    return { Position, Range, TabInputText, TabInputTextDiff, window, workspace, commands };
 });
 
 /** What the seam's step asked to have happen lands: as an edit's answer is made (`FakeEditor.edit`). */
@@ -466,5 +510,116 @@ describe('fetchAndInsert, of a problem that came in another language than the on
         expect(document.text).toBe(formatProblemContent(inPandas) + 'x = 1\n');
         expect(shown.errors).toEqual([]);
         expect(shown.information).toEqual([`Replaced the description of Binary Tree Inorder Traversal (Easy). The code below it is unchanged, and the starter code was not written again. ${note}`]);
+    });
+});
+
+// BACKLOG P2-197 (decided by a human, 2026-12-02). Which focus the seam asks for when it shows a diff editor again: a file open in a diff editor alone — no text tab
+// of its own — and hidden behind another file meanwhile counts as open, and the seam shows that diff again through VS Code's own command `vscode.diff` and puts the
+// problem into the file's side. A suite spec states the diff shown again on VS Code (`src/test/suite/fetchAndInsert.test.ts`, its spec of the file open in a diff editor
+// alone); where a key typed afterwards goes is BACKLOG P2-197b's. Here the options the seam hands the command are read: the diff's group, and `preserveFocus`
+// by P2-185's rule with the diff's group standing for the file's. [executed 2026-12-03, this file alone run] Red by each mutant: the focus never taken in the diff's
+// command — `preserveFocus: true` always — the first, the third and the fourth; always taken the second; the first group named for the diff's — `viewColumn: 1` in the
+// options, `1` in the comparison — the third, by each alone; the original side not held by a diff's tab — `diffTabOf` asking for the modified side alone — the fourth
+describe('fetchAndInsert, a diff shown again: which focus it asks for (vscode mocked)', () => {
+    beforeEach(() => {
+        state.visible = [];
+        state.active = undefined;
+        state.documents = [];
+        state.tabbed = [];
+        state.shown = [];
+        state.landing = undefined;
+        state.diffTabs = [];
+        state.commands = [];
+    });
+
+    /**
+     * A file open in a diff editor alone — the side with the changes — and hidden behind another file of the diff's group, as `editorShowing` finds it: `editor` is
+     * the side the command read, no longer shown; no text tab shows the document.
+     */
+    function hiddenDiff(viewColumn = 1) {
+        const document = new FakeDocument('x = 1\n');
+        const editor = new FakeEditor(document);
+        const other = new FakeEditor(new FakeDocument('other\n'), viewColumn);
+        const before = new FakeDocument('before\n');
+        state.visible = [other];
+        state.documents = [document, before, other.document];
+        state.diffTabs = [{ original: before.uri.toString(), modified: document.uri.toString(), label: 'the file', viewColumn }];
+        return { document, editor, other, before };
+    }
+
+    /** The text of a URI the seam handed VS Code's command. */
+    const uriText = (uri: unknown) => (uri as { toString(): string }).toString();
+
+    /**
+     * The seam asked VS Code for the diff once — its two URIs and its label, `args` — and for no text editor of the file's own; the problem went in through the side
+     * shown again, an editor of its own and not the one the command read, and through no other, above the first line. Nothing else is reported.
+     */
+    function expectDiffShownAgainWith(
+        options: object,
+        args: string[],
+        document: FakeDocument,
+        editor: FakeEditor,
+        shown: { information: string[]; errors: string[] },
+    ): void {
+        expect(state.shown).toEqual([]);
+        expect(state.commands).toHaveLength(1);
+        expect(state.commands[0].id).toBe('vscode.diff');
+        expect([0, 1].map((at) => uriText(state.commands[0].args[at])).concat(state.commands[0].args[2] as string)).toEqual(args);
+        expect(state.commands[0].args[3]).toStrictEqual(options);
+        const sides = state.visible.filter((visible) => visible.document === document);
+        expect(sides).toHaveLength(1);
+        expect(sides[0]).not.toBe(editor);
+        expect(sides[0].applied).toEqual([{ line: 0, character: 0, text: inserted }]);
+        expect(editor.edits).toBe(0);
+        expect(document.text).toBe([...problemLines, 'x = 1', ''].join('\n'));
+        expect(shown.errors).toEqual([]);
+        expect(shown.information).toEqual([insertedMessage]);
+    }
+
+    // P2-185. The file in front of the diff's group is VS Code's active editor — all the API says of a file's having the focus. The diff is asked for as its tab
+    // holds it: the other side first, the file's second, under the tab's label
+    it('the active editor a file of the diff\'s group: shown again in front of that group, with the focus', async () => {
+        const { document, editor, other, before } = hiddenDiff();
+        state.active = other;
+
+        const shown = await insertWith(editor, () => undefined);
+
+        expectDiffShownAgainWith({ viewColumn: 1, preserveFocus: false }, [before.uri.toString(), document.uri.toString(), 'the file'], document, editor, shown);
+    });
+
+    // P2-180. The focus in a file of another group, which VS Code's active editor names by its column: not taken, so keys keep going into that file — and the diff
+    // is shown again in the group it was in
+    it('the active editor a file of another group: shown again in front of the diff\'s group, without the focus', async () => {
+        const { document, editor, before } = hiddenDiff();
+        const beside = new FakeEditor(new FakeDocument('beside\n'), 2);
+        state.visible = [...state.visible, beside];
+        state.active = beside;
+
+        const shown = await insertWith(editor, () => undefined);
+
+        expectDiffShownAgainWith({ viewColumn: 1, preserveFocus: true }, [before.uri.toString(), document.uri.toString(), 'the file'], document, editor, shown);
+    });
+
+    // P2-185 in a second group: the relation is to the diff's group, read from its tab, not to the first. Red too by a seam that names the first group where it
+    // should name the diff's — in the comparison and in the column it asks to show in
+    it('the diff in a second group, the active editor a file of that group: shown again in front of it, with the focus', async () => {
+        const { document, editor, other, before } = hiddenDiff(2);
+        state.visible = [...state.visible, new FakeEditor(new FakeDocument('beside\n'))];
+        state.active = other;
+
+        const shown = await insertWith(editor, () => undefined);
+
+        expectDiffShownAgainWith({ viewColumn: 2, preserveFocus: false }, [before.uri.toString(), document.uri.toString(), 'the file'], document, editor, shown);
+    });
+
+    // P2-198's decision, which P2-197's counts with it: the file as the original side counts as much, and the diff is asked for as its tab holds it, the file first
+    it('the file as the original side: shown again as that, with the file\'s URI first', async () => {
+        const { document, editor, other, before } = hiddenDiff();
+        state.diffTabs = [{ original: document.uri.toString(), modified: before.uri.toString(), label: 'the file', viewColumn: 1 }];
+        state.active = other;
+
+        const shown = await insertWith(editor, () => undefined);
+
+        expectDiffShownAgainWith({ viewColumn: 1, preserveFocus: false }, [document.uri.toString(), before.uri.toString(), 'the file'], document, editor, shown);
     });
 });

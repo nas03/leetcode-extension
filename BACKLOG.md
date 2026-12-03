@@ -3967,6 +3967,27 @@ the heading said `S`.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-418 · The side of a diff shown again is read at the command's answer: not looped, and no spec pins the command's refusal `S`
+**Why:** From the review of P2-197a. `diffShownAgain` (`src/fetchAndInsert.ts`) runs `vscode.diff` and reads the side at its answer
+among `visibleTextEditors`, waiting for nothing. In every run so far it was there — a throwaway probe and the suite's spec, on 1.149.0 and on
+1.74.0 —, but the order of the command's reply and of the report of the visible editors is the workbench's: were the report to come later, the seam
+would report "did not take it" although it brought the diff to the front, now and then. The unit fake bakes the order in (`showDiffAgain` shows the
+sides before it answers), and nothing holds what the seam does when the command is refused — `undefined`, the same message.
+**Done when:** a throwaway suite spec re-shows a hidden diff 200 times on each version and records how often the side is among `visibleTextEditors`
+at the answer; where every run had it, the record says so and the seam is left as it is; where one did not, the seam waits for it as the suite's
+`until` does, bounded, with a unit spec whose fake answers before it shows the sides. In either case a unit spec has the command reject: nothing is
+inserted, the message is shown once, no text editor of the file's own is shown.
+**Notes:** the message's advice holds meanwhile: the diff is in front, and the command run again goes in by the branch of a side that is shown.
+
+### [ ] P2-419 · A diff whose tab is a `TabInputTextDiffSideBySide` still reads as closed: `diffTabOf` asks for `TabInputTextDiff` alone `S`
+**Why:** From the review of P2-197a, by reading and not run. VS Code 1.96 added `TabInputTextDiffSideBySide` to the tabs API, beside
+`TabInputTextDiff`; the floor's typings (`@types/vscode` ~1.74.0) name the first alone, so the seam cannot name the class. A diff shown in such a
+tab would go on reading as closed. Which ways of opening a diff make the other type was not read.
+**Done when:** read in VS Code which inputs open a side-by-side diff's tab; a human decides whether such a tab counts as open; where it
+does, `diffTabOf` knows it without naming a class the floor's typings lack — `original` and `modified` read structurally —, with a unit spec
+whose fake lists such a tab, and README's sentence and CLAUDE.md say so; where it does not, README's Troubleshooting row says it.
+**Notes:** needs human.
+
 ### [ ] P2-415 · `editorShowing` compares two `viewColumn`s that may both be `undefined`: the focus is taken on a re-show where none should be `S`
 **Why:** Found building P2-192, by reading; not run. `editorShowing` (`src/fetchAndInsert.ts`) takes the focus on a re-show when VS Code's
 `activeTextEditor` and the editor the command read have one `viewColumn`. Both are `undefined` where no group is named: a side of a diff
@@ -5160,7 +5181,7 @@ which those were two. Follow-ups, both filed in the core inbox: P2-415 — two `
 seam, by reading —, whose Notes say the fake cannot give an editor of no column; P2-416, the fake's `showTextDocument` leaves the active
 editor as it was, where VS Code names the editor shown again.
 
-### [ ] P2-197 · A file open in a diff editor alone, switched away from meanwhile, is reported as not taking the problem, although it is open `S`
+### [x] P2-197a · A file open in a diff editor alone, switched away from meanwhile, is reported as not taking the problem, although it is open `S`
 **Why:** Found building P2-186, measured after it. A file can be open in a diff editor alone — as its modified side, with no text tab of its
 own —, and a command run from that side reads it as its editor: `activeTextEditor` is that side [executed 2026-12-01, VS Code 1.74.0 and 1.148.0].
 With the diff in front, the problem goes in [executed 2026-12-01, both versions]. Shown over meanwhile by another file of the group, the diff is
@@ -5183,6 +5204,45 @@ active, the file in front of the diff's own group included, where P2-185's rule 
 be made for a command run in a diff editor.
 **Notes:** needs human.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** a diff's tab that holds the file counts as the file being open, as P2-198's decision counts either side. The seam shows that diff again and inserts into the file's side; the focus follows P2-185's rule (taken when `activeTextEditor` is a file of that group). A suite spec states it, and README's sentence covers it.
+**Done:** this commit — built as decided; the focus stated on VS Code by keys is the slice P2-197b. `editorShowing` (`src/fetchAndInsert.ts`): a
+document that no text tab shows and a diff's tab holds as either side counts as open (`diffTabOf`), and that diff is shown again by VS Code's
+`vscode.diff` — its two URIs, the tab's label, the group read from the tab —, the file's side taking the problem (`diffShownAgain`); the focus by
+P2-185's rule with the diff's group standing for the file's. Measured first with a throwaway spec of the suite, on a file on disk [executed
+2026-12-03, VS Code 1.149.0 and 1.74.0]: the diff's one tab is shown in front of its group again and no second one opens; the side is among
+`visibleTextEditors` when the command answers, as an editor of its own and not the one the command read; asked for in its group with the focus kept —
+the focus in a second group's file —, the diff went to its own group, not the active one. An untitled document cannot stand for the file: its text
+tab keeps it alive, and closing that tab with the diff open closes the document, the diff's tab left (both versions). A suite spec
+(`openDiffAlone`): the file takes the problem in the diff shown again, its other side and the other file untouched, one diff tab and no text tab of
+the file's own; red first at the "did not take it" message on the seam before the change [executed 2026-12-03, 1.149.0]. A unit describe with
+`vscode` mocked, four specs, states the options the seam hands the command — the two URIs, the label, the group and the focus —, as P2-192's
+does for `showTextDocument`. Mutants [executed 2026-12-03, that file alone run]: `preserveFocus: true` always — three red (the first, the third
+and the fourth); `false` always — one (the second); `1` for the group in the comparison — one (the third); `viewColumn: 1` — one (the third);
+the modified side alone — one (the fourth). README (Quick Start 6, Troubleshooting), CHANGELOG `[Unreleased]`, CLAUDE.md (Data flow, Gotchas).
+Gate: `npm run check` 3607 unit tests in 55 files; `npm run test:ext` on 1.149.0 346 passing, 5 pending, then 1 passing, exit 0. The floor was
+not run again on this tree: on the tree of `wip/P2-197b`, this one's code and specs and two more, 350 passing, 3 pending, then 1 passing, exit 0.
+Not measured: a diff opened from Source Control (a `git:` original); a tab's description where it had one — the command is handed the label
+alone —; the side's being visible at the command's answer in every run, which each run of the suite's spec reads once. Review (loop-reviewer,
+foreground: 9.3 min, 146.3k tokens, 40 tool uses; it ran check and the suite on 1.149.0 itself, both as above): APPROVE, no must-fix; four
+should-fix, three taken — a comment line left twice in the suite file, the fake's comment that said the text tabs lie in the first group, and
+CLAUDE.md's bracket, wider than the record —; the fourth, the side read at the command's answer with no wait, is P2-418, which asks for a loop
+of re-shows first. P2-419 filed too: the tab of a side-by-side diff. About 410 raw lines in 7 files by `git diff --numstat`: 386 before the
+review's two follow-up items were filed.
+
+### [ ] P2-197b · The focus on a diff shown again, stated on VS Code by keys: P2-185's rule and P2-180's, two suite specs `S`
+**Why:** The seam of P2-197a shows a hidden diff again by VS Code's command `vscode.diff`, asking for the focus by P2-185's rule with the diff's
+group standing for the file's. The unit describe of P2-197a states the options the seam hands the command; what VS Code does with them was measured
+by a throwaway probe alone [executed 2026-12-03, a file on disk]: with `preserveFocus: false` the diff took the focus, and on 1.74.0 the key typed
+after went into the file's side; with `true`, the focus being in a second group's file, the diff went to its own group and not the active one, and
+on 1.74.0 the key typed after went on into that file; on 1.149.0 keys reached no file in that run.
+**Done when:** two suite specs in `src/test/suite/fetchAndInsert.test.ts`, on `openDiffAlone`, as the specs of P2-185 and P2-180 are — where keys
+go is read from VS Code's `type` command, and each skips itself where keys do not reach the window (P2-377) —: over the focused file of the diff's
+group, the diff shown again takes the focus and the key typed after the problem goes into the file's side; with the focus in a second group, the
+diff is shown again in its own group without the focus, the keys going on into that file. Red by the seam's two mutants of the focus in its command.
+**Notes:** the two specs are written and were taken out of P2-197a for its size: the tree of P2-197a with them is parked on `wip/P2-197b` (`0dfc2bd`,
+its parent `74b5bea`), green on 1.74.0 — 350 passing, 3 pending — and pending on 1.149.0, where keys did not reach the window — 346 passing, 7
+pending. `git diff <P2-197a's commit> wip/P2-197b -- src/test/suite/fetchAndInsert.test.ts` is theirs: take them by hand onto the file as it stands.
+Not measured either, from the review of P2-197a: with the file as the diff's original side, which side has the focus once the diff is shown again
+with it — README's "the focus as just said" was read on the file as the side with the changes alone.
 
 ### [x] P2-198 · Two layouts the decision of P2-186 does not name: the file as the original side of a diff, and a diff over the file's own group `S`
 **Why:** Found building P2-186, measured after it. (1) The seam finds the editor by document, whichever side holds it: with the file as the
