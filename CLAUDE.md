@@ -42,14 +42,15 @@ src/pickProblem.ts      pickProblem(crawler, deps): the list of "LeetCode: Fetch
                         `(Premium)` of a Premium-only problem beside the difficulty, in plain text — of a favourite as kept, nothing
                         — (P2-55, a human's decision); while a search waits for LeetCode's problem list — the crawler keeps none
                         (`keepsProblemList()`): the first search of a day downloads it, so does a search once the list is a day old, and a
-                        search asked while a refresh with nothing kept is on its way shares that download (P2-369: the row's detail names
-                        the first alone, a human's to reword) —, one row under the rows shown,
-                        `Downloading LeetCode's problem list`, says so from the moment the search is asked until it answers: the
+                        search asked while a refresh with nothing kept is on its way shares that download (P2-369: the row's detail says each
+                        case, a human's decision) —, one row under the rows shown,
+                        `Awaiting LeetCode's catalogue`, says so from the moment the search is asked until it answers: the
                         favourites stay above it — those VS Code's filter still lists — and pickable, a failed search's row gives way to
                         it, it stays through a click on a star and while a newer search waits, and Enter on it closes the list (P2-49) — as the
-                        command sets them; under typed text that the row's label holds VS Code lists the row among the favourites that match by
-                        its own match, above some, and a later keystroke puts the focus on it where it is listed first (BACKLOG P2-368, pinned,
-                        a human's decision pending; P2-410);
+                        command sets them, and under typed text in the suite's seven readings: the label holds no word a search is likely to
+                        type, and its first word begins with two letters — `aw` — that no captured title's word begins with, for letters typed
+                        that match a label from its first letter put the row above a favourite whose word began with them (P2-368, a human's
+                        decision; P2-410);
                         pickAndFetchProblem(crawler, deps): reads the editor first (none: the message, no list), then the language from the
                         setting `leetcode.language` and that document (a value naming none: the message, no list), then fetchAndInsert,
                         which asks for the problem in that language (P1-1d)

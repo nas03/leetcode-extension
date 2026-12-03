@@ -41,6 +41,12 @@ export const capturedPaidOnly: ReadonlyMap<string, boolean> = new Map(
 );
 
 /**
+ * The titles of the five pages as LeetCode wrote them, in the pages' order: the words a search is likely to type, as far as the loop
+ * has LeetCode's list offline — 500 of its problems (BACKLOG P2-368).
+ */
+export const capturedTitles: readonly string[] = pages.flatMap(page => page.data.problemsetQuestionList.questions.map(question => question.title));
+
+/**
  * The problems of the page of the problems 1 to 100 as LeetCode lists them, in its order — the number, the title, the slug, the difficulty and
  * whether LeetCode makes the problem Premium-only —, as `searchProblems` resolves with them: a list of LeetCode's own, written by no hand, for
  * a spec that needs many rows, as the suite's list long enough to scroll (BACKLOG P2-366).
