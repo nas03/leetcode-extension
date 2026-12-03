@@ -11423,6 +11423,21 @@ library), the fourth in words (INFRA-116's family: decision (3)); its Windows re
 **Size:** 161 raw lines over four files — the spec 107, BACKLOG 45, the two documents 9 —, for an `S` whose Done when is four
 sentences: the record is more than a quarter of it.
 
+### [ ] INFRA-185 · The unit specs on Windows: about 88 red in ten files at the first run of the gate there (CI run 47013268234) `M`
+**Why:** INFRA-64 added `npm run check` to CI's `windows` job; its first run (2026-12-03, `windows-latest`, Node 22, on the user's push of
+`autonomy` @ `a04ef10`) failed at that step, so the job's suite and probe did not run. The red specs by file [read: the job's log]:
+`problemFile.test.ts` 32, `node16.test.ts` 31, `runnerPrelude.test.ts` 8, `pythonReads.test.ts` 5, `problemFileDisk.test.ts` 3,
+`brokenOutput.test.ts` 2, `keybindingProbe.test.ts` 2, `untitled.test.ts` 2, `vscodeDownload.test.ts` 1, `python.test.ts` 1 (the last one
+Linux's too, fixed by the integrator: Python 3.12's `SyntaxError`). Read from their titles, not run: POSIX paths expected where `path`
+gives backslashes (`/ws/leetcode`), a `python3` that Windows names `python`, a real SIGTERM/SIGHUP or a closed pipe as POSIX has them, and
+the compile of `node16.test.ts`. Whether any is the extension's own bug on Windows, not a spec's, is to be read per file.
+**Done when:** each red spec is made to hold the same claim on Windows — a path built with `path`, the interpreter by `process.platform`,
+a POSIX-only spec `skipIf` Windows with its reason —, never weakened (rule 4); a spec that shows a real Windows bug in the extension is
+fixed there with it, and CHANGELOG says so. Evidence is CI's `windows` job green at `npm run check`, which only a human's push shows: the
+lane works from the log's titles, and the integrator reads the next run.
+**Notes:** the user has no Windows machine (2026-12-03): no human run is asked; CI is the only Windows evidence.
+**Attempts:** 0
+
 ### [!] INFRA-172 · INFRA-12c's cache on GitHub: whether a run restores its build and saves it once, read from its log alone `S`
 **Why:** INFRA-12c was built offline. What `actions/cache/restore` and `actions/cache/save` do in the three jobs of
 `.github/workflows/ci.yml` was read from the actions' documentation, and no run has shown it; a condition that is never met turns no

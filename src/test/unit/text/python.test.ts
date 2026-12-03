@@ -404,8 +404,10 @@ sys.stdout.buffer.write(json.dumps(readings).encode("ascii"))
         ...problem, title: `Binary Tree${nul} Inorder Traversal`, difficulty: `E${nul}asy`, topics: [`Depth-${nul}First Search`, 'Tree', 'Binary Tree'],
         url: `https://leetcode.com/problems/binary-tree-inorder${nul}-traversal/`, codeSnippet: STARTER,
       };
+      // Python 3.10 raises a ValueError for a NUL in a source, 3.12 a SyntaxError of the same message [read in CI run 47013268234, ubuntu-latest's
+      // python3, 2026-12-03]; either is the refusal, and nothing else is
       const refused = expect.objectContaining({
-        accepted: false, error: expect.stringMatching(/^ValueError: source code string cannot contain null bytes/),
+        accepted: false, error: expect.stringMatching(/^(ValueError|SyntaxError): source code string cannot contain null bytes/),
       });
 
       expect(read([formatProblemContent(described), formatProblemContent(asSent)])).toEqual([written(described), written(withDescription(problem.description))]);
