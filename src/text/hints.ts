@@ -75,8 +75,10 @@ export function hintList(hints: readonly string[], shown: number): HintRow[] {
  * written by hand in a `URL:` line — no file the extension writes holds one —, gives the problem's slug (BACKLOG P2-83). Of the `problems/` of
  * a path the last one with text after it is read: `https://leetcode.com/problems/two-sum/problems/` gives `two-sum`, and
  * `https://leetcode.com/problems/`, with nothing after its only one, gives `undefined`. The host is not looked at: the address is LeetCode's
- * when the crawler wrote it, and the user's when it is the `URL:` line of a docstring written by hand. Any other address, and no address,
- * give `undefined`.
+ * when the crawler wrote it, and the user's when the `URL:` line was written by hand. That line `formatProblemContent`
+ * writes — with `leetcode.showHeader` on — into the comments of any language (src/text/python.ts); `docstringUrl` reads
+ * it back from a Python docstring alone and `problemUrl` from every syntax `LANGUAGES` names (BACKLOG P2-67). Any other
+ * address, and no address, give `undefined`.
  */
 export function problemSlug(url: string | undefined): string | undefined {
   // What stands before `problems/` is taken as long as it can be, so that of a path holding `problems/` more than once the last with text after it is read

@@ -8283,13 +8283,37 @@ P2-422's Done when asked of its (1) a registration, which the describe there, a 
 the describe holds the chord too, which "what this spec holds" now names —; the Gotcha's line, already P2-422's (3), is to be routed first, the
 reviewer says: CLAUDE.md imports that file into every session. No second pass.
 
-### [ ] P2-312 · Two comments of the text modules describe the `URL:` line as a docstring's alone: `problemSlug`'s doc and `URL_LINE`'s `S`
+### [x] P2-312 · Two comments of the text modules describe the `URL:` line as a docstring's alone: `problemSlug`'s doc and `URL_LINE`'s `S`
 **Why:** From the review of P2-290. `problemSlug`'s doc (`src/text/hints.ts`) says the host is the user's "when it is the `URL:` line of a docstring written by hand", and `URL_LINE`'s
 (`src/text/python.ts`) that `formatProblemContent` writes the line "and `docstringUrl` reads back". Both predate P2-67: since it `problemUrl` reads the line from the comments of
 every language, and the link commands and — since P2-290 — the hints command go through it to `problemSlug`. A comment that says "docstring" of what is read in any syntax
 misleads the next loop, as README's three places did (P2-308).
 **Done when:** both comments say what is so — the line `formatProblemContent` writes in the comments of any language, read back by `docstringUrl` from a Python docstring and by
 `problemUrl` from every syntax —; no code changes. An orphan beside P2-290, as the text lane has no inbox: the integrator routes it.
+**Done:** this commit — both comments say what is so (2026-12-03). `problemSlug`'s doc (`src/text/hints.ts`): the address is the user's
+"when the `URL:` line was written by hand" — no docstring —, and that line is `formatProblemContent`'s, written with `leetcode.showHeader` on
+into the comments of any language; `docstringUrl` reads it back from a Python docstring alone and `problemUrl` from every syntax `LANGUAGES` names.
+`URL_LINE`'s (`src/text/python.ts`): the same of the line's writing (`textLines`), and `headerUrl` reads it back from the header of those
+comments, through the two readers. A comment alone: no code changed, no assertion changed, and so no CHANGELOG bullet, as the records of
+P2-309 and INFRA-194 say — nothing changed for a user; README, CLAUDE.md and GOTCHAS.md untouched. Read before the edit, by P2-309's lesson
+(`git grep` for the item's wordings over `src`, README.md, CLAUDE.md and GOTCHAS.md): the same narrowing stood in two comments of the spec of
+`problemSlug` (`src/test/unit/text/hints.test.ts`: "written by hand in a docstring's `URL:` line", above its table and in the row of
+P2-83) — two comment lines in the lane's own file, taken here on the review's should-fix rather than filed, no assertion touched. Left alone,
+each so where it stands: the two examples commands' comments and messages — `src/runExamples.ts`, `src/debugExamples.ts`, README's two sections
+of them and its two Troubleshooting rows — say "docstring" of the file's comments, and those commands read a Python file by `docstringUrl` alone;
+`runnableStarter`'s doc and `fetchExamples`' in `src/leetcodeCrawler.ts` speak of a Python file's docstring, the examples commands' file;
+CHANGELOG's two lines are under `## 1.0.5`. No spec or script holds either comment's wording: `git grep` for each one's phrases over `src` and
+`scripts` finds the comments alone. Gate on macOS arm64: `npm run check` exit 0 (3682 in 56) before the review, after its fixes and on the tree as
+committed; `npm run test:ext` on VS Code 1.149.0 after the fixes — the sources as committed; this record was written after it —: 357 passing, 5
+pending, then 1 passing, exit 0; the floor not run. Review: loop-reviewer (foreground:
+6.1 min / 99.4k tokens / 26 tool uses; it ran check itself, no extension run): CHANGES_REQUIRED. Must-fix, taken: the first wording said of the
+two addresses "Either is read from the comments a file starts with" — not so of LeetCode's, which Show Hints also hands `problemSlug` from
+`lastFetchedProblem()`, read from no file (`src/showHints.ts`); the comment says it of the line now. Should-fix, all three taken: "every syntax"
+is "every syntax `LANGUAGES` names" (`COMMENT_SYNTAXES`); the line is written under `leetcode.showHeader` alone; the spec's two comments.
+Follow-up: P2-426 below — the claim's twin on the writing side, in two files that are the core lane's. Two corrections to this item's Why, read
+while building: the two link commands do not go through `problemUrl` "to `problemSlug`" — they open and copy the address as it is (`problemLink`,
+`src/problemLink.ts`) —; Show Hints, Run Examples and Debug Examples do. No second pass. Raw lines: 61 — BACKLOG 44, `src/text/hints.ts` 6,
+`src/text/python.ts` 7, `src/test/unit/text/hints.test.ts` 4; 14 before the review.
 
 ### [ ] P2-422 · The claim of P2-309 in two comments more of `settings.test.ts`, and a Gotcha names a spec that imports no `pickProblem` `S`
 **Why:** Filed by P2-309, which found the same claim in three more places. [read 2026-12-03, macOS arm64, by `git grep` on `src/test/unit`] (1) Above
@@ -8305,6 +8329,24 @@ unit spec imports it.
 specs that load `pickProblem` with `vscode` mocked, both named; (2) says what its describe holds — the contribution and the registration, VS Code's
 to tie together — without the claim, as P2-309's comment does, and names `keybindingProbe.test.ts`; (3) names the specs that import `pickProblem`
 with `vscode` mocked; no assertion changes. An orphan beside P2-309, as the text lane has no inbox: the integrator routes it.
+
+### [ ] P2-426 · Two doc comments say "the docstring" of what every language's comments carry: `showHeader` on `LeetCodeProblem` and its reader `S`
+**Why:** From the review of P2-312: the claim's twin on the writing side, the family of P2-308 (README's three rows, Done) and P2-408 (the manifest's
+two setting descriptions and README's step "Insert"). [read 2026-12-03, macOS arm64, by `git grep -n "docstring" -- src/leetcodeCrawler.ts
+src/extension.ts`] (1) `LeetCodeProblem`'s `showHeader` (`src/leetcodeCrawler.ts`): "Whether the docstring starts with the problem's header:
+its title, its number and difficulty, its topics and its URL. It is what the setting `leetcode.showHeader` said when the problem was fetched —
+the lines are `formatProblemContent`'s." (2) `showHeader()` (`src/extension.ts`): "on (the default), the docstring starts with the problem's header —
+its title, its number and difficulty, its topics and its URL on LeetCode". Since P1-1b `formatProblemContent` writes them in the comments of the
+problem's language, a block or a line comment outside Python; the flag is on a problem of any language, and the crawler asks the reader for a
+problem of any language. Left alone: `runnableStarter`'s doc and `fetchExamples`' in `src/leetcodeCrawler.ts`, which speak of a Python file's
+docstring — a Python starter alone, and the file the two examples commands read —; the two examples commands' own comments and messages, for the
+same reason.
+**Done when:** both say "the comments" — a Python docstring, or the comments of another language —, as README's rows do since P2-308; a comment
+alone — no assertion changed, no CHANGELOG bullet. An orphan beside P2-422, as the text lane has no inbox; by its files the core lane's: the
+integrator routes it and adds its id to `scripts/lanes.conf`, or the core lane takes it.
+**Notes:** Filed by P2-312. No product code. No spec or script holds either comment's wording [read: `git grep -n -E "Whether the docstring|the
+docstring starts with" -- src scripts README.md GOTCHAS.md CLAUDE.md` names the two comments alone]. The id: 425 is the features lane's on its own
+branch, not yet on `autonomy`.
 
 ---
 
