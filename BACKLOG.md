@@ -3967,7 +3967,7 @@ the heading said `S`.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
-### [ ] P2-197c · The specs of P2-197b are red by the seam's two mutants of the focus only in a window with the desktop's focus, all but one: a human's run `S`
+### [!] P2-197c · The specs of P2-197b are red by the seam's two mutants of the focus only in a window with the desktop's focus, all but one: a human's run `S`
 **Why:** P2-197b's two suite specs state where a key typed after the problem goes once a diff is shown again (`openDiffAlone`,
 `src/test/suite/fetchAndInsert.test.ts`), and its Done when asked red by the seam's two mutants of the focus in `diffShownAgain` (`src/fetchAndInsert.ts`).
 [executed 2026-12-03, macOS arm64, windows without the desktop's focus] By the loop's runs one cell of four is red: on 1.149.0 the mutant that always asks
@@ -3983,6 +3983,30 @@ and this item is closed.
 **Notes:** needs human: the focus is a person's to give (INFRA-113b), and the loop's runs of 2026-12-03 had none. One mutant, one run: change the line,
 `npm run test:ext`, then `git restore src/fetchAndInsert.ts`. The loop's own road — P2-377's skip by the cause of a key that reaches no file — is P2-428's;
 were it taken, three of the four cells would be the floor's by keys.
+**Notes (2026-12-03, 19:25, the lane core — taken by the rule, the first `[ ]` item of the core line in file order):** the window the suite starts
+had not the desktop's focus in this session's runs, so no code changed and the item is filed `[!]`. On `2a012ee`, macOS arm64, VS Code 1.149.0:
+`npm run check` 3718 tests in 57 files; `npm run test:ext` 363 passing, 8 pending, then 1 passing, exit 0 — the eight are the specs that need the
+desktop's focus, P2-197b's two among them. One mutant, one run, as the Notes above say — the focus always asked for, `preserveFocus: false` at line
+144 of `src/fetchAndInsert.ts`, the file restored after: 363 passing, 7 pending, 1 failing, exit 1; the second spec red at "the active editor is
+still the other group's file: all the API says of the focus not taken", the first pending — the cell P2-197b's record has. The second mutant was not
+run: its two cells in a window without the focus are that record's too, and the window had not the focus a minute before. The Notes above say the
+loop's runs of 2026-12-03 had none: true of the lane's at 16:52, not of the day — the integrator's gate on the merged tree, the merge `91a8626`,
+committed 19:03, ran 371 passing and none pending on 1.149.0 (P2-424's record, "Gate on the merged tree"): it passed the eight, so by that record
+its window had the focus. So a loop's run can meet the Done when when its window has the focus — read, not run: no run with the focus has been
+made under a mutant —, and a baseline run with the two specs passing says so before a mutant is made. For that run: the line is
+`preserveFocus: !isActiveGroup(diff.viewColumn),` — `false` for one mutant, `true` for the other; the specs are the two of `openDiffAlone` in
+`src/test/suite/fetchAndInsert.test.ts`, "over the focused file of the diff's group" and "the focus in another group". Gate on this tree, its
+sources as committed: `npm run check` 3718 in 57; `npm run test:ext` 363 passing, 8 pending, then 1 passing, exit 0, on the restored tree.
+Not run: the floor; the second mutant.
+**Review:** loop-reviewer, foreground (6.7 min / 114.0k tokens / 28 tool uses; it ran `npm run check` itself, 3718 in 57, and read the rest; no
+extension run, no mutant): APPROVE WITH FIXES, no must-fix; three should-fix taken — the integrator's gate is named as read:
+by its record's "none pending" its window had the focus, not by a reading of the focus; the time is the merge's, not the gate's; "Gate on
+this tree, its sources as committed". Not taken, its follow-up: the title and GOTCHAS.md say "a human's run", one road of two now — reworded if
+the integrator's is taken.
+**Blocked:** the window the suite starts has not the desktop's focus in the loop's runs that tried — unblocked when a run has it, on either
+version: a human's at an unlocked desktop, or the integrator's, whose gate on `91a8626` passed the eight — by that record its window had the
+focus; then one mutant, one run, as the Notes say, and the runs are named under P2-197b.
+**Attempts:** 0 — nothing was built.
 
 ### [ ] P2-428 · P2-377's skip takes a key that reaches no file after one arrived for the window's: on 1.74.0 no mutant of the focus in a diff's command turns a spec red `S`
 **Why:** From the review of P2-197b, by reading. The specs of the focus (P2-180's, P2-185's and the two of P2-197b, `src/test/suite/fetchAndInsert.test.ts`)
