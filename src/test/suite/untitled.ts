@@ -17,7 +17,9 @@
  * in two loops was taken — what in the loop brings the hazard on is not read.] A document given up has its editor closed (`showAndClose`,
  * BACKLOG P2-304): it would get a tab of its own about 0.8 s after it was made, and in a group left empty it would be the active editor
  * [executed 2026-12-03, 1.74.0, two give-ups of this helper in 15000 openings: the tab 811 and 818 ms after the helper resolved,
- * `activeTextEditor` naming it 2.5 s on]. Not looked for: what in VS Code closes the new document, and what opens the tab.
+ * `activeTextEditor` naming it 2.5 s on]. What opens the tab is VS Code's own `TextFileEditorTracker`, 800 ms after an untitled working copy
+ * turns dirty — later in a page that reads `hidden` (CLAUDE.md, Gotchas; BACKLOG P2-199). Not looked for: what in VS Code closes the new
+ * document.
  */
 import * as vscode from 'vscode';
 

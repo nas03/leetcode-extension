@@ -5,6 +5,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ## [Unreleased]
 
 ### Fixed
+- **`LeetCode: Run Examples` starts `python` on Windows where no interpreter is set**: the command started `python3` on every system when
+  `python.defaultInterpreterPath` named none — a name a Windows install of Python may not have, where it is at most the alias that opens
+  the Microsoft Store. On Windows it now starts `python`, the name an install of Python puts on the PATH; macOS and Linux keep `python3`.
+  The setting's value still wins wherever it is set (BACKLOG INFRA-210).
 - **A row of the list shows text from LeetCode or from the network as it came, where it holds `$(`**: VS Code draws `$(name)` in the rows of a list —
   the label, the description, the detail — as an icon, and drops the name from the text. So a cause under the row of a failed search such as
   `Could not reach LeetCode ($(error) x)` showed without its `$(error)`, and so did a problem whose title, difficulty or slug held `$(`. An
@@ -199,6 +203,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   `npm run check` green. README's table gains the row it lacked for the label of a failed search's row, `Search error — press Enter to show the whole cause`. A piece
   of the table that names no failure — a command's title, a tail of advice, the name of a request — stands for no message by itself. No change to the extension's
   behaviour (BACKLOG INFRA-36).
+- A spec file of the extension suite could read one of LeetCode's captured answers inline again, beside the suite's one reader,
+  `src/test/suite/captured.ts`, and the gate stayed green. A unit spec, `src/test/unit/suiteCaptures.test.ts`, reads every TypeScript file of
+  `src/test/suite` as TypeScript and is red on a string of a file but the helper's own that names the folder of the captures — a string
+  literal or a piece of a template, an import's path among them; a comment is not —, and holds two tables to the files that ask the helper
+  and to those that take the problem list's captured pages. No change to the extension's behaviour (BACKLOG P2-378).
 - The keybinding probe's notebook state is reached through Quick Open. Where Quick Open has not opened within its wait, the reach now presses
   an Escape after the key and waits for the page to read it closed before it gives the state up, so that no quick input is left up for the
   next attempt. Measured on

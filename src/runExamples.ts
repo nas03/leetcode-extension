@@ -92,12 +92,16 @@ export interface InspectedSetting {
 /**
  * The interpreter Run Examples starts, from what `inspect` tells of `python.defaultInterpreterPath`: the value the user set — the folder's first, then the
  * workspace's, then the user's own —, a text that is not blank, with `${workspaceFolder}` replaced by `workspaceFolder` when there is one and a leading `~`
- * by `home`, as the Python extension reads it; else `python3`. The default is not taken: it is `python`, which is Python 2, or nothing, on many machines.
+ * by `home`, as the Python extension reads it. The default is not taken: it is `python`, which is Python 2, or nothing, on many machines.
+ *
+ * Where the user set none: `python` on Windows — the name an install of Python puts on the PATH there, where `python3` is at most the Microsoft Store's
+ * alias —, and `python3` on every other system (BACKLOG INFRA-210, a human's decision of 2026-12-03; of Windows read, not run). `platform` is this
+ * system's unless a test gives one.
  */
-export function interpreterOf(inspected: InspectedSetting | undefined, workspaceFolder: string | undefined, home: string): string {
+export function interpreterOf(inspected: InspectedSetting | undefined, workspaceFolder: string | undefined, home: string, platform: NodeJS.Platform = process.platform): string {
   const set = inspected?.workspaceFolderValue ?? inspected?.workspaceValue ?? inspected?.globalValue;
   if (typeof set !== 'string' || set.trim() === '') {
-    return 'python3';
+    return platform === 'win32' ? 'python' : 'python3';
   }
   const value = workspaceFolder === undefined ? set.trim() : set.trim().split('${workspaceFolder}').join(workspaceFolder);
   return value === '~' || value.startsWith('~/') ? home + value.slice(1) : value;

@@ -5778,7 +5778,7 @@ stale comment of P2-186's second spec, an assert that the active editor stays th
 CLAUDE.md's wrap. Not filed: the original side over the file's own group has no spec (decision (2): as built), and a read-only original
 side cannot be the file's document in a git diff (its original is a `git:` document).
 
-### [ ] P2-199 · Untitled documents left open and never shown get a text tab each within 1.5 s: what starts them is not known `S`
+### [x] P2-199 · Untitled documents left open and never shown get a text tab each within 1.5 s: what starts them is not known `S`
 **Why:** Found building P2-186, with a throwaway spec of the suite. With untitled documents about that `openTextDocument` made and no editor ever
 showed — the original side of a diff among them —, none had a tab right after a diff editor opened; after a wait of 1500 ms each had a text tab,
 inactive, in the active group, the diff's tab staying the active one of its group [executed 2026-12-01, VS Code 1.74.0 and 1.148.0; the same in a
@@ -5796,6 +5796,64 @@ away with such a document: shown and closed alone it is gone (with text, on both
 it gone too. Left to this item: the Gotcha's paragraph on the diff editor, rewritten on that fact; what in VS Code opens the tab, and what
 makes the leftover's tab come; and where the tab goes in a window of two groups on 1.149.0 — P2-304's record says `1.74.0 alone` and does
 not say whether 1.149.0 was read.
+**Done:** this commit — measured, read in the bundle and written into the Gotchas (2026-12-03). [executed 2026-12-03, macOS arm64, VS Code 1.74.0
+and 1.149.0, a throwaway spec of the suite since removed from the tree — kept on the branch `wip/P2-199-probe` —, the page of each workbench
+read through DevTools as the Gotcha on reading it says: a hook on `appendChild` and its kind for the insertion of a tab and on `setTimeout`
+for a delay of 800 ms, each keeping the stack of its moment] What opens the tab is VS Code's own `TextFileEditorTracker`
+(`workbench.contrib.textFileEditorTracker`), on both versions, and no diff [read in each version's `workbench.desktop.main.js`]: an untitled
+working copy made with text is dirty from its making — the untitled service fires `onDidChangeDirty` as it registers it, when it `isDirty()`
+—, the tracker hands each such resource to a `RunOnceWorker`, which runs once 800 ms after the first of them with every one handed to it by
+then, and each that is dirty still and that no text editor holds is opened by the editor service's `openEditors`, inactive, pinned and without
+the focus. Seen by the hooks: the timer is asked for by the tracker's listener from the message of the extension host's `$tryCreateDocument`
+— the whole way down, read at its frames —, and the stack at the tab's insertion ends in that `openEditors`, of which the bundle has one such
+call. Measured, both versions unless said: made with text, the tab 806 to 829 ms after `openTextDocument` was asked (six readings), an edit
+400 ms after the making moving nothing — the worker is not rescheduled —; made empty, with no content or an empty one, none in 5 s; made
+with text and emptied 100 ms after, none in 3 s, the worker reading `isDirty` when it runs; made empty and given text by an edit, a tab 0.8 s
+after the edit (806 to 811 ms on 1.149.0, 830 and 854 ms on 1.74.0); two made 357 and 383 ms apart had their tabs at one moment, the second
+518 and 524 ms after its own making — which is P2-304's 0.26 to 0.88 s —; the tab pinned (`isPreview` false). In a group left empty it is the
+group's active tab and `activeTextEditor` names it, at once on 1.74.0, 11 ms after the tab on 1.149.0. Two groups, one with an editor and one
+empty and active — a split, the new group's editors closed with `workbench.editor.closeEmptyGroups` off —: the tab went to the empty active
+group, its active tab, on both, where P2-304's record says the group with the editor (for groups made another way, not named there); on
+1.149.0 `activeTextEditor` named it at once, on 1.74.0 it went on naming the editor of the other group for the 3 s read. The leftover of a
+give-up, on 1.74.0: one give-up in 12000 openings of a loop (151 s), the loop standing still 2.6 s; the leftover — `untitled:Untitled-4`, empty,
+in `plaintext`, not closed — read so for 801 ms and had the tab of its own resource between 801 and 900 ms after the opening, inserted by the
+same stack: the same rule, the opening's working copy dirty from its making. Not read: what that working copy holds, the asked text or
+nothing — the tab's label was cut from the run's line —; what in VS Code closes the asked-for document (`src/test/suite/untitled.ts` says so
+still). Seen by the way and not looked for, on both: after `closeAllEditors` closed the tab of an untitled document, `tabGroups.all` went on
+listing a tab of an empty label in the group until the next tab opened (P2-442, with the cause of a document made by the API reading dirty
+whatever it holds). The three branches of the Done when are so: the first by these runs, the second in the two Gotchas above, the third by
+P2-304's (`showAndClose`, its record has its runs). No code changed: the helper's comment names the tracker.
+[run again 2026-12-03, macOS arm64, both versions, by the session that committed the item — the one above left the tree dirty after its record
+and before its review —; the same throwaway with the page asked its `document.visibilityState` before each opening and three timers of the
+page asked at one moment, kept on the branch `wip/P2-199-probe2` with the loop off — the loop of `wip/P2-199-probe`, 12000 openings on 1.74.0,
+on in its first floor run alone] What opens the tab is as above on both: in each case on a version the insertion's stack is the same by its
+frames' addresses — the leftovers' too —, and one timer of 800 ms is asked as the work runs; the bundle was not read again. How long it
+takes is the window's state's, which the runs above did not ask. Seven runs. The page `visible` and the desktop's focus in the window — one
+run on each version: the three timers, for 800, 1050 and 1300 ms, fired at 803, 1052 and 1302 ms on 1.149.0 and at 801, 1055 and 1301 on
+1.74.0; the tab of one made with text 812 and 835 ms after its making; of two made 413 and 416 ms apart, 921 and 942 ms after the first's
+making, the second's 520 and 526 ms after its own; on 1.74.0 an edit 400 ms after the making followed by the tab 351 ms after, and an edit
+that put text into an empty one by its tab 829 ms after; in two groups `activeTextEditor` named the tab at once on both. The page `hidden`
+and the window without the desktop's focus — two runs on 1.149.0 and two on 1.74.0, and a third on 1.149.0 whose state the throwaway did
+not ask until its second run; by what a page is hidden was not read —: in a run on each version the three timers fired at 1012, 2011 and
+2011 ms on 1.149.0 and at 1008, 1933 and 1934 ms on 1.74.0 — none within the delay asked, the two longer ones at one tick, by what rule not
+read. On 1.74.0 the first of the two runs kept the lines of its last steps alone, the rest cut from its output by a filter of mine: the
+readings named below of a tab of one made with text, of two made and of the timers are the other run's, and 1255 ms after an edit put text
+in, the two groups' step and the loop are the first's. With the state read, the tab of one made with text came 1007 and 1716 ms after its
+making on 1.149.0 and 894 ms after on 1.74.0, and 1312 ms after in the run not asked; of two made 414 and 418 ms apart on 1.149.0 the
+second's tab 1068 and 1181 ms after its own making, 1290 ms after in the run not asked (377 ms apart), and of two 476 ms apart on 1.74.0
+at 531 ms; an edit that put text into an empty one was followed by its tab 1598 ms after on 1.149.0 — 1697 ms after in the run not asked
+— and at 1255 ms on 1.74.0; an edit 400 ms after the making by the tab 362 ms after, and 409 ms after in the run not asked. In two groups
+there, `activeTextEditor` went on naming the editor of the other group for the 3 s read in each of the five runs, as it named that editor
+after the editors of the active group were closed, where a focused window named none: the version told nothing apart — each did both — and
+the window's state told the readings apart as far as it was read; that the two runs above, which read the versions apart, were of the two
+states is a deduction. The leftover, on 1.74.0 in a hidden window: four give-ups in one loop of 12000 openings (156 s), each `untitled:
+Untitled-4`, empty, in `plaintext`, `dirty` at its first reading 47 to 187 ms after the give-up, and each with its tab — the group's active
+tab and the active editor — between 1.0 and 1.5 s after the give-up in three and between 1.8 and 2.2 s in the fourth. So "how long it
+takes at least" is 800 ms by the timer's delay and 806 ms by the earliest tab seen — the first session's reading, its window's state not
+asked; 812 and 835 ms in the runs that read `visible` —; in a hidden page, up to 1.7 s after the making and 2.2 s after a give-up. Not read:
+what makes a page `hidden` and the focus apart from the visibility (P2-443); what the suite waits for from the workbench under such a page
+(P2-444); a shown page beyond one run on each version; a leftover on 1.149.0 (P2-201a is the floor's). The gate on the committed tree:
+`npm run check` and `npm run test:ext` exit 0, their counts in this commit's body.
 
 ### [x] P2-161 · Closing the search's list does not stop the first list download of a day `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** closing the search does not cancel the first list download of the day: the list is kept and the next search uses it; P2-98's 2-minute cap bounds it. Closed.
@@ -13999,7 +14057,7 @@ editor's spec (`fetchAndInsert.test.ts`, vacuous on Windows by `fsPath === file`
 Not read: whether Windows passes now — the next CI run after a human's push, the integrator's to read; whether 5.5 s is enough for
 `EBUSY`, and whether VS Code keeps `RUNNER~1` in a workspace folder's path.
 
-### [ ] INFRA-210 · Run Examples and Debug Examples start `python3` by default, a name a Windows install of Python may not have `S`
+### [x] INFRA-210 · Run Examples and Debug Examples start `python3` by default, a name a Windows install of Python may not have `S`
 **Why:** Found while doing INFRA-185. `interpreterOf` (`src/runExamples.ts`) falls back on `python3` on every system when
 `python.defaultInterpreterPath` is unset; its comment says `python` is refused as Python 2 or nothing on many machines. On Windows the
 installer of python.org puts `python.exe` and the launcher `py.exe` on the path, and `python3` is at most the Store's alias, which opens
@@ -14009,6 +14067,27 @@ so no spec turned red for it. The message names the setting when Python cannot b
 hold it by `process.platform`, README says so, and CHANGELOG has the line.
 **Notes:** needs a human's decision; nothing to build before it.
 **Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** yes — on Windows, with no `python.defaultInterpreterPath` set, `interpreterOf` falls back on `python`, the name both python.org's installer and the Microsoft Store install put on the PATH (`py -3` is the launcher, not on every install, and is two words where the code takes one); macOS and Linux keep `python3`. Specs of `interpreterOf` per platform, README's Run Examples and Debug Examples lines, a CHANGELOG `[Unreleased]` bullet. The Python extension's own setting still wins wherever it is set. Ready, for the features lane.
+**Done:** this commit — `interpreterOf` (`src/runExamples.ts`) takes a platform, this system's unless a test gives one, and where the setting names
+no interpreter it answers `python` on Windows (`win32` alone) and `python3` on every other system; `pythonInterpreter` gives it none, so it reads
+this system's. A unit spec of its own, `src/test/unit/interpreter.test.ts`, holds every platform Node names — its table is typed
+`Record<NodeJS.Platform, string>`, so a platform the types come to name is refused by the compiler until it has one there —, for six ways
+`inspect` has of naming none, this system's where no platform is given, the value the user set on every platform, and README's bullet. The suite's
+two specs (`src/test/suite/runExamples.test.ts`) hold `pythonInterpreter` to this system's fallback and `interpreterOf` to three platforms given.
+README's bullet of Run Examples and CLAUDE.md's row of the module say so; CHANGELOG has the line. Not changed, and why: Debug Examples names no
+interpreter — its debugger starts the one the Python extension selected (`src/text/debugConfiguration.ts`) —, so the heading's "and Debug
+Examples" is a name alone and README's bullet of it stands as it was; the specs on `sortedcontainers` name `python3` of their own and none
+through `interpreterOf`, so INFRA-201 stands as it was. [executed 2026-12-03, macOS arm64, VS Code 1.149.0] Mutants, each red and restored: the
+fallback always `python3` — in the unit spec 1 red (the row of `win32`) and in the suite 370 passing, 1 failing, its second spec on `win32:
+nothing inspected`; the parameter ignored for `process.platform` — 1 red in the unit spec (the row of `win32`); README's "`python` on Windows"
+reworded, and after the review negated — 1 red in the unit spec, each. Gate on the committed tree: `npm run check` exit 0 (3834 in 61 files);
+`npm run test:ext` exit 0 (on 1.149.0 368 passing, 3 pending, then 1 passing); `npm run test:ext:floor` exit 0 (on 1.74.0 369 passing,
+2 pending, then 1 passing); `npx vsce ls` the six. The two runs of the suite were made before the review's three fixes, which touch the unit
+spec and this record alone; `npm run check` ran again after them. Not run: Windows — of it this item's reading is, the user having no machine
+(INFRA-185): the suite's first spec reads `python` there in CI's `windows` job after a human's push —; the probe; Linux. **Review:**
+loop-reviewer, foreground: APPROVE, no must-fix; three should-fix, all taken — the README check pins the clause `else `python3` — `python` on
+Windows`, which a negation or another place in the bullet left green; a red row's message names the shape `inspect` gave; one line of this
+record past 150 characters —; one follow-up, filed as P2-448; 6.0 min / 143k tokens / 45 tool uses, `npm run check` and the unit spec among
+them, no mutant. 154 raw lines in seven files for the heading's `S`: 72 the spec, 37 this record and P2-448.
 
 ### [ ] INFRA-196 · `.github/dependabot.yml`'s comment still names the probe's spec among the readers of the library's `out/`, which since INFRA-20c it does not read `S`
 **Why:** INFRA-116's comment on `autonomy` names the test files whose code reads the library's transpiled folder, and its spec
@@ -14550,6 +14629,56 @@ whether that or this item's refusal is the road for the three commands is for th
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-448 · On a Windows whose Store alias answers `python`, Run Examples reports an exit code and names no way out `S`
+**Why:** Found by the review of INFRA-210 [remembered of Windows, not run: the user has no machine, INFRA-185]. Where the setting names no
+interpreter, `interpreterOf` starts `python` on Windows since INFRA-210, as it started `python3` before. With the Microsoft Store's execution alias
+on and no Python installed, each name is answered by the alias, as a shell is remembered to show: it prints `Python was not found; run without
+arguments to install from the Microsoft Store, or disable this shortcut from Settings > Manage App Execution Aliases.` and ends with the exit
+code 9009. The process starts, so the command takes none of its `Python could not be started (…). Set "python.defaultInterpreterPath" …`
+branch, the one that names the setting: it says `Python ended with exit code 9009 before it reported on the examples.` with the alias's text
+under it. Not read: what the alias prints and ends with when a process spawns it with a script for its argument.
+**Done when:** a human with Windows reads what the alias prints and ends with when Run Examples starts `python` on the runner's script, the
+alias on and no Python installed; the channel's line for that exit ends with the advice of its `not-started` line — set
+`python.defaultInterpreterPath`, or turn the alias off —, README's Troubleshooting has its row, and a spec gives the command that exit as a
+stand-in does.
+**Notes:** needs a human's reading on a Windows machine before any lane takes it; nothing to build before it. The features lane's, by its files.
+
+### [ ] P2-442 · An untitled document made by the API reads `isDirty` true whatever it holds: reported so by fiat as it is made `S`
+**Why:** Found by P2-199. The Gotcha on a document opened empty reading `isDirty === true` while it is empty has its cause [read 2026-12-03, in each
+version's `workbench.desktop.main.js`]: `$tryCreateDocument` ends with `$acceptDirtyStateChanged(resource, true)`, whatever it was asked for,
+while an untitled working copy made empty is not dirty in the workbench — the untitled service fires `onDidChangeDirty` as it registers one made
+with text, when it `isDirty()`. That the extension host reads `isDirty` false once an edit put text in is the Gotcha's reading of 2026-12-02; in
+P2-199's throwaways the loop's samples alone printed it, on 1.74.0, each leftover — empty — reading `dirty` true. Not read: what turns it false,
+and on 1.74.0. Of a kind, seen in the first session's throwaway on both versions and not looked for: after `closeAllEditors` closed the tab of
+an untitled document, `tabGroups.all` went on listing a tab of an empty label in the group until the next tab opened; its input was not read.
+**Done when:** the first Gotcha names the cause as read; a throwaway spec says what turns `isDirty` false after an edit and whose input the
+tab of the empty label has, on both versions, and the Gotchas say so — or the record says why it does not; `npm run check` exits 0.
+
+### [ ] P2-443 · The suite's window read `hidden` as a page in four of six runs that asked: by what, and the focus apart from the visibility `S`
+**Why:** Found by P2-199. The tab of an untitled working copy made with text — VS Code's `TextFileEditorTracker` asks a timer of 800 ms — came
+0.8 to 0.9 s after the making in two runs whose page read `visible`, with the desktop's focus in the window, and 0.9 to 1.7 s after in five
+others — four whose page read `hidden`, without the focus, and one not asked: three timers of the page asked at one moment, for 800, 1050 and
+1300 ms, fired at 1012, 2011 and 2011 ms on 1.149.0 and at 1008, 1933 and 1934 ms on 1.74.0, none within the delay asked (GOTCHAS.md, the Gotcha
+on unshown documents; P2-199's record has the runs). By what the page was hidden was not read — another window over it may be one way —; nor
+whether the desktop's focus alone changes a timer, the two being read together alone; nor what the page reads in CI, under Xvfb and on Windows.
+The extension host's own timers — the suite's waits, the search's pause (P2-54) — are another process's; whether they keep their time there was
+not measured.
+**Done when:** a throwaway says what makes the page of the suite's window read `hidden` — a window over it, the display asleep, another — and
+reads three timers of the page with the window visible and without the desktop's focus, apart from hidden with it; says whether a timer of the
+extension host keeps its time under a hidden page; and says what the page reads in CI, or names that reading a human's; the Gotcha names the
+cause as read; `npm run check` exits 0 — or the record says why a run under CI is a human's to read.
+
+### [ ] P2-444 · What the suite waits for from the workbench — a tab, a timer of the page — was never listed nor read under a hidden page `M`
+**Why:** Found by P2-199 (P2-443). A page that reads `hidden` fires its timers late — three asked for 800, 1050 and 1300 ms fired at 1012, 2011
+and 2011 ms on 1.149.0 —, and the tab of an untitled document made with text came up to 1.7 s after its making and a leftover's 2.2 s after its
+give-up, where 0.8 s is the rule's delay. The suite's window read `hidden` in four of six runs that asked. What the suite waits for from the
+workbench, and for how long, was never listed; a wait of 1.5 s for such a tab is written in a Gotcha. Whether any spec is red or flaky under a
+hidden page was not read: in P2-199's seven runs the suite was green in each, 366 to 374 passing.
+**Done when:** every wait of `src/test/suite` on the workbench — a tab, a view's state, a timer of the page — is listed in a table of a spec's
+comment or of the Gotchas, with its length; each is read under a page that reads `hidden` by a throwaway, and where one is short there the
+wait is lengthened or the spec skips itself naming the state — no spec weakened; a spec that reads the list holds it to the suite's waits, so a
+wait added later without its row is red; `npm run check` and `npm run test:ext` exit 0.
+
 ### [ ] P2-423 · A file with content, open with unsaved edits through another spelling of its folder: the command opens a second, clean document `S`
 **Why:** Found by P2-331. For an empty file the command finds the document open with unsaved edits by the file's real path and shows that
 document. A file with content — `whatIsAt` answering `file` — is shown by the command's own path still, no document remembered: opened by
@@ -14707,7 +14836,7 @@ table's rows give `formatProblemContent` the language's slug, not VS Code's id, 
 remembered pinned by a spec; README's sentence names the command, for the link commands report nothing); 5.4 min / 114k tokens / 48 tool
 uses; the fixes were not read again — the gate and the fourth mutant cover them.
 
-### [ ] P2-378 · Nothing holds a spec file of the suite to reading its captures through `captured.ts` `S`
+### [x] P2-378 · Nothing holds a spec file of the suite to reading its captures through `captured.ts` `S`
 **Why:** Found by the review of P2-195. The three files that read a capture ask `src/test/suite/captured.ts` since, and no other file of the suite
 names the folder of the captures in code — read from the tree that day, by `git grep`. A spec file added since, or one of the three, can read a
 capture inline again, and the gate stays green: the duplication P2-195 took out is back, and nothing is red.
@@ -14720,6 +14849,40 @@ Of a kind, and not filed: `acceptance.test.ts`'s `root` and the module's `captur
 every spec that reads through it.
 [2026-12-03, lane search, the review of P2-380] Of a kind too: three suite files import `../unit/capturedList` — `pickProblem`, `newFile`,
 `acceptance` —, and no table names them: a fourth could be red until named.
+**Done:** this commit — `src/test/unit/suiteCaptures.test.ts`, 39 specs. Every TypeScript file of `src/test/suite`, at any depth, is read as
+TypeScript, as `suiteUntitled.test.ts` reads the folder, and a string of a file but `captured.ts` that names `unit/responses` is red: a string
+literal — an import's path among them —, a template with no substitution, or the head, a middle or the tail of one with. A comment is no node of
+these: the three spec files that name the folder in a comment stay. The helper's own string is the control — the every-file spec reads exactly
+`['src/test/suite/captured.ts']`. A table names the files that ask the helper — by a static taking of `./captured`: an import, a re-export from it,
+an `import x = require` — and is exactly those, each with a row that asks the helper of its file too: `acceptance`, `debugExamples`,
+`runExamples` and `showHints` — the item's three are four, `showHints.test.ts` asking it since P2-73 (`be824ef`). The Notes' second point is
+built as a second table, held the same way: the three files that take `../unit/capturedList`. The first needs no spec, as it says: a wrong
+root fails every spec that reads through it.
+Not seen, and said in the spec: a path built of pieces or held in a name; the folder spelled with other separators; either module under
+another specifier than its own, or taken by a `require()` or an `import()`; a file outside the folder; a file of another ending than `.ts`, as
+`suiteUntitled.test.ts` reads none. The spec was green on the tree as it stood, for nothing in the suite names the folder in a string but the
+helper [`git grep -n "unit/responses" -- src/test/suite`: its one string, two comments of its own and one each in `acceptance`, `newFile` and
+`pickProblem`], so what shows both ways is its 15 rows on text of its own — the first is the reader P2-195 took out of
+`debugExamples.test.ts` —, its sixteen of what asks a module, and the mutants, [a] to [h] before the review and [i] to [k] after it, each one
+message — the edit, a run of the file, `git restore` from the index, an empty `git status` on the file after: [a] that reader put back where
+it stood in `debugExamples.test.ts`: 2 red, its row naming `debugExamples.test.ts:130` and the every-file spec; [b] a reader by a template's
+head in `problemLink.test.ts`, in no table: 1 red; [c] that file asking the helper: 1 red, the table's; [d] `showHints.test.ts` out of the
+table: 1 red; [e] `problemLink.test.ts` into it: 2 red, its row's "the helper is asked in this file" and the table's; [f] the reading blind to
+a template's pieces: 4 red among the rows; [g] `showHints.test.ts` taking the list: 1 red; [h] the helper's own string built of pieces: 1 red,
+the control. Gate on this tree: `npm run check` 3873 in 62; `npm run test:ext` on 1.149.0 363 passing, 8 pending — the specs that need the
+desktop's focus; the baseline and the gate before the review's fixes, on the same suite's files, 371 passing, none pending —, then 1 passing,
+exit 0. Not run: the floor, the probe, CI, Linux, Windows. 204 raw lines in the spec, 4 in CLAUDE.md's row of `src/test/suite/` — one line
+replaced —, 5 in the CHANGELOG's `### Development` — nothing a user sees; README untouched.
+**Review (loop-reviewer): APPROVE, no must-fix; four should-fix taken, and no second pass.** Its report says it ran the spec and `npm run
+check` (exit 0), `git show be824ef` and the record's own `git grep`, and mutated nothing; `npm run test:ext` is denied to it. Taken: two
+numbers of the record read wrong — "four comments of its own" for two, "5 in CLAUDE.md's row" for four and a line replaced —; a re-export of
+the helper (`export { captured } from './captured'`) was not read as asking it, so the table could be emptied with captures still flowing
+through a second module: `moduleTaken` reads an import, a re-export from and an `import x = require` now, six rows more, mutants [i] to [k]
+after the review — [i] `problemLink.test.ts` re-exporting the helper: 1 red, the table's; [j] the reading blind to a re-export: 3 red among
+the rows; [k] it answering "asks nothing" of every file: 17 red, the first spec's control among them —; and that control, the sibling's, the
+first spec had not. Its follow-ups: a `.tsx` of the folder is not read, said above; `captureHeaders.test.ts` takes this file for one that
+reads no capture only because the capture names its rows hold sit inside longer strings — a row ending in a bare capture name would ask its
+header for a script. The second table it judged defensible: the item's Notes name the hazard. (2026-12-03)
 
 ### [x] P2-305 · No `## [Unreleased]` since `27cf6ed`: later work is written into `## 1.0.5`, where rule 3 leaves a session no bullet to edit `S`
 **Why:** Found while closing P2-64 (2026-12-02). `27cf6ed` renamed `## [Unreleased]` to `## 1.0.5` and set `package.json` to 1.0.5, and no commit
