@@ -3967,6 +3967,68 @@ the heading said `S`.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-418 · The side of a diff shown again is read at the command's answer: not looped, and no spec pins the command's refusal `S`
+**Why:** From the review of P2-197a. `diffShownAgain` (`src/fetchAndInsert.ts`) runs `vscode.diff` and reads the side at its answer
+among `visibleTextEditors`, waiting for nothing. In every run so far it was there — a throwaway probe and the suite's spec, on 1.149.0 and on
+1.74.0 —, but the order of the command's reply and of the report of the visible editors is the workbench's: were the report to come later, the seam
+would report "did not take it" although it brought the diff to the front, now and then. The unit fake bakes the order in (`showDiffAgain` shows the
+sides before it answers), and nothing holds what the seam does when the command is refused — `undefined`, the same message.
+**Done when:** a throwaway suite spec re-shows a hidden diff 200 times on each version and records how often the side is among `visibleTextEditors`
+at the answer; where every run had it, the record says so and the seam is left as it is; where one did not, the seam waits for it as the suite's
+`until` does, bounded, with a unit spec whose fake answers before it shows the sides. In either case a unit spec has the command reject: nothing is
+inserted, the message is shown once, no text editor of the file's own is shown.
+**Notes:** the message's advice holds meanwhile: the diff is in front, and the command run again goes in by the branch of a side that is shown.
+
+### [ ] P2-419 · A diff whose tab is a `TabInputTextDiffSideBySide` still reads as closed: `diffTabOf` asks for `TabInputTextDiff` alone `S`
+**Why:** From the review of P2-197a, by reading and not run. VS Code 1.96 added `TabInputTextDiffSideBySide` to the tabs API, beside
+`TabInputTextDiff`; the floor's typings (`@types/vscode` ~1.74.0) name the first alone, so the seam cannot name the class. A diff shown in such a
+tab would go on reading as closed. Which ways of opening a diff make the other type was not read.
+**Done when:** read in VS Code which inputs open a side-by-side diff's tab; a human decides whether such a tab counts as open; where it
+does, `diffTabOf` knows it without naming a class the floor's typings lack — `original` and `modified` read structurally —, with a unit spec
+whose fake lists such a tab, and README's sentence and CLAUDE.md say so; where it does not, README's Troubleshooting row says it.
+**Notes:** needs human.
+
+### [ ] P2-415 · `editorShowing` compares two `viewColumn`s that may both be `undefined`: the focus is taken on a re-show where none should be `S`
+**Why:** Found building P2-192, by reading; not run. `editorShowing` (`src/fetchAndInsert.ts`) takes the focus on a re-show when VS Code's
+`activeTextEditor` and the editor the command read have one `viewColumn`. Both are `undefined` where no group is named: a side of a diff
+editor's [executed 2026-12-01, both versions: CLAUDE.md, Gotchas] and, as the typings of 1.74.0 say, an editor's of a column larger than
+three; the active editor's where none is active, the corner of P2-191. So, `undefined` being equal to itself, the focus is taken: a command
+run in a side of a diff editor, the diff closed meanwhile, the file still shown by a tab and by no editor — a file shown in another group
+takes the problem there, P2-180 —, and no text editor active afterwards: the file is shown again asked for the focus, where from an editor
+of the first group it is not. The same line hands `viewColumn: undefined` to `showTextDocument`, whose default is the active column and not
+the group the file was in. Whether a file whose diff was closed still has a tab for `hasTab` is P2-197's, a human's.
+**Done when:** a throwaway spec measures it on both versions — the command run in a side of a diff editor, the diff closed meanwhile, the
+file's tab kept —; then the comparison names no focus where either `viewColumn` is `undefined` (a row of the spec P2-192 built, with an
+editor of no column), or the record says why it stands; `npm run check` is green.
+**Notes:** free to take; the lane core's file, the seam's. Read P2-197 first: whether such a file is reported as closed makes the corner
+one or none. The fake of the spec P2-192 built cannot give an editor of no column — `FakeEditor`'s column is the first where none is
+passed, and its `showTextDocument` reads `viewColumn: undefined` so too —: a value of its own for "no column" comes before that row
+(the review of P2-192).
+
+### [ ] P2-416 · The fake's `showTextDocument` leaves the active editor as it was, where VS Code names the editor shown again `S`
+**Why:** The review of P2-192, by reading; not run. In `src/test/unit/fetchAndInsert.test.ts` the mocked `showTextDocument` puts the editor
+it resolves with among the visible editors and leaves `state.active` — what the seam reads as VS Code's active editor — as it was. By
+VS Code, after a show that took the focus the active editor is the file shown again, and after one that took it not it is that file too,
+save where the focus is in a file of another group [executed 2026-11-30, both versions: P2-180's record]. Nothing reads it today: the seam
+reads the active editor before the show alone, and a second attempt finds the editor shown again among the visible ones before it asks
+(P2-204's spec). A row with typing at the step and a second show would read the fake's answer.
+**Done when:** asked for the focus, the fake's `state.active` is the editor shown again; asked without it, it is too, and it stays where the
+focus is in a file of another group; the specs of P2-192 state it, each red once by a mutant; `npm run check` is green.
+**Notes:** free to take; the lane core's file. About eight lines: two in the fake, a column of the four rows' expectations.
+
+### [ ] P2-413 · `showAndClose` where no editor is the active one after the show leaves the document given up shown: not measured `S`
+**Why:** The review of P2-304, by reading; not run. `showAndClose` (`src/test/suite/untitled.ts`) shows a document `openUntitled` gave up and
+closes an editor only where `vscode.window.activeTextEditor` names that document's after the show — the one `workbench.action.closeActiveEditor`
+closes —; where VS Code names none — the focus on a view that is no text editor, as the Settings UI, where `activeTextEditor` reads
+`undefined` (CLAUDE.md, Gotchas) — or another, no editor is closed, a line `[UNTITLED] …` says so, and the document stays shown in its group,
+with a tab. Before P2-304 it stayed unshown and got a tab about 0.8 s later: there the remedy is no worse, and no better. On 1.74.0 a give-up is
+one opening in about 3000; whether a spec of the suite calls the helper with the focus in such a view was not looked for.
+**Done when:** a throwaway spec measures, on both versions, what `activeTextEditor` names after the show with the focus in a view that is no
+editor, and where the document is shown then; and where another road closes that editor, the helper takes it, with a spec; or the record says
+why it does not.
+**Notes:** free to take; the core lane, the helper's file. The decisions P2-304 left to a human — a refusal said and not thrown, the closing
+after the last opening, shown pinned and without the focus — stand until one is made.
+
 ### [ ] P2-404 · A `continue` between the two that closes an `await using` block, or passes a `finally` that awaits, waits uncounted `S`
 **Why:** Found while P2-371 was built: by reading first, then run. The reading (`readSeam`, `src/test/unit/fetchAndInsert.source.test.ts`)
 counts what a `continue` between the step and the edit passes of loops — the waiting ones it leaves and the one it goes on with, and a
@@ -4340,7 +4402,7 @@ other shapes not seen stay so by the review's reading too — an honest limit, o
 belong, `callsOf` serving both readings. The reviewer ran `npm run check` (3290 in 53) and the spec (47); the mutants it read.
 About 50 raw lines over two files — BACKLOG.md 26, the unit spec 24 —: an `S` by its lines.
 
-### [ ] P2-304 · A document `openUntitled` gave up stays open: whether it gets a tab with no diff editor open, and in which group, is not measured `S`
+### [x] P2-304 · A document `openUntitled` gave up stays open: whether it gets a tab with no diff editor open, and in which group, is not measured `S`
 **Why:** The reviewer's follow-up to P2-201a. On 1.74.0, in about one open of 3000, the document a spec asks for is closed as it comes to life
 and an empty `Untitled-1` opens in its place; `openUntitled` reads that and opens again, and the empty one is left open — nothing in the API
 closes an untitled document that no editor shows. Untitled documents left open and never shown got a text tab within 1.5 s where a diff editor
@@ -4353,6 +4415,47 @@ which failed its own spec every time.
 `activeTextEditor` names then, in an empty group and in one with editors —; and where that can take a spec's reading of no editor, the helper
 shows what it gave up and closes that editor (`workbench.action.closeActiveEditor`), with a spec for it; or the record says why it does not.
 **Notes:** free to take. The helper's module comment (`src/test/suite/untitled.ts`) says the same.
+**Done:** this commit — measured, and built (2026-12-03). [executed 2026-12-03, macOS arm64, throwaway specs of the suite since
+removed, both versions] An unshown untitled document gets a tab, with no diff editor open and nothing else done: one opened by the API with text
+(python, plaintext, markdown, java) gets one 0.26 to 0.88 s after its making, and an empty one opened by the API none in 6.5 s. In a group left
+empty the tab is the group's active one and `activeTextEditor` names it; in a group with an editor it is inactive and `activeTextEditor` names
+the shown one until that is closed alone — then 1.74.0 names the last tab at once, where 1.149.0 reads `undefined` at once and names it 1.5 s
+later —; with a second group, empty and active, the tab went to the group with the editor (1.74.0 alone). The leftover the helper gives up gets
+its tab too, though it read empty as the helper gave it up — by what it was opened, and whether it was empty still when the tab came, were not
+looked for: on 1.74.0, two give-ups in 15000 openings of a loop — the helper, its document shown, all editors closed —, and in each the
+leftover, in `plaintext` and named as the document closed before it, got its tab 811 and 818 ms after the helper resolved, in the group left
+empty, and was the active editor 2.5 s on. So the first branch of the Done when. `showAndClose(document)` (`src/test/suite/untitled.ts`) shows
+a given-up document that is open — pinned, the focus left where it is — and closes that editor (`workbench.action.closeActiveEditor`);
+`openUntitled` calls it for each document given up after its last opening, before it resolves and before it rejects, so that no closing of the
+helper's comes right before an opening of its own. A document closed, or gone, is left alone; the rejection names the third as VS Code gave it,
+read before its editor is closed. A show VS Code refuses, a close VS Code refuses, and another editor's being the active one after the show —
+then no editor is closed, for the command would close that one —, are said on a line of the run (`[UNTITLED] …`) and not thrown: the document is
+left shown where the show was done, and the active editor where the close was refused. Three decisions for a human: the not throwing, the
+closing after the last opening, and shown pinned and without the focus. [executed, 1.74.0, the helper's loop under the change: three give-ups in
+9053 openings, each leftover closed and gone once the helper had resolved, no tab and no active editor 1.5 s after] On 1.149.0 no give-up was
+seen (1500 openings; none in the loops of P2-201a). Specs: 31 in the helper's `describe` of `src/test/unit/untitled.test.ts` and four of the
+suite in `extension.test.ts`: an unshown document with text gets its tab within 3 s and in a group left empty is the active editor, and skips
+itself where none comes; `showAndClose` before the tab comes leaves no tab, no editor and the document closed and gone; in a group with an
+editor shown, that one is the active editor again at once, its tab the only one, and the document closed and gone; and a key typed after goes
+into the editor shown before, pending where no key reaches the window — in both runs of the final tree it passed. The suite closes the editors
+in its `teardown`, as the others of the file do. Mutants of the helper under the unit spec on the final tree, each restored from the index: the
+cleanup never run — the helper as it was —, 15 red; the third named after its editor was closed, 5; shown as a preview that takes the focus,
+11; closed after each give-up, before the opening that follows, 11; `closeAllEditors` for `closeActiveEditor`, 10; closed before shown, 8; a
+closed document not left alone, 2; the editors closed in the reverse order, 1; no reading of the active editor after the show, 1. On VS Code
+1.149.0, `closeAllEditors` for `closeActiveEditor`: the suite's third and fourth specs red, no active editor where the one shown before was
+expected, the first two and the suites after green — 339 passing, 3 pending, 2 failing. The gate on the final tree: check 3380 in 54; on
+1.149.0 341 passing, 3 pending, then 1 passing; the floor 344 passing, none pending, then 1 passing. Not run: Linux and Windows; a show
+refused and a close refused on VS Code; the other mutants on VS Code; a give-up where the focus is in a view that is no editor (P2-413). Not
+looked for: what opens the tab — P2-199's Done when is answered in its Notes; a guard against closing the document the helper resolves with,
+which no opening was seen to hand back. A given-up document is dirty with text by no road seen — nothing shows it before the closing —, and
+the leftover, which reads dirty as an empty untitled document does (CLAUDE.md, Gotchas), was closed without a prompt in the three give-ups.
+Review: the iteration cut off had one, its findings lost but for the two suite specs they prompted; a second on the tree it left
+(loop-reviewer, foreground: 9.9 min, 138.7k tokens, 23 tool uses): one must-fix taken — the rejection named the third after its editor was
+closed, `closed as it opened` whatever VS Code gave, on the one version where give-ups were seen —; five should-fix taken (the suite's
+`teardown`; the comment and the record on what a refused close leaves; the stale counts; `by its text`, which the leftover contradicts; the
+size); of five follow-ups one is held by a spec now (the order of the closing), one filed (P2-413), three in this record and P2-199's
+Notes. The fixes were not reviewed a second time. 544 raw lines over five files — over the ~400, said plainly: an `S` by its heading, an
+`M` by its lines (the unit spec 286, the suite 112, BACKLOG 64, the helper 56, CLAUDE.md 26).
 
 ### [ ] P2-401 · A source that parses but the checker refuses for a grammar error alone is read as the seam's: shall `readSeam` ask the checker? `S`
 **Why:** The review of P2-372, by reading; not run. `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) refuses a source with a
@@ -5046,7 +5149,7 @@ line of `editorShowing` would cover it; the decision's letter was kept for its s
 **Notes:** needs human. Measured with the Settings UI alone; the Welcome page, an image preview and a Markdown preview are to be expected
 to behave the same, and were not shown.
 
-### [ ] P2-192 · Where keys do not reach the window, nothing states which focus the seam asks for on a re-show: a unit spec with `vscode` mocked `S`
+### [x] P2-192 · Where keys do not reach the window, nothing states which focus the seam asks for on a re-show: a unit spec with `vscode` mocked `S`
 **Why:** From the review of P2-185. Its spec and the P2-180 spec of another group read where a key typed goes through VS Code's `type` command,
 and skip themselves where keys do not reach the window: in the reviewer's first of two runs on 1.148.0 three specs were pending, in its second
 none (2026-12-01); in CI's runner (xvfb) it is not known (INFRA-1). In such a run both mutants of P2-185's record pass: nothing states the focus.
@@ -5054,8 +5157,31 @@ none (2026-12-01); in CI's runner (xvfb) it is not known (INFRA-1). In such a ru
 the document among `textDocuments` and with a tab —, and asserts that `showTextDocument` is asked for `preserveFocus: false` when
 `activeTextEditor` is in the document's group, and for `true` when it is in another group and when it is `undefined`; red by the two mutants
 of P2-185's record.
+**Done:** this commit — the spec; the seam is not changed. `src/test/unit/fetchAndInsert.test.ts`, the file P2-204 started with `vscode`
+mocked — not there when the Done when was written, which names `readme.test.ts`'s way —, has a describe of its own, "a file shown again:
+which focus it asks for". A file switched away from before the seam runs — not shown, another file in front of its group, its document
+among the documents and with a tab —, and four specs, each reading the whole options of the one `showTextDocument` the seam asked for: with
+VS Code's active editor a file of the document's group, `{ viewColumn: 1, preserveFocus: false }` (P2-185); the same with the document in
+the second group, `{ viewColumn: 2, preserveFocus: false }` — the review's spec: the relation is to the document's group, not to the
+first —; a file of another group, `{ viewColumn: 1, preserveFocus: true }` (P2-180); none, the corner of P2-191, the same. Each holds too
+that the problem went in through the editor shown again and through no other, above the first line, and that the information message
+came and no error did. For the second group the fake's editor takes a column (`FakeEditor(document, viewColumn)`, the first by default)
+and its `showTextDocument` leaves what another group shows; its tabs are listed under the first group, `hasTab` asking no column.
+Mutants [executed 2026-12-03], each on one of the two lines of `editorShowing`, this file alone run: the focus never taken —
+`preserveFocus: true` always, the code of P2-180 — two red, the first and the fourth; always taken, `false` always: two red, the second
+and the third; the first group named for the document's, `=== 1`: one red, the fourth; `viewColumn: 1` in the show: one red, the fourth.
+Before the fourth spec the last two left the file green, 7 of 7 each, as the review said, and the first two counted 1 and 2 red; P2-204's
+two specs are green under all four. Gate: `npm run check` 3603 unit tests in 55 files; `npm run test:ext` on 1.149.0 345 passing, 5
+pending, then 1 passing, exit 0 — the specs that need the desktop's focus pending in that run, the window without it; the baseline on the
+clean tree, with the focus, read 350 passing, none pending. CLAUDE.md (Testing, Gotchas). No CHANGELOG entry and no README line: nothing a
+user sees changed. 183 raw lines in 3 files by `git diff --numstat`. Review (loop-reviewer, foreground: 3.8 min, 92.0k tokens, 21 tool
+uses; no mutant and no extension run of its own): APPROVE, no must-fix; two should-fix, both taken — the fourth spec, with the two
+mutants it is red by, and two phrases of this record, "the two messages" for the one asserted and "the specs of keys" for three pending of
+which those were two. Follow-ups, both filed in the core inbox: P2-415 — two `viewColumn`s that are both `undefined` compare equal in the
+seam, by reading —, whose Notes say the fake cannot give an editor of no column; P2-416, the fake's `showTextDocument` leaves the active
+editor as it was, where VS Code names the editor shown again.
 
-### [ ] P2-197 · A file open in a diff editor alone, switched away from meanwhile, is reported as not taking the problem, although it is open `S`
+### [x] P2-197a · A file open in a diff editor alone, switched away from meanwhile, is reported as not taking the problem, although it is open `S`
 **Why:** Found building P2-186, measured after it. A file can be open in a diff editor alone — as its modified side, with no text tab of its
 own —, and a command run from that side reads it as its editor: `activeTextEditor` is that side [executed 2026-12-01, VS Code 1.74.0 and 1.148.0].
 With the diff in front, the problem goes in [executed 2026-12-01, both versions]. Shown over meanwhile by another file of the group, the diff is
@@ -5078,6 +5204,45 @@ active, the file in front of the diff's own group included, where P2-185's rule 
 be made for a command run in a diff editor.
 **Notes:** needs human.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** a diff's tab that holds the file counts as the file being open, as P2-198's decision counts either side. The seam shows that diff again and inserts into the file's side; the focus follows P2-185's rule (taken when `activeTextEditor` is a file of that group). A suite spec states it, and README's sentence covers it.
+**Done:** this commit — built as decided; the focus stated on VS Code by keys is the slice P2-197b. `editorShowing` (`src/fetchAndInsert.ts`): a
+document that no text tab shows and a diff's tab holds as either side counts as open (`diffTabOf`), and that diff is shown again by VS Code's
+`vscode.diff` — its two URIs, the tab's label, the group read from the tab —, the file's side taking the problem (`diffShownAgain`); the focus by
+P2-185's rule with the diff's group standing for the file's. Measured first with a throwaway spec of the suite, on a file on disk [executed
+2026-12-03, VS Code 1.149.0 and 1.74.0]: the diff's one tab is shown in front of its group again and no second one opens; the side is among
+`visibleTextEditors` when the command answers, as an editor of its own and not the one the command read; asked for in its group with the focus kept —
+the focus in a second group's file —, the diff went to its own group, not the active one. An untitled document cannot stand for the file: its text
+tab keeps it alive, and closing that tab with the diff open closes the document, the diff's tab left (both versions). A suite spec
+(`openDiffAlone`): the file takes the problem in the diff shown again, its other side and the other file untouched, one diff tab and no text tab of
+the file's own; red first at the "did not take it" message on the seam before the change [executed 2026-12-03, 1.149.0]. A unit describe with
+`vscode` mocked, four specs, states the options the seam hands the command — the two URIs, the label, the group and the focus —, as P2-192's
+does for `showTextDocument`. Mutants [executed 2026-12-03, that file alone run]: `preserveFocus: true` always — three red (the first, the third
+and the fourth); `false` always — one (the second); `1` for the group in the comparison — one (the third); `viewColumn: 1` — one (the third);
+the modified side alone — one (the fourth). README (Quick Start 6, Troubleshooting), CHANGELOG `[Unreleased]`, CLAUDE.md (Data flow, Gotchas).
+Gate: `npm run check` 3607 unit tests in 55 files; `npm run test:ext` on 1.149.0 346 passing, 5 pending, then 1 passing, exit 0. The floor was
+not run again on this tree: on the tree of `wip/P2-197b`, this one's code and specs and two more, 350 passing, 3 pending, then 1 passing, exit 0.
+Not measured: a diff opened from Source Control (a `git:` original); a tab's description where it had one — the command is handed the label
+alone —; the side's being visible at the command's answer in every run, which each run of the suite's spec reads once. Review (loop-reviewer,
+foreground: 9.3 min, 146.3k tokens, 40 tool uses; it ran check and the suite on 1.149.0 itself, both as above): APPROVE, no must-fix; four
+should-fix, three taken — a comment line left twice in the suite file, the fake's comment that said the text tabs lie in the first group, and
+CLAUDE.md's bracket, wider than the record —; the fourth, the side read at the command's answer with no wait, is P2-418, which asks for a loop
+of re-shows first. P2-419 filed too: the tab of a side-by-side diff. About 410 raw lines in 7 files by `git diff --numstat`: 386 before the
+review's two follow-up items were filed.
+
+### [ ] P2-197b · The focus on a diff shown again, stated on VS Code by keys: P2-185's rule and P2-180's, two suite specs `S`
+**Why:** The seam of P2-197a shows a hidden diff again by VS Code's command `vscode.diff`, asking for the focus by P2-185's rule with the diff's
+group standing for the file's. The unit describe of P2-197a states the options the seam hands the command; what VS Code does with them was measured
+by a throwaway probe alone [executed 2026-12-03, a file on disk]: with `preserveFocus: false` the diff took the focus, and on 1.74.0 the key typed
+after went into the file's side; with `true`, the focus being in a second group's file, the diff went to its own group and not the active one, and
+on 1.74.0 the key typed after went on into that file; on 1.149.0 keys reached no file in that run.
+**Done when:** two suite specs in `src/test/suite/fetchAndInsert.test.ts`, on `openDiffAlone`, as the specs of P2-185 and P2-180 are — where keys
+go is read from VS Code's `type` command, and each skips itself where keys do not reach the window (P2-377) —: over the focused file of the diff's
+group, the diff shown again takes the focus and the key typed after the problem goes into the file's side; with the focus in a second group, the
+diff is shown again in its own group without the focus, the keys going on into that file. Red by the seam's two mutants of the focus in its command.
+**Notes:** the two specs are written and were taken out of P2-197a for its size: the tree of P2-197a with them is parked on `wip/P2-197b` (`0dfc2bd`,
+its parent `74b5bea`), green on 1.74.0 — 350 passing, 3 pending — and pending on 1.149.0, where keys did not reach the window — 346 passing, 7
+pending. `git diff <P2-197a's commit> wip/P2-197b -- src/test/suite/fetchAndInsert.test.ts` is theirs: take them by hand onto the file as it stands.
+Not measured either, from the review of P2-197a: with the file as the diff's original side, which side has the focus once the diff is shown again
+with it — README's "the focus as just said" was read on the file as the side with the changes alone.
 
 ### [x] P2-198 · Two layouts the decision of P2-186 does not name: the file as the original side of a diff, and a diff over the file's own group `S`
 **Why:** Found building P2-186, measured after it. (1) The seam finds the editor by document, whichever side holds it: with the file as the
@@ -5118,6 +5283,14 @@ nothing is red today.
 **Done when:** a throwaway spec says what starts the tabs — a timer after the document's making, a diff editor's opening, a group's, something
 else — and how long it takes at least, on both versions; the fact replaces the guess in CLAUDE.md's Gotchas; and whether a spec can do away with
 such a document is stated, with its run.
+**Notes:** [executed 2026-12-03, macOS arm64, both versions; P2-304's record and the Gotcha on unshown documents in CLAUDE.md] What starts
+the tabs is the document's text where the API opened it, and no diff: an unshown untitled document opened by the API with text gets a tab
+0.26 to 0.88 s after its making, with nothing else done, and an empty one opened by the API none — the empty leftover `openUntitled` gives up
+gets one too (P2-304's record); in a group left empty the tab is the active editor, in a group with an editor it is inactive. A spec can do
+away with such a document: shown and closed alone it is gone (with text, on both versions), and `closeAllEditors` after its tab came makes
+it gone too. Left to this item: the Gotcha's paragraph on the diff editor, rewritten on that fact; what in VS Code opens the tab, and what
+makes the leftover's tab come; and where the tab goes in a window of two groups on 1.149.0 — P2-304's record says `1.74.0 alone` and does
+not say whether 1.149.0 was read.
 
 ### [x] P2-161 · Closing the search's list does not stop the first list download of a day `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** closing the search does not cancel the first list download of the day: the list is kept and the next search uses it; P2-98's 2-minute cap bounds it. Closed.

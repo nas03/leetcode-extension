@@ -315,7 +315,8 @@ command reads them (P1-1e) —, which asks `activeDailyCodingChallengeQuestion` 
 the same path from `fetchProblem(id, title, slug, language)` on.
 The pick command and the daily command read `activeTextEditor` when they run and hand it to `fetchAndInsert` (P0-9c): the problem goes into
 the file that was active then — shown again first when another file was shown in its place meanwhile: in the editor in another group when
-the document is shown there — either side of a diff editor among them, in that group or in front of the file's own (P2-186, P2-198) —, else in
+the document is shown there — either side of a diff editor among them, in that group or in front of the file's own (P2-186, P2-198) —, or, a file open in a
+  diff editor alone, in the diff shown again by VS Code's own command `vscode.diff`, in front of the group its tab is in (P2-197) —, else in
 front of its own group: with the focus when VS Code's `activeTextEditor` is a file of that group — so from the terminal and from a QuickPick
 too, then (P2-190) —, otherwise without taking it (P2-41, P2-180, P2-185); a closed one is reported (P2-41).
 With no editor both show `noEditorMessage` before anything else runs — the pick command before its list opens, the daily command before its
@@ -609,8 +610,8 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   the one asked for, read back with the text since P2-342: asked for an empty content, as `acceptance.test.ts` and `defaultMessages.test.ts`
   ask, the text alone takes any open empty document for the one asked for, and the empty `Untitled-1` is in `plaintext` [executed
   2026-12-03, 1.74.0: 4 of 4 where a document with content was asked; asked for an empty document, none of 28,071 openings was taken] —, it
-  opens again, twice at most, then an error names what VS Code gave (`src/test/unit/untitled.test.ts` holds it, `vscode` mocked); a document
-  it gave up stays open (BACKLOG P2-304). Since P2-201b six more spec files open their untitled documents through the helper as well —
+  opens again, twice at most, then an error names what VS Code gave (`src/test/unit/untitled.test.ts` holds it, `vscode` mocked); and the editor
+  of a document it gave up that is open is closed first, after the last opening (`showAndClose`, BACKLOG P2-304; the Gotcha below). Since P2-201b six more spec files open their untitled documents through the helper as well —
   `fetchAndInsert.test.ts`, `pickProblem.test.ts`, `problemLink.test.ts`, `showHints.test.ts`, `defaultMessages.test.ts` and
   `daily.test.ts` —, and since P2-201c the last three, `extension.test.ts`, `newFile.test.ts` and `acceptance.test.ts`: no spec file
   opens an untitled document with `openTextDocument`; a file on disk is still opened by `openTextDocument(vscode.Uri.file(…))`.
@@ -620,6 +621,25 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   argument names no language — a literal of `LANGUAGES`, or a name starting with `language`; `plaintext`, which `LANGUAGES` does not
   hold, goes by such a name — or whose second does: so no call passes with its arguments swapped. A spec that fails on a document
   that is empty or as it was, right after editors were closed, may have met this and not a cursor.
+- An untitled document no editor shows gets a tab of its own — by its text where the API opened it [executed 2026-12-03, macOS arm64, VS Code
+  1.74.0 and 1.149.0; the same on both; BACKLOG P2-304's record has the runs]: one opened by the API with text — python, plaintext, markdown
+  and java — gets a tab 0.26 to 0.88 s after its making, with no diff editor open and nothing else done, and an empty one opened by the API
+  gets none in 6.5 s. In a group left empty the tab is the group's active one and `activeTextEditor` names it; in a group with an editor the
+  tab is inactive and `activeTextEditor` goes on naming the shown one until it is closed alone — then the last of them is the group's active
+  tab at once on 1.74.0 and `activeTextEditor` names it, where 1.149.0 read `undefined` at once and named it 1.5 s later —; in a window of
+  two groups, one empty and active, the tab went to the group with the editor (1.74.0 alone). What opens the tab was not looked for: so the
+  tabs seen with a diff open (the diff editor's Gotcha below) need no diff. `closeAllEditors` closes such a tab and the document is gone. The
+  leftover `openUntitled` gives up gets its tab too, though it read empty as the helper gave it up — by what it was opened, and whether it was
+  empty still when the tab came, were not looked for —: on 1.74.0, two give-ups in 15000 openings of a loop, the tab 811 and 818 ms after the
+  helper resolved, the group left empty, and the active editor from then on. So the helper closes its editor instead (`showAndClose`): shown
+  pinned and without the focus, then `workbench.action.closeActiveEditor`. Shown and closed alone a document is gone — with text on both
+  versions, empty on 1.74.0; on 1.149.0 an empty one opened by the API stays open and gets no tab —; in a group with an editor shown that one
+  is the active editor again at once, its tab the only one, and a key typed after goes into it, on both versions; and with the helper's closing
+  three give-ups of a loop left no tab and no active editor 1.5 s on [executed 2026-12-03, 1.74.0, 9053 openings]. A show VS Code refuses, a
+  close VS Code refuses, and another editor's being the active one after the show — then no editor is closed —, is said on a line of the run
+  (`[UNTITLED] …`) and not thrown: the document is then left shown where the show was done, and the active editor where the close was
+  refused. A spec's stand-in for a document given up is an unshown one with text (`src/test/suite/extension.test.ts`). Not run on Linux or
+  Windows.
 - Text inserted through `TextEditor.edit` takes the document's line ending [executed 2026-11-30, VS Code 1.148.0 and 1.74.0]: a document opened
   from content with CRLF (`openTextDocument({ content: 'a\r\nb\r\nc\r\n' })`) has `eol` CRLF and `getText()` gives its text with `\r\n`;
   the seam's text, which ends its lines with `\n`, came back with `\r\n` (`src/test/suite/fetchAndInsert.test.ts`, its CRLF rows). So the
@@ -721,20 +741,29 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   (`executeCommand('type', { text })`: into the editor that has the focus, into none without one — `type` in
   `src/test/suite/fetchAndInsert.test.ts`, whose two specs of the focus skip themselves when a key typed into the file in front does not
   arrive — and since P2-377 when the key typed after the problem is in no file and `vscode.window.state.focused` reads `false` 100 ms after
-  it; with the focus the window's that key is red —; `this.skip()` after an `await` is a pending spec to mocha 10). Not measured: the terminal
+  it; with the focus the window's that key is red —; `this.skip()` after an `await` is a pending spec to mocha 10). Which focus the seam asks
+  for is stated without keys by the unit spec with `vscode` mocked (P2-192, Testing). Not measured: the terminal
   and a QuickPick, where the seam's `preserveFocus` (P2-180) is the API's promise alone.
 - A diff editor's sides are editors too [executed 2026-12-01, VS Code 1.74.0 and 1.148.0]: with a diff open, both are among `visibleTextEditors`,
   the modified one is `activeTextEditor`, each has `viewColumn` `undefined` — not its group's —, and the tab is a `TabInputTextDiff`, no
   `TabInputText`. So `editorShowing` inserts into that side since P2-180, up to which `hasTab` alone called the document closed: decided by a
   human, and two suite specs put a problem into that side, in another group and over the file's own (`diffInFront`, `src/test/suite/fetchAndInsert.test.ts`;
   BACKLOG P2-186). It takes the original side as well when that holds the file, by a human's decision too, and a third spec puts a
-  problem into that side, in another group (BACKLOG P2-198, 2026-12-02). A file whose only tab is a diff's still reads as closed, and is reported; no spec holds that (BACKLOG P2-197). For a spec: whether a diff is in front is read from
+  problem into that side, in another group (BACKLOG P2-198, 2026-12-02). A file whose only tab is a diff's, hidden behind another file of its group, reads as open since P2-197 (a human's decision): the seam shows that diff again
+  through VS Code's command `vscode.diff` — the two URIs of its tab's input, the tab's label, `viewColumn` the tab's group's — and inserts into the file's
+  side; the diff's one tab is shown in front of its group again, no second one opens, the side was among `visibleTextEditors` at the command's answer in every run so far and is an
+  editor of its own, not the one the command read; the focus follows P2-185's rule by that group — by keys on 1.74.0, by the API's answers on both —
+  [executed 2026-12-03, VS Code 1.74.0 and 1.149.0]; a
+  suite spec states it (`openDiffAlone`, that file; two of where keys go are BACKLOG P2-197b's), and a unit describe states the options the seam hands the command (`src/test/unit/fetchAndInsert.test.ts`).
+  The file is one on disk: an untitled document's text tab keeps it alive, and closing that tab with its diff open closes the document, the diff's tab left
+  [executed the same day, both versions]. For a spec: whether a diff is in front is read from
   `visibleTextEditors`, not from the tab model — on 1.74.0, right after the file's own tab was shown over the diff, `tab.isActive` still named the
   diff, where the visible editors were that tab's editor alone —; a diff is opened by `vscode.diff` (`executeCommand('vscode.diff', original,
   modified, title)`) in the group that is active, and a spec waits for `diffInFront` after it, not on the command's answer alone; and untitled
   documents left open and never shown — the diff's original side among them when a spec makes it so — get a text tab each, inactive, in the
   active group: none right after the diff opened, all within a wait of 1.5 s [executed 2026-12-01, both versions, in a scenario that calls nothing
-  of the seam; what starts them was not looked for (BACKLOG P2-199)]. So a spec that leaves such documents about does not read a group's tab list
+  of the seam; what starts them was not looked for (BACKLOG P2-199), though a tab comes to such a document with no diff open, by its text —
+  the Gotcha on `openUntitled`, BACKLOG P2-304]. So a spec that leaves such documents about does not read a group's tab list
   for what it holds.
 - VS Code filters a QuickPick's rows against the typed text by their `label` (also by `description` and `detail` when
   `matchOnDescription` and `matchOnDetail` are on; this extension's list leaves both off), so a row that matches nothing
@@ -875,7 +904,9 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   space; so a box retitled, reordered or moved out from under its text is red until the spec is changed with it. A unit spec imports
   `pickProblem` with `vscode` mocked, as `src/test/unit/keybindingProbe.test.ts` does, and gives the command a list of its own. Another
   mocks `vscode` for `fetchAndInsert` (`src/test/unit/fetchAndInsert.test.ts`, P2-204), so that a state the suite can reach by timing
-  alone — a file switched away from between the seam's two attempts — is the spec's to set (Gotchas).
+  alone — a file switched away from between the seam's two attempts — is the spec's to set (Gotchas); since P2-192 the same spec states,
+  by the `preserveFocus` of the `showTextDocument` the seam asks for, which focus a re-show asks for — with VS Code's active editor a file
+  of the document's group, a file of another group, and none —, what the suite's two specs of keys state only in a window keys reach.
 - A spec that reads how long the extension host waited reads `performance.now()`, never `Date.now()` (P2-54): the timers' clock, a global
   since Node 16.0.0 by its types, where the wall clock's granularity — not measured on Windows — could read a wait short. A timer's clock
   starts when the timer is made, not with the turn of the loop it is made in [executed 2026-12-03, Node v24.18.0 under vitest, a throwaway

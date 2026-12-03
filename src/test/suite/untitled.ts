@@ -14,10 +14,10 @@
  * openings; in each the document asked for was closed and an empty `Untitled-1` in `plaintext` — not the language asked for — opened in
  * its place, which `openTextDocument` resolved with.] So with an empty content the text alone tells no empty document from another, and
  * the language is read back too (BACKLOG P2-342). [executed the same day, 1.74.0, asking for an empty document: none of 28,071 openings
- * in two loops was taken — what in the loop brings the hazard on is not read.] A document given up is left as it is: nothing in the
- * extension API closes an untitled document that no editor shows. Untitled documents left open and never shown got a tab within 1.5 s
- * where a diff editor was open, and what starts the tab is not known (BACKLOG P2-199); whether the one left here gets one, and in which
- * group, is not measured (BACKLOG P2-304). Not looked for: what in VS Code closes the new document.
+ * in two loops was taken — what in the loop brings the hazard on is not read.] A document given up has its editor closed (`showAndClose`,
+ * BACKLOG P2-304): it would get a tab of its own about 0.8 s after it was made, and in a group left empty it would be the active editor
+ * [executed 2026-12-03, 1.74.0, two give-ups of this helper in 15000 openings: the tab 811 and 818 ms after the helper resolved,
+ * `activeTextEditor` naming it 2.5 s on]. Not looked for: what in VS Code closes the new document, and what opens the tab.
  */
 import * as vscode from 'vscode';
 
@@ -50,18 +50,62 @@ function whatBecame(document: vscode.TextDocument, language: string): string {
 }
 
 /**
+ * Closes the editor of `document`, one `openUntitled` gave up (BACKLOG P2-304). Nothing in the API closes an untitled document that no editor
+ * shows; shown and closed alone it is gone [executed 2026-12-03, 1.74.0 and 1.149.0: a document with text, and an empty one on 1.74.0 —
+ * on 1.149.0 an empty one opened by the API stays open, and gets no tab]. It is shown pinned — a preview would take the place of one the
+ * spec left — and with the focus left where it is; the editor shown is its group's active one, and that is what
+ * `workbench.action.closeActiveEditor` closes. A document closed already, or gone from the open documents, is left alone: shown, a closed
+ * one opens empty in its name (CLAUDE.md, Gotchas). A show VS Code refuses leaves the document as it was, unshown. A close VS Code refuses,
+ * and another editor's being the active one after the show — then the close is not asked, for it would close that one —, leaves it shown, and
+ * the active editor where the close was refused. Each is said on a line of the run, `[UNTITLED] …`, and not thrown: the helper does not
+ * fail a spec for its own closing.
+ */
+export async function showAndClose(document: vscode.TextDocument): Promise<void> {
+    if (document.isClosed || !vscode.workspace.textDocuments.includes(document)) {
+        return;
+    }
+    try {
+        await vscode.window.showTextDocument(document, { preview: false, preserveFocus: true });
+        // The editor shown is its group's active one at once [executed 2026-12-03, 1.74.0 and 1.149.0, in a group left empty and in one with
+        // an editor]: where VS Code names another, the command would close that one
+        if (vscode.window.activeTextEditor?.document !== document) {
+            throw new Error('another editor is the active one after the show');
+        }
+        await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+    } catch (error) {
+        console.log(`[UNTITLED] the editor of a document openUntitled gave up could not be closed (${document.uri.toString()}): ${String(error)}`);
+    }
+}
+
+/**
  * Opens an untitled document in `language` with `content`, and shows nothing; resolves with it once its opening has settled and it is as
- * asked (the module's comment). Opens again — twice at most — while VS Code gave another, and rejects naming it after the third.
+ * asked (the module's comment). Opens again — twice at most — while VS Code gave another, and rejects naming it after the third — as VS
+ * Code gave it. The editor of each document given up that is open is closed first (`showAndClose`): before the document asked for is
+ * resolved with, and before the rejection — after the last opening, so that no closing of the helper's comes right before an opening of
+ * its own.
  */
 export async function openUntitled(language: string, content: string): Promise<vscode.TextDocument> {
+    const givenUp: vscode.TextDocument[] = [];
     for (let attempt = 1; ; attempt++) {
         const document = await vscode.workspace.openTextDocument({ language, content });
         await new Promise<void>((resolve) => setTimeout(resolve, settleMs));
         if (isAsAsked(document, language, content)) {
+            await closeEditorsOf(givenUp);
             return document;
         }
+        givenUp.push(document);
         if (attempt === attempts) {
-            throw new Error(`VS Code gave another untitled document than the one asked for, ${attempts} times in a row: ${whatBecame(document, language)}.`);
+            // Named before its editor is closed: on VS Code a document shown and closed alone is gone, and would be named "closed as it opened"
+            const became = whatBecame(document, language);
+            await closeEditorsOf(givenUp);
+            throw new Error(`VS Code gave another untitled document than the one asked for, ${attempts} times in a row: ${became}.`);
         }
+    }
+}
+
+/** `showAndClose` for each, in the order they were given up. */
+async function closeEditorsOf(givenUp: readonly vscode.TextDocument[]): Promise<void> {
+    for (const document of givenUp) {
+        await showAndClose(document);
     }
 }

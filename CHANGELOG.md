@@ -5,6 +5,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ## [Unreleased]
 
 ### Fixed
+- **A file open in a diff editor alone takes the problem when another file was shown over the diff meanwhile**: a changed file opened
+  from Source Control has no editor of its own, only the diff's tab. It was reported as one that "did not take it", although it was
+  open. The diff is shown again — in front of its group, the focus taken as for a file shown again: when the file in front there had
+  it, not when the focus is in another group — and the problem goes into the file's side (BACKLOG P2-197).
 - **`LeetCode: Show Hints` shows a hint's text, not the HTML LeetCode sends it in**: a hint comes as HTML, as the description does, and
   a name in `<code>` tags was listed with its tags — `say <code>x</code>`. The list now shows the hint as text, `say 'x'`, as a docstring
   shows it. A Premium-only problem, whose hints LeetCode gives to subscribers only, was reported as an answer of an unexpected shape that
