@@ -4164,7 +4164,7 @@ throwaway: try, finally, step, try, finally, the step's microtask, edit]; the ro
 so, and the gap — older than this item: any wait the next iteration evaluates before the edit that stands before the step — is P2-432. The
 doc line of `readSeam` rewrapped, the record written. `npm run check` exit 0. (2026-12-03)
 
-### [ ] P2-432 · A `continue` between the two: a wait the next iteration evaluates before the edit, standing before the step, is counted nowhere `S`
+### [x] P2-432 · A `continue` between the two: a wait the next iteration evaluates before the edit, standing before the step, is counted nowhere `S`
 **Why:** The review of P2-404. With a `continue` between the step and the edit, the edit is called in a later iteration, which evaluates the
 loop's body from the top: a wait standing in the text before the step — `for (…) { await x; if (first) { deps.beforeEdit?.(); continue; }
 target.edit(builder); }`, or an `await` in a `finally` before the step — waits between the two, and the reading (`readSeam`,
@@ -4174,6 +4174,40 @@ the `finally` shape: try, finally, step, try, finally, the step's microtask, edi
 evaluated before the edit in a later iteration is counted — the loop heads' own waits by the rules P2-371 has —, each shape run on Node first;
 the KNOWN QUIRK row flipped; a row of the plain `await x` shape; each turned red once by a mutant; `npm run check` is green.
 **Notes:** free to take; the lane core's file, beside P2-404. Not asked: which branch runs, as for `break` and `continue` before.
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** where the next iteration calls the step again before
+the edit — the step a statement of the loop's body, in blocks alone up to it —, the reading measures from the step called last: the edit
+follows it in its turn, as row "a plain one" of P2-371 reads an inner plain loop. A step under an `if`, in a `try` or in an inner loop may
+be skipped, and what the next iteration evaluates before the edit is counted. The review's must-fix: without it the seam in little's
+`await shown(editor)` above an unconditional step was counted, where the edit follows the second step at once.
+**Done:** this commit — `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) counts, for each loop a `continue` between goes on with
+(`evaluatedAgain`), what its next iteration evaluates before the edit: what its head evaluates anew (`anewIn`: the condition and the
+incrementor of a `for`, the condition of a `while` or a `do` — a `do`'s after the edit too —; not a `for`'s initializer nor a `for…of`'s
+iterable, evaluated once) and what of its body stands before the edit (`beforeEditIn`: an `await using` by where its scope ends, a `for`
+with one in its head by where it ends, any other wait standing before the edit's call ends and not the edit's own) — save where that
+iteration calls the step again first (`stepAgainIn`, the decision above). An inner loop's incrementor standing before the edit is counted as
+what may be evaluated, though on re-entry it is not before the first body (the review's should-fix; said in the comment). [executed
+2026-12-03, Node v24.18.0, TypeScript 5.9.3's emit to ES2022; a throwaway in the worktree, since deleted: a step that queues a microtask,
+`continue`, the edit in the next iteration] Under an `if`: an `await` before the step — await, step, await, the step's microtask, edit —,
+so with the edit after the loop, before an inner loop a `continue outer` re-enters, in a `finally`, of an `await using` block and a `for`
+with one in its head before the step, and in a `for`'s incrementor, a `while`'s and a `do`'s condition: the microtask before the edit; an
+`await` in the initializer or the iterable, after the edit, and an `await using` block or such a `for` around the edit: the edit before it.
+The step a statement of the body, an `await` before it or in the incrementor: step, step, edit, the second step's microtask. The KNOWN QUIRK
+row flipped; the two P2-371 rows over the seam in little read nothing still; fifteen rows, 80 in the file. Mutants, each restored:
+`evaluatedAgain` off — 9 red; the initializer counted — 1; the iterable — 1; the `do` dropped — 1; the body's bound before the edit — 2;
+the `await using` scope's — 2; the `for`'s — 1; the body's bound dropped — 3; `stepAgainIn` always false — 4; true for any path — 9. P2-404's
+mutant "a `finally` left from itself still run" has no row of its own now: any wait it adds stands before the edit in the body gone on with,
+counted by `evaluatedAgain`, and an edit in that `finally` is excluded — the guard is moot, not gone. GOTCHAS.md's sentence and CHANGELOG say
+so. Review (loop-reviewer): CHANGES_REQUIRED — the must-fix taken as the decision above, its rows run on Node; the should-fixes taken; the
+gap without a `continue` filed as P2-437. `npm run check` exit 0. (2026-12-03)
+
+### [ ] P2-437 · A loop around the step with no `continue`: a wait a later iteration evaluates before the edit is counted nowhere `S`
+**Why:** The review of P2-432, by reading; the shape as P2-432's runs. With the step in a plain loop and the edit after it — `for (…) {
+await x(); deps.beforeEdit?.(); } target.edit(builder);` — or the two in one loop under branches that call them in different iterations,
+a later iteration evaluates `await x()` after the step and before the edit, and `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`)
+reads `{ awaited: [] }`: only a `continue` between and a `for…of` that waits (`aroundStep`) read a later iteration.
+**Done when:** each shape is run on Node first; what a later iteration may evaluate before the edit is counted, by P2-432's rules and its
+decision on a step called again; a row per shape, each turned red once by a mutant; `npm run check` is green.
+**Notes:** free to take; the lane core's file, beside P2-432. Branches are read as "what may wait is counted", not which runs.
 
 ### [x] P2-407 · A third document closed as it opened and left among the documents is named "not what was asked for" `S`
 **Why:** The review of P2-342, by reading; not run. `whatBecame` (`src/test/suite/untitled.ts`) tells a closed third document by `isClosed`

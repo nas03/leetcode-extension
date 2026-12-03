@@ -210,8 +210,16 @@ written before that day — is this list.
   `finally` of each `try` it leaves from its `try` block or its `catch` clause, save where the edit is called in that `finally`
   [executed 2026-12-03, Node v24.18.0: step, disposal start, the step's microtask, disposal end, edit; step, finally, the step's
   microtask, edit — and the edit before the microtask with a `finally` that awaits nothing, or the `await using` after the
-  `continue`]. Not counted: a wait the next iteration evaluates before the edit that stands before the step in the text, a `finally`'s
-  among them (BACKLOG P2-432). A source that does not parse is refused since
+  `continue`]. Since P2-432 it counts too what the next iteration of the loop such a `continue` goes on with evaluates before the edit,
+  wherever it stands — before the step in the text too: what of the loop's body stands before the edit, a `finally`'s among it and an
+  `await using` by where its scope ends, and what the loop's head evaluates anew, the condition and the incrementor of a `for` and the
+  condition of a `while` or a `do` — that of a `do` after the edit too —; not the initializer of a `for` nor the iterable of a `for…of`,
+  evaluated once —, save where that iteration calls the step again before the edit, the step a statement of the loop's body in blocks
+  alone: the edit follows the step called last, in its turn, and the reading measures from it [executed 2026-12-03, Node v24.18.0,
+  TypeScript 5.9.3's emit to ES2022: the step under an `if`, an `await` before it — await, step, await, the step's microtask, edit —, and
+  the same in a `finally`, in a head's condition or incrementor and of an `await using` block or loop before the step; the edit before the
+  microtask with the `await` in the initializer or the iterable, or after the edit; the step a statement of the body — await, step, await,
+  the first step's microtask, step, edit, the second's]. A source that does not parse is refused since
   P2-372: the parser still gives nodes of such a source, and [executed 2026-12-03, TypeScript 5.9.3] a brace too many and a keyword misplaced
   were each read as `{ awaited: [] }` before. The reading names the parser's first diagnostic by its line and its message —
   `parseDiagnostics`, which a `SourceFile` has at run time and its public type does not say, read through one cast in
