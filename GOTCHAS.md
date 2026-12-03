@@ -475,3 +475,38 @@ written before that day — is this list.
   whenever `items` are set, the focus going to the first row as it lists them — in the order set with nothing typed, by its own match score under
   typed text (BACKLOG P2-410) —; `keepScrollPosition` keeps the top, and `activeItems = [row]` scrolls to that row. The suite's window lists 15
   plain rows, 8 with a description and a detail, in a list 321 px high. Measured on 1.149.0 alone.
+- A QuickPick's `detail` is one line, cut with an ellipsis at the list's edge, and a line break in it makes no second row [executed 2026-12-03,
+  macOS arm64, VS Code 1.149.0 and 1.74.0, BACKLOG P2-22; the page read as the bullet on reading it from the suite says, by a child Node since
+  removed]: the row of an item with a label and a detail is two lines, 44 px — the label, then the detail in `.quick-input-list-label-meta`,
+  which is `overflow: hidden; text-overflow: ellipsis; white-space: nowrap` —; the list is 600 px wide from a window about 970 px wide up (602 on
+  1.149.0) and 62 per cent of the window's width below, and the detail's line — its clip — has 575 px of it at the full width (567 on 1.74.0),
+  471 (463) in a window 800 px wide, 347 (339) in 600, 285 (277) in 500 and 223 (215) in 400. Of nine causes — the seven of P2-22's record, and
+  the network failure as an extension host makes it, in its two lengths — 82 and 89 characters were whole, 97 to 262 showed 85 to 94 in the
+  windows measured, 1200 and 1024 px wide, beside an 11-px ellipsis, and in a window 800, 600, 500 and 400 px wide 67 to 76, 47 to 55, 39 to 45
+  and 30 to 35. The width is the text's: 89 characters are 548 px and whole, 97 are 617 px and cut. The whole text is the row's `aria-label`
+  (`<label>, <detail>`), and a pointer on the detail's line has it — a hover on 1.149.0 (`.monaco-hover`, 1.5 s after `mouseover`, `mouseenter`
+  and `mousemove` dispatched on the line's `.monaco-icon-label`; the hover's delay not measured; of 262 characters it held all, in a box 518 by
+  82 px), the element's `title` on 1.74.0 (read from the attribute; the tooltip not seen). A line break in a detail is drawn where it stands on
+  1.149.0, 9 px wider than the space it replaces, and on 1.74.0 reads as a space, the text as wide as without it; the row 44 px on both. The
+  characters shown, the clip's widths and style, the `aria-label`, the `title` and the hover were read again the same day by the session that
+  finished P2-22, each as at first; the list's own width is the first reading's alone, which the clip's widths agree with, 25 px less on 1.149.0
+  and 33 px less on 1.74.0. The page on the floor too: its ext host has no global `fetch` nor `WebSocket`, so the spec started `node -e <script>`
+  with `execFile` — the `node` of the ext host's `PATH` —, the port in `extensionTestsEnv`; the script's `Runtime.evaluate` took `awaitPromise`.
+  `window.resizeTo(500, 600)` in the page resizes the real window (read 1.2 s after; put back after), and
+  `Emulation.setDeviceMetricsOverride` lays the page out as a window of the width given, which the workbench follows. A fact comes out through
+  `console.log`, one line a call: a string with line breaks is printed as inspected, with `\n`. Not measured: another display's scale (both
+  windows read `devicePixelRatio` 1), another zoom level, Linux, Windows.
+- VS Code shows no dialog in a test host [executed 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0, BACKLOG P2-22; a throwaway spec of the
+  suite, since removed, the page read as the bullet on reading it from the suite says]: `vscode.window.showInformationMessage(text, { modal:
+  true })` rejects with `DialogService: refused to show dialog in tests. Contents: <text>` on 1.149.0 and with `DialogService: refused to show
+  dialog in tests.` on 1.74.0, and no `.monaco-dialog-box` is in the page. So how a modal message lays out a long text cannot be read from the
+  suite (BACKLOG P2-424), and a spec of a command that shows one hands it fake messages, as every spec here does; on 1.149.0, in an earlier run,
+  a call the spec did not settle at once had VS Code log `rejected promise not handled within 1 second` of it. Not measured: a notification, an
+  untitled document, a host that is no test host.
+- A proxy written into the extension host's `process.env` while it runs does not make LeetCode unreachable [executed 2026-12-03, macOS arm64,
+  VS Code 1.149.0, once; the same throwaway]: with `HTTP_PROXY`, `http_proxy`, `HTTPS_PROXY` and `https_proxy` naming a port of 127.0.0.1 that
+  nothing listens on, and `NO_PROXY` and `no_proxy` empty, a crawler's search was answered — so the request left by no proxy —. The probe's
+  instance, given the variables before it starts, has every request refused (`refusingProxy`, `scripts/test/keybinding.test.js`). Why the host
+  does not read them was not looked for. So a spec hands the command an error of its own, and none sets a proxy in the host. Under vitest,
+  Node v24.18.0 and axios 1.21.1, the same four variables made a search reject with the network error, its detail
+  `connect ECONNREFUSED 127.0.0.1:<port>` [executed the same day].
