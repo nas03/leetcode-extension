@@ -76,13 +76,15 @@ export const noEditorMessage = 'No active editor found. Please open a file first
 const editRejectedMessage = 'Could not insert the problem: the file that was active when you ran the command did not take it. Open that file and run the command again.';
 
 /**
- * Whether a tab of some group shows `document` as a text editor: whether the user still has it open. A diff editor's tab is not one: a file
- * open in a diff editor alone is `diffTabOf`'s (BACKLOG P2-197).
+ * The column of a group whose tab shows `document` as a text editor — VS Code's active group when it is one of them, else the first —:
+ * whether the user still has it open, and where. `undefined` when no tab does. A diff editor's tab is not one: a file open in a diff editor
+ * alone is `diffTabOf`'s (BACKLOG P2-197).
  */
-function hasTab(document: vscode.TextDocument): boolean {
+function textTabColumn(document: vscode.TextDocument): vscode.ViewColumn | undefined {
   const uri = document.uri.toString();
-  return vscode.window.tabGroups.all.some((group) => group.tabs.some((tab) =>
+  const holding = vscode.window.tabGroups.all.filter((group) => group.tabs.some((tab) =>
     tab.input instanceof vscode.TabInputText && tab.input.uri.toString() === uri));
+  return (holding.find((group) => isActiveGroup(group.viewColumn)) ?? holding[0])?.viewColumn;
 }
 
 /** A diff editor's tab as `diffShownAgain` asks VS Code for it: its two URIs, its label and the group it is in. */
@@ -172,7 +174,8 @@ async function editorShowing(editor: vscode.TextEditor): Promise<vscode.TextEdit
   if (!vscode.workspace.textDocuments.includes(editor.document)) {
     return undefined;
   }
-  if (!hasTab(editor.document)) {
+  const tabColumn = textTabColumn(editor.document);
+  if (tabColumn === undefined) {
     // Open in a diff editor alone, hidden behind another file of its group (BACKLOG P2-197, a human's decision): the diff is shown again and
     // its side takes the problem, or no diff editor holds the document and nothing does
     return diffShownAgain(editor);
@@ -180,9 +183,14 @@ async function editorShowing(editor: vscode.TextEditor): Promise<vscode.TextEdit
   // Shown again in front of its own group, over what is in front there, with the focus when that group is VS Code's active one, whatever
   // had the focus in it (`isActiveGroup`): a key typed afterwards goes into the file with the problem, as before P2-180 (P2-185, P2-190 and
   // P2-191, a human's decisions) — over a file of the group, a view that is no text editor (the Settings UI, a Markdown preview, an image
-  // preview) and a notebook alike. With the focus in another group it is not taken, and keys typed go on going where they were going (P2-180)
+  // preview) and a notebook alike. With the focus in another group it is not taken, and keys typed go on going where they were going (P2-180).
+  // An editor of no column — a side of a diff editor the command ran in, the diff closed meanwhile — is shown again in the group of its text
+  // tab (BACKLOG P2-415, a decision): its own column handed on, `undefined`, was VS Code's active column, which opened a second tab of the
+  // file there, and no focus was taken where the group was the active one, so a key typed afterwards went into no file [executed 2026-12-03,
+  // VS Code 1.74.0 and 1.149.0]
+  const column = editor.viewColumn ?? tabColumn;
   // `Thenable` has no `catch`
-  return vscode.window.showTextDocument(editor.document, { viewColumn: editor.viewColumn, preserveFocus: !isActiveGroup(editor.viewColumn) })
+  return vscode.window.showTextDocument(editor.document, { viewColumn: column, preserveFocus: !isActiveGroup(column) })
     .then((shown) => shown, () => undefined);
 }
 

@@ -294,6 +294,12 @@ written before that day — is this list.
   file while the key typed after the problem went into the diff's side (a throwaway line, since removed): there the API does not tell either. And on 1.74.0 the key
   typed after a re-show that kept the focus reached no file, the one typed before it having reached the other file. So under each mutant a key missed the file it was
   to go into, and P2-377's skip left the specs pending, not red — red only in a window with the focus (BACKLOG P2-197c, a human's run; the skip's cause, P2-428).
+  A side's `viewColumn` handed on to `showTextDocument` is VS Code's active column [executed 2026-12-03, macOS arm64, 1.74.0 and 1.149.0; a
+  throwaway spec, since removed: the command run in the diff's side, the diff closed meanwhile, the file's text tab hidden behind another file]: a tab
+  of the file in another group got a second one in the active group, and in one group the file came in front asking no focus, a key typed after it
+  going into no file (1.74.0, by keys). So such an editor is shown again in the group of its text tab, the active group's first (`textTabColumn`,
+  BACKLOG P2-415): the one tab (both versions), and the key went into the file, or on into the other group's file where that group was the
+  active one (1.74.0, by keys).
   The file is one on disk: an untitled document's text tab keeps it alive, and closing that tab with its diff open closes the document, the diff's tab left
   [executed the same day, both versions]. For a spec: whether a diff is in front is read from
   `visibleTextEditors`, not from the tab model — on 1.74.0, right after the file's own tab was shown over the diff, `tab.isActive` still named the

@@ -29,8 +29,11 @@ const state = vi.hoisted(() => ({
     activeGroup: 1,
     /** `vscode.workspace.textDocuments`. */
     documents: [] as FakeDocument[],
-    /** The documents a text tab shows, by the text of their URI: `hasTab` asks for one and reads no column, so the fake lists them all under the first group. */
-    tabbed: [] as string[],
+    /**
+     * The documents a text tab shows, by the text of their URI: one given alone is listed in every group, where the seam asks whether a tab
+     * shows it and the column it reads is the active group's; one given with a column, in that group alone (BACKLOG P2-415).
+     */
+    tabbed: [] as (string | { uri: string; viewColumn: number })[],
     /** Each call of `vscode.window.showTextDocument`: the document, the options it was asked with, and the editor it resolved with. */
     shown: [] as { document: FakeDocument; options: object; editor: FakeEditor }[],
     /** A file switched away from from the seam's step: it lands — this runs — when the answer of the edit after the step is made. */
@@ -65,17 +68,26 @@ vi.mock('vscode', () => {
             return state.active;
         },
         get tabGroups() {
-            // The text tabs are listed in every group, as `hasTab` reads no column of a text tab; each diff lies in the group of its column. A tab
-            // names its group and a diff's tab its label, as VS Code's do
+            // A text tab given alone is listed in every group, one given with a column in its group; each diff lies in the group of its column.
+            // A tab names its group and a diff's tab its label, as VS Code's do
             const tabsOf = (viewColumn: number) => [
-                ...state.tabbed.map((uri) => ({ label: uri, group: undefined as unknown, input: new TabInputText({ toString: () => uri }) })),
+                ...state.tabbed
+                    .filter((tabbed) => typeof tabbed === 'string' || tabbed.viewColumn === viewColumn)
+                    .map((tabbed) => typeof tabbed === 'string' ? tabbed : tabbed.uri)
+                    .map((uri) => ({ label: uri, group: undefined as unknown, input: new TabInputText({ toString: () => uri }) })),
                 ...state.diffTabs.filter((diff) => diff.viewColumn === viewColumn).map((diff) => ({
                     label: diff.label,
                     group: undefined as unknown,
                     input: new TabInputTextDiff({ toString: () => diff.original }, { toString: () => diff.modified }),
                 })),
             ];
-            const groups = [...new Set([1, state.activeGroup, ...state.diffTabs.map((diff) => diff.viewColumn)])]
+            const columns = [
+                1,
+                state.activeGroup,
+                ...state.diffTabs.map((diff) => diff.viewColumn),
+                ...state.tabbed.flatMap((tabbed) => typeof tabbed === 'string' ? [] : [tabbed.viewColumn]),
+            ];
+            const groups = [...new Set(columns)].sort((a, b) => a - b)
                 .map((viewColumn) => ({ viewColumn, tabs: tabsOf(viewColumn) }));
             for (const group of groups) {
                 for (const tab of group.tabs) {
@@ -85,9 +97,9 @@ vi.mock('vscode', () => {
             return { all: groups, activeTabGroup: groups.find((group) => group.viewColumn === state.activeGroup) };
         },
         showTextDocument(document: FakeDocument, options: { viewColumn?: number }) {
-            // In front of the group the options name, over what is in front there, and as an editor of its own: how VS Code shows a
-            // file switched away from again. What another group shows stays
-            const editor = new FakeEditor(document, options.viewColumn);
+            // In front of the group the options name — the active one where they name none, as VS Code's default is —, over what is in front
+            // there, and as an editor of its own: how VS Code shows a file switched away from again. What another group shows stays
+            const editor = new FakeEditor(document, options.viewColumn ?? state.activeGroup);
             state.visible = [...state.visible.filter((visible) => visible.viewColumn !== editor.viewColumn), editor];
             state.shown.push({ document, options, editor });
             return Promise.resolve(editor);
@@ -200,7 +212,13 @@ class FakeEditBuilder {
     }
 }
 
-/** An editor as the seam uses it: in the first group unless it is given another, its cursor at the start of the document. */
+/**
+ * An editor's column where VS Code gives none (`viewColumn` `undefined`): a side of a diff editor's [executed 2026-12-01, VS Code 1.74.0 and
+ * 1.148.0: CLAUDE.md, Gotchas]. Its own value, as `FakeEditor` takes a column left out for the first (BACKLOG P2-415).
+ */
+const noColumn = Symbol('no column');
+
+/** An editor as the seam uses it: in the first group unless it is given another — or `noColumn` —, its cursor at the start of the document. */
 class FakeEditor {
     readonly selection = { active: { line: 0, character: 0 } };
     /** How many times `edit` was asked. */
@@ -208,8 +226,12 @@ class FakeEditor {
     /** What the edits that were applied were asked to insert, in order. */
     readonly applied: Insert[] = [];
 
-    /** `viewColumn` is the group the editor is in, which the seam compares with VS Code's active editor's. */
-    constructor(readonly document: FakeDocument, readonly viewColumn = 1) {}
+    /** The group the editor is in, which the seam compares with VS Code's active group; `undefined` for `noColumn`. */
+    readonly viewColumn: number | undefined;
+
+    constructor(readonly document: FakeDocument, column: number | typeof noColumn = 1) {
+        this.viewColumn = column === noColumn ? undefined : column;
+    }
 
     /**
      * VS Code's rules for an edit (CLAUDE.md, Gotchas), as its two sides keep them: the extension host refuses the edit of an
@@ -492,6 +514,52 @@ describe('fetchAndInsert, a file shown again: which focus it asks for (vscode mo
         const { document, editor, other } = switchedAway(2);
         state.visible = [...state.visible, new FakeEditor(new FakeDocument('beside\n'))];
         state.active = other;
+        state.activeGroup = 2;
+
+        const shown = await insertWith(editor, () => undefined);
+
+        expectShownAgainWith({ viewColumn: 2, preserveFocus: false }, document, editor, shown);
+    });
+
+    // BACKLOG P2-415 (a decision). The command ran in a side of a diff editor — an editor of no column —, the diff was closed meanwhile and the
+    // file's own text tab is hidden behind another file. The file is shown again in the group of that tab, by its column, with the focus by
+    // that group: up to P2-415 the seam handed on the side's `undefined`, VS Code's active column, and asked for no focus, for no group's
+    // column is `undefined` [executed 2026-12-03, VS Code 1.74.0 and 1.149.0, a throwaway spec of the suite: in one group the file came in
+    // front of the active group and a key typed afterwards went into no file; with its tab in a second group, a second tab of it opened in
+    // the active one]
+    function noColumnSide(tabs: { viewColumn: number }[]) {
+        const document = new FakeDocument('x = 1\n');
+        const editor = new FakeEditor(document, noColumn);
+        state.visible = tabs.map(({ viewColumn }) => new FakeEditor(new FakeDocument('other\n'), viewColumn));
+        state.documents = [document, ...state.visible.map((visible) => visible.document)];
+        state.tabbed = tabs.map(({ viewColumn }) => ({ uri: document.uri.toString(), viewColumn }));
+        return { document, editor };
+    }
+
+    it('an editor of no column, the file\'s tab in the active group: shown again in front of that group, with the focus', async () => {
+        const { document, editor } = noColumnSide([{ viewColumn: 1 }]);
+        // The fixture's claim: the editor the command read has no column, as a diff's side has none
+        expect(editor.viewColumn).toBeUndefined();
+        state.active = state.visible[0];
+
+        const shown = await insertWith(editor, () => undefined);
+
+        expectShownAgainWith({ viewColumn: 1, preserveFocus: false }, document, editor, shown);
+    });
+
+    it('an editor of no column, the file\'s tab in a second group, the first the active one: shown again in front of the tab\'s group, without the focus', async () => {
+        const { document, editor } = noColumnSide([{ viewColumn: 2 }]);
+        state.active = state.visible[0];
+
+        const shown = await insertWith(editor, () => undefined);
+
+        expectShownAgainWith({ viewColumn: 2, preserveFocus: true }, document, editor, shown);
+    });
+
+    // Tabs of the file in two groups: the active group's is the one shown again, not the first group's
+    it('an editor of no column, the file\'s tabs in two groups, the second the active one: shown again in front of the second, with the focus', async () => {
+        const { document, editor } = noColumnSide([{ viewColumn: 1 }, { viewColumn: 2 }]);
+        state.active = state.visible[1];
         state.activeGroup = 2;
 
         const shown = await insertWith(editor, () => undefined);
