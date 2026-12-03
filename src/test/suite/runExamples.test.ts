@@ -620,7 +620,7 @@ suite('runExamples (P1-11e)', () => {
   });
 
   // BACKLOG P2-193: the same where the argument changed in place is a linked list — Reorder List as LeetCode answered it: the list is read back from the nodes given, after the call
-  test('a real python3 on a problem whose method returns nothing and changes a linked list, Reorder List as LeetCode answered it: the list is read back after the call; a new list returned in its place fails', async function (this: Mocha.Context) {
+  test('a real python3 on a problem whose method returns nothing and changes a linked list, Reorder List as LeetCode answered it: the list is read back after the call; a new list returned in its place fails, and one that leaves the list with a cycle fails as a list with a cycle', async function (this: Mocha.Context) {
     if (!hasPython3) {
       this.skip();
     }
@@ -639,6 +639,16 @@ suite('runExamples (P1-11e)', () => {
     assert.strictEqual(await run('class Solution:\n    def reorderList(self, head):\n        return ListNode(1, ListNode(4, ListNode(2, ListNode(3))))\n'), 'failed');
     assert.deepStrictEqual(output.lines.slice(1), [
       'FAIL example 1: got [1,2,3,4], expected [1,4,2,3]', 'FAIL example 2: got [1,2,3,4,5], expected [1,5,2,4,3]', '0/2 examples passed',
+    ]);
+    // BACKLOG P2-360: the passing solution with one assignment left out — the first half's last node is not cut off from the second half, `slow.next = None`.
+    // The nodes given are linked anew and left so that the list read back from the one given reaches a node twice: the line names a list, not a return the
+    // method does not make, and the next example runs
+    assert.strictEqual(await run('class Solution:\n    def reorderList(self, head: ListNode) -> None:\n        slow = fast = head\n        while fast.next and fast.next.next:\n'
+      + '            slow, fast = slow.next, fast.next.next\n        tail = slow.next\n        previous = None\n        while tail:\n'
+      + '            tail.next, previous, tail = previous, tail, tail.next\n        first, second = head, previous\n        while second:\n'
+      + '            first.next, second.next, first, second = second, first.next, first.next, second.next\n'), 'failed', output.lines.join('\n'));
+    assert.deepStrictEqual(output.lines.slice(1), [
+      'FAIL example 1: raised ValueError: the linked list has a cycle', 'FAIL example 2: raised ValueError: the linked list has a cycle', '0/2 examples passed',
     ]);
     assert.deepStrictEqual(messages, []);
   });
