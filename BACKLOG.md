@@ -4185,7 +4185,7 @@ launcher's stand-in and INFRA-152's printing `ready` last by a comment alone. Ga
 test:ext` on 1.149.0 349 passing, 5 pending, then 1 passing, exit 0 (no suite source changed); the floor not run. Size: 93 raw
 lines (`BACKLOG.md` 43, the spec 25 + 2, `GOTCHAS.md` 13, `CHANGELOG.md` 4, `claudeMd.test.ts` 3 + 3): `S`.
 
-### [ ] INFRA-192 · Two stand-ins of the launcher print their `ready` once their listeners are bound by a comment alone: no spec holds the order `S`
+### [x] INFRA-192 · Two stand-ins of the launcher print their `ready` once their listeners are bound by a comment alone: no spec holds the order `S`
 **Why:** From the review of INFRA-191, by reading; not run. In `src/test/unit/brokenOutput.test.ts` the launcher's stand-in of INFRA-159's describe
 prints `ready` — what the spec's `run` waits for, then sends it its SIGTERM — after `ctrlc1` and `interruptWhenSignalled` are bound, as its comment
 says ("once all above is bound"); INFRA-152's `node(installed)` prints `ready` after its handler of SIGINT and `interruptWhenSignalled`. A SIGTERM
@@ -4196,6 +4196,17 @@ by whole lines; a `ready` printed first turns each red once, by a mutant; `npm r
 **Notes:** free to take; the lane core's file, beside INFRA-191. The rows that run the two stand-ins would be expected to pass under such an edit
 in a run — each launcher is bound within microseconds of its start —, as INFRA-191's two rows did; that is read, not run. Whether one reading holds
 every stand-in of the file that is sent a catchable signal is the builder's.
+**Done:** this commit — in `src/test/unit/brokenOutput.test.ts` INFRA-152's stand-in is `standIn`, at its describe's level, its lines named
+(`removing`, `closing`, `wrapped`, `readyLine`); INFRA-159's launcher names its own (`removes`, `gracefully`, `wraps`, `launcherReady`); a spec of
+each describe holds the ready line after each named binding by whole lines, each line asserted present first. The joined code is as before, its
+comments moved out. The three stand-ins of the file sent a signal are now held so; the builder's reading: one spec per describe, beside its rows.
+[executed 2026-12-03, macOS arm64, Node v24.18.0, three runs of the file per mutant, each restored] INFRA-152's ready moved above its bindings:
+its order spec red in 3 of 3, and against the Notes' expectation its SIGTERM and SIGHUP rows red in 5 of 6 row-runs — the wrapped stand-in dead of
+the signal, folders left. INFRA-159's ready moved to right after VS Code's stand-in is started: the order spec red in 3 of 3, every row green —
+the line is a `data` callback, run on a later turn than the script's lines. GOTCHAS.md's INFRA-191 bullet and the CHANGELOG say both. Review
+(loop-reviewer): APPROVE, no must-fix; two should-fix, both taken — this record, and the launcher spec's comment saying why `vscode.on('close')`
+is not held. Gate: `npm run check` exit 0 (3701 tests); the file alone 28 of 28 in five runs; `npm run test:ext` not run, no suite source
+touched. Size: about 100 raw lines (the spec, `BACKLOG.md`, `GOTCHAS.md`, `CHANGELOG.md`): `S`.
 
 ### [x] P2-385 · `tooManyRequests` is built in two describes of `leetcodeCrawler.network.test.ts`: the retry spec's and the P2-98 describe's `S`
 **Why:** Found in the second read of P2-365, which gave the P2-98 describe a helper of that name for a 429 with a `Retry-After` header, beside the

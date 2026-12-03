@@ -466,6 +466,43 @@ describe('what the second launch removes when the launcher exits inside it (src/
 describe('SIGTERM and SIGHUP during a launch (src/test/brokenOutput.ts)', () => {
     const ending = ['SIGTERM', 'SIGHUP'] as const;
 
+    /** What the launcher's stand-in binds, on lines of their own and named, that a spec reads their order. */
+    const removing = 'removedOnExit(paths);'; // as the second launch binds it, before its runTests
+    // As the handler runTests binds for SIGINT, once its VS Code has closed with status 0: it ends the launcher with status 1
+    const closing = "process.on('SIGINT', () => { require('fs').writeSync(1, 'closing VS Code\\n'); process.exit(1); });";
+    const wrapped = 'void interruptWhenSignalled(process, interruptRun, () => new Promise(() => setInterval(() => {}, 1000)));';
+    /** What the spec waits for before it sends its signal. */
+    const readyLine = "process.stdout.write('ready\\n');";
+
+    /** The code of the launcher's stand-in, its launch wrapped as the launcher wraps it or not; `compiled` is the module it loads. */
+    const standIn = (installed: boolean, compiled: string, made: string[]): string => [
+        `const { interruptRun, interruptWhenSignalled, removedOnExit } = require(${JSON.stringify(compiled)});`,
+        `const paths = ${JSON.stringify(made)};`,
+        removing,
+        closing,
+        // The launch, never over by itself, with a timer keeping the Node up while it runs — as the process of its VS Code keeps
+        // the launcher up: a listener of a signal alone does not [executed 2026-12-03, Node v24.18.0, macOS: with one and nothing
+        // else, a Node ends with 0 once its script is done]
+        installed ? wrapped : 'void new Promise(() => setInterval(() => {}, 1000));',
+        readyLine, // once the listeners above are bound
+    ].join('\n');
+
+    it('has its stand-in of the launcher print its ready once its listeners are bound', () => {
+        // The spec sends its signal once it reads `ready`, and a signal that lands before its listener is bound is Node's default: the
+        // stand-in ends by it, as INFRA-191's stand-in of VS Code did by its SIGINT (GOTCHAS.md, the stand-in's ready line; BACKLOG INFRA-192).
+        // [executed 2026-12-03, macOS arm64, Node v24.18.0] With the line moved first, the two rows below were red in five of six, three runs of
+        // the file: the stand-in wrapped as the launcher is died of the signal, `null` and the signal where 1 was due, its folders left. Held
+        // here by whole lines too, which no timing can leave green.
+        for (const installed of [true, false]) {
+            const lines = standIn(installed, 'brokenOutput.js', ['made']).split('\n');
+            const ready = lines.indexOf(readyLine);
+            for (const line of installed ? [removing, closing, wrapped] : [removing, closing]) {
+                expect(lines.indexOf(line), `installed ${installed}: ${line}`).toBeGreaterThan(-1);
+                expect(ready, `installed ${installed}: ready, once ${line} is bound`).toBeGreaterThan(lines.indexOf(line));
+            }
+        }
+    });
+
     it('interrupts the launch on each of them, as often as each comes, and listens for neither nor for SIGINT once the launch is over', async () => {
         const signals = new EventEmitter();
         const interrupt = vi.fn();
@@ -515,22 +552,8 @@ describe('SIGTERM and SIGHUP during a launch (src/test/brokenOutput.ts)', () => 
             const compiled = resolve(root, 'out', 'test', 'brokenOutput.js');
             expect(existsSync(compiled), `${compiled} is missing: run npm run compile first`).toBe(true);
             const made = [mkdtempSync(join(os.tmpdir(), 'infra152-')), mkdtempSync(join(os.tmpdir(), 'infra152-'))];
-            const node = (installed: boolean) => [
-                `const { interruptRun, interruptWhenSignalled, removedOnExit } = require(${JSON.stringify(compiled)});`,
-                `const paths = ${JSON.stringify(made)};`,
-                'removedOnExit(paths);', // as the second launch binds it, before its runTests
-                // As the handler runTests binds for SIGINT, once its VS Code has closed with status 0: it ends the launcher with status 1
-                "process.on('SIGINT', () => { require('fs').writeSync(1, 'closing VS Code\\n'); process.exit(1); });",
-                // The launch, never over by itself, with a timer keeping the Node up while it runs — as the process of its VS Code keeps
-                // the launcher up: a listener of a signal alone does not [executed 2026-12-03, Node v24.18.0, macOS: with one and nothing
-                // else, a Node ends with 0 once its script is done]
-                installed
-                    ? 'void interruptWhenSignalled(process, interruptRun, () => new Promise(() => setInterval(() => {}, 1000)));'
-                    : 'void new Promise(() => setInterval(() => {}, 1000));',
-                "process.stdout.write('ready\\n');", // once the listeners above are bound
-            ].join('\n');
             const run = (installed: boolean) => new Promise<{ status: number | null; signal: string | null; out: string; left: string[] }>((done) => {
-                const child = spawn(process.execPath, ['-e', node(installed)], { stdio: ['ignore', 'pipe', 'pipe'] });
+                const child = spawn(process.execPath, ['-e', standIn(installed, compiled, made)], { stdio: ['ignore', 'pipe', 'pipe'] });
                 let out = '';
                 child.stdout!.on('data', (chunk) => { out += String(chunk); });
                 child.stdout!.once('data', () => child.kill(signal));
@@ -624,13 +647,21 @@ describe('a VS Code that does not close on the first SIGINT: SIGINT again, and t
         orphans,
     ].join('\n');
 
+    /** What the launcher's stand-in binds, on lines of their own and named, that a spec reads their order (BACKLOG INFRA-192). */
+    const removes = 'removedOnExit(paths);';
+    const gracefully = "process.on('SIGINT', ctrlc1);";
+    const wraps = (againAfter: number): string =>
+        `void interruptWhenSignalled(process, () => interruptRun(${againAfter}), () => new Promise(() => setInterval(() => {}, 1000)));`;
+    /** What the spec waits for before it sends its SIGTERM: the pids of VS Code's stand-in and of its helper, once that one has printed it. */
+    const launcherReady = "vscode.stdout.once('data', (pid) => writeSync(1, `ready ${vscode.pid} ${String(pid).trim()}\\n`));";
+
     /** The code of the launcher's stand-in: the compiled module's, and the library's handlers as `innerRunTests` binds them. */
     const launcher = (vscode: string, againAfter: number, paths: string[]): string => [
         "const { spawn } = require('child_process');",
         "const { writeSync } = require('fs');",
         `const { interruptRun, interruptWhenSignalled, removedOnExit } = require(${JSON.stringify(resolve(root, 'out', 'test', 'brokenOutput.js'))});`,
         `const paths = ${JSON.stringify(paths)};`,
-        'removedOnExit(paths);', // as the second launch binds it, before its runTests
+        removes, // as the second launch binds it, before its runTests
         'let exitRequested = false;',
         // Its stdin is this stand-in's pipe, as VS Code's is the launcher's: it ends when this one is gone, and the stand-in with it
         `const vscode = spawn(process.execPath, ['-e', ${JSON.stringify(vscode)}], { stdio: ['pipe', 'pipe', 'ignore'] });`,
@@ -647,7 +678,7 @@ describe('a VS Code that does not close on the first SIGINT: SIGINT again, and t
         '  exitRequested = true;',
         "  vscode.kill('SIGINT');",
         '};',
-        "process.on('SIGINT', ctrlc1);",
+        gracefully,
         'vscode.on(\'close\', (code, signal) => {',
         '  writeSync(1, `Exit code: ${code ?? signal}\\n`);',
         "  process.removeListener('SIGINT', ctrlc1);", // as its `finally` does once the launch's promise has settled
@@ -657,8 +688,8 @@ describe('a VS Code that does not close on the first SIGINT: SIGINT again, and t
         '  }',
         '});',
         // The launch, never over by itself: its timer keeps the Node up, as the process of its VS Code keeps the launcher up
-        `void interruptWhenSignalled(process, () => interruptRun(${againAfter}), () => new Promise(() => setInterval(() => {}, 1000)));`,
-        "vscode.stdout.once('data', (pid) => writeSync(1, `ready ${vscode.pid} ${String(pid).trim()}\\n`));", // once all above is bound
+        wraps(againAfter),
+        launcherReady, // once all above is bound
     ].join('\n');
 
     interface Ended {
@@ -746,6 +777,21 @@ describe('a VS Code that does not close on the first SIGINT: SIGINT again, and t
             const bound = lines.indexOf(listens(closes));
             expect(bound, `closes ${closes}: the listener's line`).toBeGreaterThan(-1);
             expect(lines.indexOf(pidLine), `closes ${closes}: the pid's line, once the listener is bound`).toBeGreaterThan(bound);
+        }
+    });
+
+    it('the launcher\'s stand-in prints its ready once its listeners are bound', () => {
+        // The spec sends its SIGTERM once it reads `ready`, and a SIGTERM that lands before `interruptWhenSignalled` is bound is Node's default:
+        // the stand-in ends by it, as VS Code's did by its SIGINT above (BACKLOG INFRA-192). Its ready is written from a `data` callback, which
+        // runs on a later turn than the script's own lines: [executed 2026-12-03, macOS arm64, Node v24.18.0] with the line moved up to right
+        // after VS Code's stand-in is started, the rows below were green in three runs of the file. So this holds the order, by whole lines,
+        // against an edit that binds a listener later than the script's own turn or writes the ready from it. Of the listeners above, those of a
+        // signal and of the exit alone: `vscode.on('close', …)` answers no signal sent to this stand-in, and is left out.
+        const lines = launcher(vsCode(true), forcefulCloseMs, ['made']).split('\n');
+        const ready = lines.indexOf(launcherReady);
+        for (const line of [removes, gracefully, wraps(forcefulCloseMs)]) {
+            expect(lines.indexOf(line), line).toBeGreaterThan(-1);
+            expect(ready, `ready, once ${line} is bound`).toBeGreaterThan(lines.indexOf(line));
         }
     });
 
