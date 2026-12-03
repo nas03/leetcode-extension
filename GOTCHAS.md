@@ -693,3 +693,21 @@ written before that day — is this list.
   palette after a reach that did not get there: in the probe's flow that palette is what meets a leftover first. Since that item the notebook's
   reach presses an Escape after a wait that ran out and waits for the page to read closed (`reachNotebook`); one that comes up later than that
   read is left to the same palette. Not pressed with the extension; not measured on Linux or Windows, nor with a covered window.
+- A listener a unit spec puts on `process` for `unhandledRejection` silences vitest's own report of a rejection nothing handles, for as long
+  as it is on [executed 2026-12-03, macOS arm64, Node v24.18.0, vitest 5.1.2; two throwaway specs since removed from
+  `src/test/unit/pickProblem.test.ts`, the clock of the fake timers]: with no listener of the spec's, a promise rejected in a spec was no red
+  spec — the spec passed, `1 passed` — and ended the run red: `Unhandled Errors`, `Vitest caught 1 unhandled error during the test run.`,
+  `Unhandled Rejection` with the error, the line of its making and "The last test to run before this error was <the spec's title>", then
+  `Errors  1 error`, and the exit code 1. With a listener of the spec's on — `process.listeners('unhandledRejection')` read 2 —, the listener
+  had the rejection by the time `await vi.advanceTimersByTimeAsync(0)` resolved (0 right after `Promise.reject(…)`, 1 after), and the run named
+  the rejection no listener of a spec's heard alone: [read, the worker's listener, `listenForErrors` of
+  `node_modules/vitest/dist/chunks/init.dGO4K2C0.js`] `catchError` returns where `process.listeners(event).length > 1` — "if there is another
+  listener, assume that it's handled by user code" —. The `Logger` of the main process has a listener of its own, which ends the process
+  (`registerUnhandledRejection`) [read]. So a spec that hears rejections asserts what it heard and takes its listener off
+  (`src/test/unit/pickProblem.test.ts`, BACKLOG P2-367) — in the spec's `finally` and in the `afterEach` of its describe, which alone runs
+  where the spec never settles [read: a test's hooks run after its timeout; not run] —: left on, it keeps vitest from naming any rejection
+  nothing handles after it. Not measured: whether a listener left on outlives its file, and `uncaughtException` — which the same function
+  treats so [read: `catchError` serves both events]. A `console.log` of a
+  spec printed nothing in the run's output [executed, the first throwaway: two calls of it in a passing spec, under
+  `npm test -- <file> -t <title>`, about eight lines of output and neither of them; the cause not read] — a fact comes out of a spec through a
+  failing `expect`.

@@ -4040,6 +4040,19 @@ version: a human's at an unlocked desktop, or the integrator's, whose gate on `9
 focus; then one mutant, one run, as the Notes say, and the runs are named under P2-197b.
 **Attempts:** 0 — nothing was built.
 
+### [ ] INFRA-218 · No spec holds a unit spec's listener of `process` to coming off: left on, vitest names no rejection nothing handles after it `S`
+**Why:** Measured while building P2-367 (GOTCHAS.md, the bullet on a listener a unit spec puts on `unhandledRejection`): while a listener of the
+spec's is on, vitest's own reports no rejection nothing handles — its worker's returns where another listener stands —, where with none the
+spec stays green and the run ends red by that error alone. One spec puts one on today, the failure's of P2-367
+(`src/test/unit/pickProblem.test.ts`), and takes it off in a `finally` by its own hand. A listener left on — added without the `finally`, or
+one a refactor loses — would keep every rejection nothing handles after it out of the run's report, and nothing would say so. Not read: whether
+a listener left on outlives its file.
+**Done when:** a unit spec reads every file under `src/test/unit/` that calls `process.on` for `unhandledRejection` or `uncaughtException`, and
+is red unless each listener it binds by name is taken off by name — `process.off` or `removeListener` — in the same file, in the `finally` of a
+`try` and in an `afterEach`, which alone runs where the spec never settles; red for a listener never taken off, one taken off in neither, and
+one taken off under another name — said by a throwaway of each —; green on the tree's one.
+**Notes:** found by the lane core while building P2-367 and filed in its inbox; the files are every lane's, for the integrator to route.
+
 ### [ ] P2-428 · P2-377's skip takes a key that reaches no file after one arrived for the window's: on 1.74.0 no mutant of the focus in a diff's command turns a spec red `S`
 **Why:** From the review of P2-197b, by reading. The specs of the focus (P2-180's, P2-185's and the two of P2-197b, `src/test/suite/fetchAndInsert.test.ts`)
 skip themselves when the key typed after the problem reaches no file and VS Code then says the window has not the desktop's focus: P2-377 read that as a
@@ -7620,7 +7633,7 @@ undone at the review, the row clicked having to stay under the pointer. Found on
 match score once text is typed.
 About 494 raw lines over eight files for an `S` — `L` by its lines: the two specs' 351, BACKLOG's 55 —, past the ~400 by 94 (2026-12-03).
 
-### [ ] P2-367 · A `keepsProblemList()` that throws leaves the search un-awaited: it is read inside the search's `try` `S`
+### [x] P2-367 · A `keepsProblemList()` that throws leaves the search un-awaited: it is read inside the search's `try` `S`
 **Why:** Found in the review of P2-49. In the search's callback (`src/pickProblem.ts`) `crawler.keepsProblemList()` is called after
 `crawler.searchProblems(…)` and before `await answer`, inside the `try`: a method that throws lands in the `catch`, which shows its message as
 the row of a failed search, and the answer — asked for already — is awaited by nothing, so a rejection of it is one nothing handles. The
@@ -7630,6 +7643,31 @@ the older search's timer, and nothing runs between the callback and that line. B
 **Done when:** a crawler whose `keepsProblemList()` throws gets from the list what a crawler without the method gets — no row —, and the
 search's answer or failure reaches the list as before: the word is read in a `try` of its own or outside the search's; a unit spec for the
 answer and one for the failure.
+**Done:** this commit — the word is read in a `try` of its own (`waitsForProblemList`, `src/pickProblem.ts`): a crawler whose
+`keepsProblemList()` throws is one that says nothing of the list — no row —, and the search's answer or failure reaches the list as for a
+crawler without the method; a unit spec for the answer and one for the failure, each a table of the two crawlers (2026-12-03).
+**Notes (2026-12-03, the lane core — taken by the rule, the first `[ ]` of the core line in file order, P2-197c being `[!]`):**
+[executed, macOS arm64, Node v24.18.0, vitest 5.1.2] The specs ran first on the tree as it stood: each table's control row — a crawler without
+the method — green, its row of the crawler that throws red; the answer's at the rows after the keystroke, one row of a failed search with the
+method's message under it; the failure's at `unhandled`, the listener the spec puts on `process` having heard, by the time `settled()`
+resolved, the `LeetCodeError` its answer was rejected with. With the change the four are green. Two mutants, each restored from the index: the
+throw answered `true` — the answer's row red at the rows, `Awaiting LeetCode's catalogue` alone; the failure's passes under it, reading no row
+before the rejection —; the row of a failed search made of another message — both rows of the failure's red at it, `unhandled` green under it.
+Not changed — the loop's reading, to ratify: `keptProblemList()`, the favourites' word, is read by `showFavourites` with no promise on its
+way — from the list's callback a throw is one a listener of the list's throws to VS Code, and from the start of `pickProblem` one that rejects
+the command before its list opens —, so no answer is left un-awaited there, and a guard that made the favourites say nothing would hide it; not
+measured. Measured on the way, in GOTCHAS.md: while a spec's own listener of `unhandledRejection` is on, vitest names no rejection nothing
+handles — with none, the spec stays green and the run ends `Errors 1 error`, exit 1 —; so the failure's spec asserts what it heard and takes
+its listener off in `finally` and in `afterEach`, and INFRA-218 is filed, that no spec holds the unit specs' listeners to coming off. Gate on
+this tree: `npm run check` 3824 tests in 60 files, before the review and after its fixes; `npm run test:ext` on 1.149.0 368 passing, 3
+pending, then 1 passing, exit 0, with the change — and on the final tree 371 passing, none pending, then 1 passing, exit 0, the window having
+the desktop's focus by that reading; the baseline's were 369 passing, 2 pending: 371 specs each time, and no file of the suite changed. 167
+raw lines in six files for an `S`. Not run: the floor, the probe, CI, Linux, Windows.
+**Review:** loop-reviewer, foreground (5.5 min / 115.4k tokens / 34 tool uses; it ran `npm run check` itself, 3824 in 60, and the file's spec;
+no mutant, no extension run): APPROVE, no must-fix; five should-fix taken — GOTCHAS' `console.log` sentence said "two lines" of what were two
+calls; `uncaughtException` is the function's by reading, not a measurement; the failure's listener comes off in `afterEach` too, where a spec
+that never settles leaves its `finally` unrun, and INFRA-218's Done when asks for both; the third pending is named as the focus's; the
+favourites' word's two callers are named, with the decision not to guard it. Follow-ups: INFRA-218, filed before the review.
 
 ### [x] P2-368 · The row stands above some favourites under text its label holds — `list`, `download` —: a human decides whether it stays `S`
 **Why:** Found in the review of P2-49. The row is marked `alwaysShow`, so VS Code lists it whatever is typed; where it lists it under text

@@ -18,7 +18,7 @@ import { problemLanguage, unsupportedLanguageMessage } from './text/languages';
  * What the command needs of the crawler: the search, the fetch of a picked problem, the problem list it keeps for the rows of
  * the favourites (BACKLOG P2-122), and whether it keeps one — for the row that says a search waits for its download (BACKLOG
  * P2-49). The last two are optional: a crawler a test makes may lack them; the favourites are then listed as they were kept, and
- * the list says nothing of a wait for the problem list.
+ * the list says nothing of a wait for the problem list — as it does of a `keepsProblemList` that throws (`waitsForProblemList`, BACKLOG P2-367).
  */
 export type PickCrawler = Pick<LeetCodeCrawler, 'searchProblems' | 'fetchProblem'> & Partial<Pick<LeetCodeCrawler, 'keptProblemList' | 'keepsProblemList'>>;
 
@@ -161,6 +161,25 @@ function downloadingRow(): vscode.QuickPickItem {
     detail: "LeetCode's problem list is being downloaded, before the search can answer",
     alwaysShow: true,
   };
+}
+
+/**
+ * Whether the search asked waits for LeetCode's problem list (BACKLOG P2-49): the crawler's word, read as the search is asked. `current` says
+ * that it is the latest search — an older one's word would end the wait a newer search keeps. A crawler that says nothing of the list is
+ * answered `false`: one without `keepsProblemList`, and one whose method throws (BACKLOG P2-367). Read in a `try` of its own: thrown into
+ * the search's own `try`, it ended the search as a failed one — its message as the row of a failed search — and left the answer, asked for
+ * already, awaited by nothing, so a rejection of it was one nothing handled.
+ */
+function waitsForProblemList(crawler: PickCrawler, current: boolean): boolean {
+  if (!current || crawler.keepsProblemList === undefined) {
+    return false;
+  }
+  try {
+    return !crawler.keepsProblemList();
+  } catch {
+    // Said nothing of the list: as a crawler without the method
+    return false;
+  }
 }
 
 /**
@@ -348,11 +367,12 @@ export async function pickProblem(crawler: PickCrawler, deps: PickListDeps = {})
         // A search waits for LeetCode's problem list when the crawler keeps none: the list is downloaded before it can answer, by the
         // search as the first search of a day does or by a refresh the search shares. The list says so meanwhile (`downloadingRow`), from
         // here — read as the search is asked — until the answer
-        // (BACKLOG P2-49); a crawler that says nothing of the list gets no such row. The rows stay under it, as they do while any search
+        // (BACKLOG P2-49); a crawler that says nothing of the list gets no such row: one without the method, or one whose method throws
+        // (`waitsForProblemList`, BACKLOG P2-367). The rows stay under it, as they do while any search
         // waits (BACKLOG P2-86). Read anew at each search asked, and the rows made again when the answer changed: a row left by a search
         // whose answer was dropped for a newer one goes with that newer search. The rows made again are the same problems: the focus and the
         // scroll stay where they were, as the rows stay (BACKLOG P2-366)
-        const waits = search === latestSearch && crawler.keepsProblemList !== undefined && !crawler.keepsProblemList();
+        const waits = waitsForProblemList(crawler, search === latestSearch);
         if (waits !== waitingForList) {
           waitingForList = waits;
           showProblems(shown.problems, shown.alwaysShow, 'wait');

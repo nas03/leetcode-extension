@@ -173,6 +173,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- The list of `LeetCode: Fetch Problem` reads the crawler's word on LeetCode's problem list — asked as a search is, for the row that says the
+  search waits for the list's download — in a `try` of its own. A crawler whose `keepsProblemList()` threw showed the thrown message as the row
+  of a failed search, and left the search's answer awaited by nothing, so a rejection of it was one nothing handled. Such a crawler now gets
+  from the list what one without the method gets: no row, and the search's answer or failure reaches the list. Out of reach of the extension's
+  own crawler, whose method reads memory and the store, so no change to the extension's behaviour (BACKLOG P2-367).
 - The keybinding probe's notebook state is reached through Quick Open. Where Quick Open has not opened within its wait, the reach now presses
   an Escape after the key and waits for the page to read it closed before it gives the state up, so that no quick input is left up for the
   next attempt. Measured on
