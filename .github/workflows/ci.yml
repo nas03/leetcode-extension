@@ -66,7 +66,7 @@ jobs:
       # jobs restore the same entry; on a release's first run each downloads the build, and the first to finish saves it.
       - name: Restore the downloaded VS Code build
         id: restore
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: .vscode-test
           key: vscode-test-${{ runner.os }}-${{ steps.versions.outputs.stable }}
@@ -110,7 +110,7 @@ jobs:
       # not complete.
       - name: Save the downloaded VS Code build
         if: always() && !cancelled() && steps.restore.outputs.cache-hit != 'true' && steps.complete.outputs.complete == 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: .vscode-test
           key: vscode-test-${{ runner.os }}-${{ steps.versions.outputs.stable }}
@@ -148,7 +148,7 @@ jobs:
       # version the extension supports, downloaded once and restored by every run after it. The other jobs name the newest release.
       - name: Restore the downloaded VS Code build
         id: restore
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: .vscode-test
           key: vscode-test-${{ runner.os }}-${{ steps.versions.outputs.floor }}
@@ -176,7 +176,7 @@ jobs:
 
       - name: Save the downloaded VS Code build
         if: always() && !cancelled() && steps.restore.outputs.cache-hit != 'true' && steps.complete.outputs.complete == 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: .vscode-test
           key: vscode-test-${{ runner.os }}-${{ steps.versions.outputs.floor }}
@@ -216,7 +216,7 @@ jobs:
       # build is of no use on Ubuntu, nor theirs on Windows.
       - name: Restore the downloaded VS Code build
         id: restore
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: .vscode-test
           key: vscode-test-${{ runner.os }}-${{ steps.versions.outputs.stable }}
@@ -247,7 +247,7 @@ jobs:
 
       - name: Save the downloaded VS Code build
         if: always() && !cancelled() && steps.restore.outputs.cache-hit != 'true' && steps.complete.outputs.complete == 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: .vscode-test
           key: vscode-test-${{ runner.os }}-${{ steps.versions.outputs.stable }}
