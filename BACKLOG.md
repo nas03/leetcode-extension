@@ -10837,7 +10837,7 @@ lane's line of `scripts/lanes.conf`. A profile whose files `Code.exe`'s helpers 
 names it at the exit instead of throwing (INFRA-146) — read what the run prints.
 **Decision (human, 2026-12-03):** set aside — the user has no Windows machine. No Windows run of the launcher's interrupt is made; closed unmeasured. CI's `windows` job still runs the suite on every push, and a failure there reopens it.
 
-### [ ] INFRA-150 · The keybinding probe piped into `head` ends of EPIPE and leaves its profile `S`
+### [!] INFRA-150 · The keybinding probe piped into `head` ends of EPIPE and leaves its profile `S`
 **Why:** INFRA-146's fourth part, seen: [executed 2026-12-02, macOS arm64, Node v24.22.3] `node scripts/test/keybinding.test.js
 2>&1 | head -3` — `head` left at 5.5 s, and the probe ended at 7.6 s; `ps` found no process of its profile (its handler of `exit`
 sends each instance SIGTERM), and the profile `vsc-kb-*` stayed in the temporary folder. The cause [executed, a Node of its own]: a
@@ -10876,6 +10876,11 @@ is left behind either way.
 process, records it here and marks the item `[x]`.
 **Attempts:** 0 (the build is this commit's; nothing is parked)
 **Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** build it: a failed write of the probe's stdout or stderr is an interrupt, with its unit specs; the `ps` reading of "no process left" is the integrator's after the build lands (its shell may run `ps`). Ready.
+**Status (lane tooling, 2026-12-03, INFRA-159's commit):** `[!]` again, the Decision above standing: the build it asks for was in the tree
+before it — `**Done:**` above is the build's, and `endWhenOutputFails` is in the script with its four specs —, so nothing is left to a
+lane. What is left is the `ps` reading, the integrator's, and `ps` is in no allowlist of the loop; the lane's rule of file order took the
+item as Ready before INFRA-159 and found nothing to build, and left it so for the next lane's session. **Blocked:** as above — unblocked
+when the integrator's `ps` is recorded here and the item is marked `[x]`. **Attempts:** 0.
 
 ### [x] INFRA-151 · A window that asks before it closes: does the interrupt hold the launcher, and is a second emit due? `S`
 **Why:** INFRA-146's second part closed on "a stall was not seen", and its one run built to provoke a stall did not reach its state:
@@ -10912,7 +10917,7 @@ Review: loop-reviewer, foreground: APPROVE, no must-fix; six should-fix, all tak
 says the Done when's own state was not reached, "no prompt shown" marked as read from the exit and not seen, the floor's run named
 as the signal alone, the library's message of the quit run, INFRA-146's wording. Its follow-up is INFRA-159.
 
-### [ ] INFRA-159 · A VS Code whose main process does not take SIGINT: is the launcher held, and is a second emit due? `S`
+### [x] INFRA-159 · A VS Code whose main process does not take SIGINT: is the launcher held, and is a second emit due? `M`
 **Why:** INFRA-146's second part, what INFRA-151 left. The interrupt of a failed output emits SIGINT once (`interruptRun`,
 `src/test/brokenOutput.ts`), and the library's `killTree` runs on a second alone. A window with a dirty file does not hold the
 launcher (INFRA-151); a main process that hangs, or is stopped, would — read, not run: the signal is not taken, VS Code does not
@@ -10929,6 +10934,67 @@ closes it. The deadline's value is that build's to decide; 1.0 to 1.6 s is what 
 **Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** the run is the integrator's: its shell may run `ps` and `kill -STOP`. It stays `[!]` until the integrator records the run here; nothing for a lane to build.
 **Run (integrator, 2026-12-03) [executed, macOS arm64, VS Code 1.149.0, `autonomy` @ `a04ef10` in a throwaway worktree]:** the launcher (`node out/test/runTest.js`) started under a Python driver whose pipe was its stdout and stderr; 12.5 s in, the main process of its VS Code (the one of its profile's eight with no `--type=`, named by `ps`) was given `SIGSTOP`, and the pipe closed. The launcher was still running 90 s later, and all eight processes of the profile were left (the main one in state `T`). After `SIGCONT` and two `SIGINT`s to the launcher, the eight ended and the launcher exited 1 within 6 s — but the profile folder `vscode-test-*` under the temporary folder was left behind. So the read was right: a main process that does not take the signal holds the launcher indefinitely.
 **Decision (integrator, 2026-12-03, on the run):** build the second emit: `interruptRun` emits SIGINT a second time after a deadline (the build picks it, above VS Code's 1.0 to 1.6 s), so the library's `killTree` runs, with a spec of `src/test/unit/brokenOutput.test.ts`; and the profile folder left by such an end is looked at (removed, or named in the message). The integrator repeats the run above once it lands. Ready, for the tooling lane.
+**Done:** this commit — built as decided. `interruptRun` (`src/test/brokenOutput.ts`) emits SIGINT again `forcefulCloseMs` after its
+interrupt where the launcher still runs, and says so on stderr; 5 s, three times the longest close measured on the first signal (1.6 s,
+INFRA-146). It is a second Ctrl+C: the library's `ctrlc2` runs `killTree` with 9, and once VS Code has closed the launcher's status is 1,
+as after the first. Emitted once: a third would find the library's second handler gone, which removes itself. Where nothing listens by
+then, the launcher ends with status 1, as at the first. The timer is `unref`'s: it keeps no process up by itself. A second SIGTERM or
+SIGHUP while VS Code closes is still the library's forceful close at once (INFRA-162). `interruptRun` takes the launcher's time where what
+it is given is none: it is handed on as a callback, and a listener of a signal is called with the signal's name. Specs in
+`src/test/unit/brokenOutput.test.ts`: nine new, and the two older ones of its first group under a fake clock now — a real timer would run
+in the spec's own process —, saying besides that no second signal is due where nothing listened at the first. Under that clock: the two
+signals at the stated time and once, with the line on stderr; after the time it is given; the launcher's time where what it is given is
+none (the review's); the launcher ended with 1 where nothing listens by then; the time above the close measured. In a Node of the spec's
+own — the compiled module, the library's two handlers as its `innerRunTests` binds them, a Node with a helper for VS Code, each ended by
+its stdin's end where the one that started it is gone, the library's own `killTree.sh` —: a VS Code that takes no notice is asked again
+once the time is past and its tree is killed, the launcher ending by itself with status 1 and what its exit removes gone, with the
+control the integrator's run (the second not due for long: the launcher is held, and a watchdog, counted from the signal, ends it); a
+VS Code that closes on the first is asked nothing more; the timer alone keeps no launcher up; and what the second stands on, read in the
+library's source. Red before the build, the spec as it stood then against the source as it stood: 4. [executed 2026-12-03, macOS, Node
+v24.22.3] Eight mutants on the final spec, each restored by `git restore` in the command that ran the file: no second signal (5 red, the
+four of the clock and the Node's; 4 on the spec before the review's row); the timer not `unref`'s (1); one that arms itself again (2); a
+second that ends nothing where nothing listens (1); nothing said on stderr (4, and 3 before that row); a timer after the exit path (1);
+the time at 1.6 s (1); no guard on the time (1, the review's).
+[executed 2026-12-03, macOS arm64, VS Code 1.149.0, a throwaway under vitest since removed: the compiled module around the library's
+own `runTests`, both launches as `src/test/runTest.ts` makes them, each in a profile of the throwaway's own; the real VS Code started
+through a wrapper that named its main process — `$$`, then `exec` —, which the throwaway stopped with SIGSTOP, as `ps` is not the
+loop's; then SIGTERM to the launcher, for with the main process stopped nothing is written that could fail] (A) The first launch, the
+suite 3 s under way: `Closing VS Code gracefully. Press Ctrl+C to force close.`, this module's line on stderr 5.0 s on, `Closing VS Code
+forcefully.`, `Exit code: SIGKILL`; the launcher status 1 5.16 s after the signal, the main process gone. Twice, 5165 and 5163 ms. (B)
+The second launch, its main process stopped 600 ms after it started, before its suite's end: the same three lines, status 1 at 5077 ms;
+that launch's folder and its profile gone, the first launch's profile kept, as every run keeps it. (C) The second launch, its main
+process stopped at its birth: it died of the first SIGINT — `Exit code: SIGINT`, status 1 in 4 ms —, no handler being installed yet: no
+stall. Left by the forceful close, VS Code's own: five `vscode-git-*.sock` in the temporary folder after (A) and (B), none after the
+graceful run between them; and each of the three starts left a folder `vscode-ah-*` there (INFRA-181). The profile folder of the
+integrator's run, `vscode-test-*`, is the first launch's (`profileDir`, kept after every run for the next): left because that run's was a
+throwaway worktree's. Neither removed nor named: it is no leftover of the interrupt. Not read: the helpers of a killed VS Code (`ps`; the
+library's script kills each child first), the launcher's output closed as the integrator had it, Linux, Windows and VS Code 1.74.0. Gate
+on the committed tree: check 3615 in 55; ext on 1.149.0 342 passing, 4 pending, then 1 passing, exit 0; the floor on 1.74.0 343 passing,
+3 pending, then 1 passing, exit 0.
+Not built, and not filed: a real Ctrl+C with the main process stopped holds the launcher still — the library's own road, on which it says
+to press again —; the timer is not cancelled when the launch it was for ends, harmless while the library ends the launcher on every path
+a listener was on, which the last spec pins; a launch in the profile of one killed before it — the two (A) were each in a profile of
+their own. Not measured: the close on Linux, where one slower than 5 s is killed, not asked, with the same status.
+472 raw lines for an `M`, past its ~300 and at rule 8's ~400: the stand-ins, this record and CLAUDE.md's rows, said here for a human.
+**Review:** loop-reviewer, in the foreground, 2026-12-03 (12.9 min, 139.2k tokens, 36 tool uses; it ran the file's spec four times and
+`npm run check`, no mutant and no extension run): APPROVE, no must-fix. Four should-fix, all taken: the control's watchdog counted from
+the signal, and each stand-in ended by its stdin's end where the one that started it is gone — a run cut off before its ready line left
+two Nodes behind; the count of the specs, nine new and two rewritten, where the record said eight; CLAUDE.md's "a second signal" of
+INFRA-152's clause, which is a SIGTERM or SIGHUP; the size, said here. Of its follow-ups one was built in the same commit, the guard on
+the time — were `interruptRun` bound as a listener of a signal, a timer asked for the signal's name would not wait —, with its row and
+its mutant; INFRA-162 got a note on reading what is left without `ps`, and INFRA-181 the sockets of a killed instance. No second pass:
+the fixes are the session's own, with the mutants above run again on the final spec.
+
+### [ ] INFRA-181 · Each VS Code the extension tests start leaves a folder `vscode-ah-*` in the temporary folder `S`
+**Why:** Found doing INFRA-159: [executed 2026-12-03, macOS arm64, VS Code 1.149.0, the throwaway of its record, the temporary folder listed
+before and after] three starts of VS Code, two killed and one closed by itself, left three folders `vscode-ah-<12 hex>`; 1066 stood before.
+None of the launcher's names (`vscode-test-*`, `vscode-ws-*`, `leetcode-ws-*`): the agent host's, by its name, which the log of each
+launch shows starting (`AgentHostStarter`, `agent-host-copilotcli`). Not read: what is in them, and whether a VS Code of the user's own
+leaves them as well. Of a killed instance alone VS Code left sockets too, `vscode-git-*.sock`, five after two (INFRA-159's record).
+**Done when:** what starts the agent host in the test host's window is read, and whether the launcher can keep it from starting — an
+argument, or a setting of the profile it hands VS Code —; if so, it does, with a spec; if not, the item is closed as VS Code's own, with a
+line for a human on the folders standing.
+**Notes:** Filed beside INFRA-159 by the tooling lane, which has no inbox; the integrator routes it.
 
 ### [x] INFRA-152 · SIGTERM or SIGHUP to the launcher ends it and leaves its VS Code: the library answers SIGINT alone `S`
 **Why:** Review of INFRA-146. The launcher handles SIGINT alone: `innerRunTests` binds `ctrlc1` for it, and `interruptRun`
@@ -11064,6 +11130,10 @@ INFRA-152's session: leave it at 1.
 library prints, what is left and the launcher's status are recorded here and in CLAUDE.md's row of `npm run test:ext`.
 **Notes:** Filed beside INFRA-157 by the tooling lane, which has no inbox; the integrator routes it. SIGHUP on Windows, where a console's
 closing generates it and the new listener runs [read, not run], is the Windows job's to read once it runs the suite (INFRA-128).
+**Notes (INFRA-159's session, 2026-12-03):** the forceful close has run with the real VS Code since, by the second SIGINT of INFRA-159
+(its record: `Closing VS Code forcefully.`, `Exit code: SIGKILL`, status 1, the second launch's folder and profile gone). What is left
+can be read without `ps`: a wrapper for the executable — `echo $$`, then `exec` — names the main process, and `process.kill(pid, 0)`
+says whether it lives; the helpers alone need `ps`.
 
 ### [x] INFRA-11 · Dependabot: the ignore rules are tied to nothing (its two reference questions went to INFRA-147) `S`
 **Why:** Review of P2-6, left out of it. (1) `pinned` in `src/test/unit/dependabot.test.ts` is a table of its own: nothing

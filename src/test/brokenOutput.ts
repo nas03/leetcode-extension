@@ -36,17 +36,48 @@ export function endRunWhenOutputFails(streams: Output[], interrupt: () => void):
 }
 
 /**
+ * ms the launcher gives VS Code to close after its interrupt, before it asks for the forceful close (INFRA-159): three times the
+ * longest close measured on the first signal — [executed 2026-12-02, macOS, VS Code 1.149.0, seven runs: 1.1 to 1.6 s; 1.74.0, one
+ * run: 1.0 s] INFRA-146 —, so that none only slower is cut short. A main process that does not take the signal holds the launcher
+ * for ever: [executed 2026-12-03, macOS arm64, VS Code 1.149.0, the integrator's run, the record of INFRA-159] stopped, with the
+ * launcher's output closed, it ran 90 s on, VS Code's eight processes with it. With the second signal: [executed the same day, a
+ * throwaway around the library's own runTests, the real VS Code's main process stopped] the launcher ended 5.16 s after the
+ * interrupt, with status 1, the tree of VS Code killed.
+ */
+export const forcefulCloseMs = 5_000;
+
+/**
  * Interrupts the run as Ctrl+C would. While runTests has VS Code running it listens for SIGINT [read: @vscode/test-electron
- * 2.x, `innerRunTests`]: its handler sends SIGINT to that VS Code, and once it has closed, the launcher exits with status 1. So
+ * 3.1.0, `innerRunTests`]: its handler sends SIGINT to that VS Code, and once it has closed, the launcher exits with status 1. So
  * does the download's handler (`downloadVSCode`), which removes what it staged. With no listener no VS Code runs, and the
  * launcher exits with status 1 at once: nobody reads what it would print.
+ *
+ * SIGINT is emitted again `againAfterMs` later where the launcher still runs then, VS Code not having closed (INFRA-159): a second
+ * Ctrl+C, which the library's second handler answers by killing the tree of its VS Code, and the status is 1 as after the first;
+ * where nothing listens by then, the launcher ends with status 1 as at the first. A launcher whose VS Code closed in time has
+ * exited before — the library's `process.exit(1)` once it has handled a SIGINT and VS Code has closed —, and the timer keeps no
+ * process up by itself. What it has to say goes to stderr: the failed stdout may be what brought the interrupt about. The time is
+ * the launcher's where what is given is none — this is handed on as a callback, and a listener of a signal is called with the
+ * signal's name, which is no number.
  */
-export function interruptRun(): void {
-    if (process.listenerCount('SIGINT') > 0) {
-        process.emit('SIGINT', 'SIGINT');
-    } else {
-        process.exit(1);
+export function interruptRun(againAfterMs = forcefulCloseMs): void {
+    const after = againAfterMs > 0 ? againAfterMs : forcefulCloseMs;
+    if (emitInterrupt()) {
+        setTimeout(() => {
+            console.error(`[test:ext] VS Code has not closed ${after} ms after the interrupt: SIGINT again, the forceful close`);
+            emitInterrupt();
+        }, after).unref();
     }
+}
+
+/** A SIGINT emitted in this process, as Ctrl+C reaches the library's handler; false where nothing listens, whereupon the launcher ends with status 1. */
+function emitInterrupt(): boolean {
+    if (process.listenerCount('SIGINT') === 0) {
+        process.exit(1);
+        return false;
+    }
+    process.emit('SIGINT', 'SIGINT');
+    return true;
 }
 
 /**
