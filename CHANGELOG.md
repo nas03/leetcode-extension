@@ -140,6 +140,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   folder complete while the other was still extracting into it. The library is now asked for the cache itself only where the cache holds
   that install complete; runs that start together on one build download it each. Measured on macOS with the library's own download of
   1.74.0, two started together into an empty cache (BACKLOG INFRA-20a). No change to the extension's behaviour.
+- The Gotchas of `CLAUDE.md` — what was measured in VS Code, in its API and in the repository's tools, each with how it was read — are a file of
+  their own, `GOTCHAS.md`, which `CLAUDE.md` loads through an import under its "Gotchas" heading. The list is moved bullet for bullet; a unit
+  spec holds the import to a file that is there and the heading to the pointer alone (BACKLOG P2-38). No change to the extension's behaviour.
 - The unit spec that lists every number the README states with a unit runs a reader's spec itself when the runner has not run it
   before: run alone by its title, under `.only`, in a shuffled order or with a reader's spec declared after it, it was red on every
   number it lists, each with its reader named. A reader with no spec in the file is named. No change to the extension's behaviour

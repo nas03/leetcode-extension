@@ -44,6 +44,8 @@ package-lock.json
 # Development-only: autonomous-loop tooling, docs and test/lint configs never ship.
 CLAUDE.md
 **/CLAUDE.md
+GOTCHAS.md
+**/GOTCHAS.md
 BACKLOG.md
 **/BACKLOG.md
 HANDOFF.md

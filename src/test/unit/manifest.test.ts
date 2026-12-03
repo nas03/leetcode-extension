@@ -295,6 +295,7 @@ describe('.vscodeignore', () => {
             'scripts/**',
             'handoff/**',
             'CLAUDE.md',
+            'GOTCHAS.md',
             'BACKLOG.md',
             'vitest.config.mts',
             'eslint.config.mjs'
