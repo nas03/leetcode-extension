@@ -4,7 +4,7 @@
 
 ## What this is
 
-A VS Code extension (`leetcode-problem-fetcher`, publisher `nas03`, v1.0.4). Command
+A VS Code extension (`leetcode-problem-fetcher`, publisher `nas03`; its version is `package.json`'s). Command
 `leetcode.fetchProblem` opens a QuickPick, searches LeetCode's public GraphQL API
 (`POST https://leetcode.com/graphql/`, no auth), and inserts the problem description as a Python
 docstring plus the python3 starter code into the active editor — or, by the setting `leetcode.language` (under `auto`: the
@@ -947,6 +947,7 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   `autonomy` behind `npm run check` + `npm run test:ext`. `scripts/lanes.sh status` shows open,
   blocked and unassigned items. In lane mode `/iterate` sees `LOOP_ITEMS` / `LOOP_LANE`.
 - Reviewer subagent: `.claude/agents/loop-reviewer.md`.
+- The records of Done items are history and stay as written: a pointer to an item a later split renamed is not rewritten (P2-78).
 - Backlog format: `### [ ] P0-3 · Title \`S\`` + **Why:** / **Done when:** / **Notes:** /
   **Attempts:**. Status `[ ]` Ready · `[~]` In progress · `[x]` Done · `[!]` Blocked.
   Sizes `S` ≤ ~100 lines, `M` ≤ ~300, `L` must be split.

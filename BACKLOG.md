@@ -5299,7 +5299,7 @@ folded two into one and named a fifth that was the loop's and the pinned spec's;
 follow-ups, both taken as wording. None returned APPROVE: the third's fixes were not read again, and were held to this record by hand.
 Follow-ups: P2-376 (a human's decision on the focus), P2-377.
 
-### [!] P2-376 · A prefix typed away leaves the focus on the first row — as after every keystroke, by VS Code: does the command give it back? `S`
+### [x] P2-376 · A prefix typed away leaves the focus on the first row — as after every keystroke, by VS Code: does the command give it back? `S`
 **Why:** P2-340's reading. With the focus on the second of two rows, `m: ` typed away leaves the focus on the first, and Enter fetches that one.
 It is VS Code's doing at every value change — also where the command redraws nothing —, and done before `onDidChangeValue` reaches the command:
 what `activeItems` holds there is the first row already. So the star's way (the focused row read before the rows are set and given back after)
@@ -5319,6 +5319,7 @@ command's first.
 **Blocked:** a human's decision — the loop recommends as now; unblocked when a human decides, as P2-296's was (2026-12-02: taken as this lane's
 first item by file order once `scripts/lanes.conf`'s search line held it, and left to the human: nothing here is the loop's to build).
 **Attempts:** 0
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** as now, the loop's recommendation: VS Code puts the focus on the first row at every value change, and the command does not give it back. Closed with this record.
 
 ### [x] P2-377 · Two specs that need the desktop's focus failed once each in P2-340's runs under probes, read whole with their titles `S`
 **Why:** P2-289 asks that a later run read whole be filed with its title. [executed 2026-12-02, macOS arm64, lane search; each while P2-340's
@@ -6544,7 +6545,7 @@ the problems 1 to 100 and 601 to 900.
 P2-306 below, with the space typed away. (b) That 0124 and 0508 are the first two of LeetCode's list for `tree sum`: as known, and
 held over the spec's catalogue alone. 234 raw lines over ten files, 125 of them specs.
 
-### [!] P2-306 · The search and VS Code's own filter disagree about a space: `twosum` lists nothing, and `str str` a row the list hides `S`
+### [x] P2-306 · The search and VS Code's own filter disagree about a space: `twosum` lists nothing, and `str str` a row the list hides `S`
 **Why:** Found in the review of P2-56. Since P2-56 a title is matched by the words typed, and a space typed is where one word ends.
 Typed without it — `twosum` — the text is one word that no title holds, and the search lists nothing, although VS Code's filter,
 matching characters one by one, would show `0001. Two Sum` [read from its rule; not run]. The other way round, `str str` — words
@@ -6588,8 +6589,9 @@ this is unblocked.
 **Blocked:** a human's decision — the loop recommends "it does not", the item closing as now; unblocked when a human decides, having run or read
 what LeetCode's search makes of `twosum`.
 **Attempts:** 0
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** it does not — as now, the loop's recommendation: a title is not matched with the typed spaces done away with. Closed with this record.
 
-### [!] P2-399 · A space typed where the line has none, or two of them: the search lists its rows and VS Code's own list shows none `S`
+### [ ] P2-399 · A space typed where the line has none, or two of them: the search lists its rows and VS Code's own list shows none `S`
 **Why:** P2-306's measurements of 2026-12-03 (VS Code 1.149.0, through the command on VS Code's own QuickPick). The search matches by words, the
 whitespace typed collapsed, and each typed word may end where the title has a hyphen — `n queens` finds `N-Queens` by "n" and by "queens" (P2-56).
 As five readings have VS Code's filter, unread in its source, a space typed matches a space of the line, one for one. So `two  sum` has the
@@ -6608,6 +6610,7 @@ Not measured: how a tab typed between two words is filtered; how often a user ty
 **Blocked:** a human's decision — the loop recommends (b); unblocked when a human decides. Filed blocked: nothing in it is the loop's to build
 before that.
 **Attempts:** 0
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** (b): as now, and README says that two spaces, or a space where the title has none, show nothing; built with specs on VS Code's own QuickPick for `two  sum`, `n queens` and `str str`, README's sentence with it. Ready.
 
 ### [x] P2-307 · An id that is not a number — `LCP 06` — is searched for in the titles and finds nothing `S`
 **Why:** Found in the review of P2-56. `parseSearchQuery` (`src/search/query.ts`) reads leading digits alone as a number (its spec
@@ -6875,7 +6878,7 @@ the older search's timer, and nothing runs between the callback and that line. B
 search's answer or failure reaches the list as before: the word is read in a `try` of its own or outside the search's; a unit spec for the
 answer and one for the failure.
 
-### [!] P2-368 · The row stands above some favourites under text its label holds — `list`, `download` —: a human decides whether it stays `S`
+### [ ] P2-368 · The row stands above some favourites under text its label holds — `list`, `download` —: a human decides whether it stays `S`
 **Why:** Found in the review of P2-49. The row is marked `alwaysShow`, so VS Code lists it whatever is typed; where it lists it under text
 that its own label matches is measured by nothing: P2-49b's suite spec typed `pasc`, which is in no line of the row, and found the row under
 the favourite. With `problem` typed, and a favourite whose line holds the word too, VS Code may sort the row first. The command sets the
@@ -6923,8 +6926,9 @@ it is, and the doc comment of `downloadingRow` (`src/pickProblem.ts`), which tel
 **Blocked:** a human's decision — the loop recommends the label's rewording, or P2-410's `sortByLabel`; unblocked when a human decides.
 **Attempts:** 0
 About 159 raw lines over four files for an `S` — the spec's 92, BACKLOG's 54, `src/pickProblem.ts`'s comment 8, CLAUDE.md's 5 (2026-12-03).
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** the label is reworded so that it holds no word a search is likely to type (not `list`, `problem`, `download`); the suite spec of the Done when holds the order with the new label. Built with P2-369. Ready.
 
-### [!] P2-369 · The row's detail says "the first search of the day" where a refresh with nothing kept, or a list gone stale, is what waits `S`
+### [ ] P2-369 · The row's detail says "the first search of the day" where a refresh with nothing kept, or a list gone stale, is what waits `S`
 **Why:** Found in the review of P2-49. The detail of the row (`downloadingRow`, `src/pickProblem.ts`) is `The first search of the day
 downloads it, before the search can answer`. A search waits for a download too while `LeetCode: Refresh Problem List` downloads into a crawler
 that kept nothing, and after a list went stale while the list was open; in the first of those it is the refresh that downloads, not the
@@ -6962,6 +6966,7 @@ About 156 raw lines over four files for an `S` — the spec's 97, BACKLOG's 32, 
 Review (loop-reviewer, foreground: 8.1 min): APPROVE, no must-fix; three should-fix taken — a comment of the spec fused with its helper's, the
 lines that go stale under "it stands as it is", and a CHANGELOG bullet that follows from the new wording —, one optional not (the suite's
 comment over its constant names the first case alone); the mutants it read, not having one to run with: their counts are the runs' above.
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** the Done when's wording for the detail — `LeetCode's problem list is being downloaded, before the search can answer` —, the row's constants in both `pickProblem.test.ts` following; built with P2-368. Ready.
 
 ### [ ] P2-410 · VS Code lists the rows by its own match score once text is typed: the favourites come neither first nor in the search's order `S`
 **Why:** Found in the measurement of P2-366. [executed 2026-12-03, macOS arm64, VS Code 1.149.0, a QuickPick of VS Code's own with no command,
@@ -8223,7 +8228,7 @@ then makes README's "Keyboard Shortcut" and the row of the probe in CLAUDE.md sa
 records in the Why's last sentence are reconciled with the same reading. The loop's reading, to ratify: the integrator's reading of a
 run stands for the human's, as INFRA-128's block has it. **Attempts:** 0 — nothing was built: the blocker is a human's reading.
 
-### [!] INFRA-119 · CLAUDE.md's "What this is" names the extension "v1.0.4": `package.json` has said 1.0.5 since the release, and nothing holds the line to the manifest `S`
+### [x] INFRA-119 · CLAUDE.md's "What this is" names the extension "v1.0.4": `package.json` has said 1.0.5 since the release, and nothing holds the line to the manifest `S`
 **Why:** The review of INFRA-69. CLAUDE.md's first paragraph names "v1.0.4", as it did through the loop; the release of 1.0.5 (`27cf6ed`, 2026-12-02)
 changed `package.json` and `CHANGELOG.md` alone. No spec reads the line and no item owned it [read, not run, 2026-12-02: `git grep -n -E "v1\.0\.[0-9]"
 -- CLAUDE.md` gives line 7 alone, and `package.json:5` is 1.0.5]. A line that names the version goes stale at every release, and a release is a
@@ -8242,6 +8247,7 @@ alone (no version in it, `package.json` named), as the first road's spec would h
 that names the version goes stale at every release, and under the first road the gate is red from each release until CLAUDE.md's line
 follows it — a release being the human's, that red would be the loop's to clear. **Attempts:** 0 — nothing was built: the blocker is a
 human's decision.
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** the line names no version and points to `package.json` for it; done by the integrator in the same commit. "Up to 1.0.4" in Gotchas stays, as history.
 
 ### [x] INFRA-117 · The README states the waits of a retry in words — "after half a second to a second, then after one to two seconds" — and how many retries there are, "twice at most", "three answers": no reader reads them `S`
 **Why:** The review of INFRA-70. README's Settings say of a request that fails for a cause that may pass that it "is sent again, twice at most:
@@ -8371,7 +8377,7 @@ strips the two itself, and the item's "skipped, not green" is met by the simulat
 (loop-reviewer): APPROVE, the deviation judged right; should-fix taken (the control's own 10 s, the specs' 30 s, the run with the variable
 recorded, the guard against a folder with a `__pycache__`) (2026-12-02)
 
-### [!] INFRA-74 · Debug Examples is said to leave no `__pycache__` folder beside the solution on the strength of the shared script: no run under a real debugger holds it `S`
+### [ ] INFRA-74 · Debug Examples is said to leave no `__pycache__` folder beside the solution on the strength of the shared script: no run under a real debugger holds it `S`
 **Why:** The review of INFRA-72: the bullet under "Fixed" in CHANGELOG and a clause of CLAUDE.md's Layout say it of both commands; it was measured
 for Run Examples alone, whose suite starts a real `python3` — `debugExamples.test.ts` fakes `startDebugging`. Read, not run: debugpy runs the
 same script, and `debugConfiguration` gives the interpreter no flag and no variable but `PYTHONIOENCODING`.
@@ -8401,6 +8407,7 @@ CLAUDE.md's clause say what ran. (b) The record says why none can run here, CLAU
 beside which a plain import writes bytecode, and writes here what the folder held after: the record and the clause say that run. The loop's
 road, to decide: (b), and the by-hand run with it where the human has the Python extension — a word of what the folder held makes the clause
 a measurement, not a reading. **Attempts:** 0 — nothing was built: the blocker is a human's decision and a network outside the loop's.
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** the second way: the record says why no real debugpy session runs here — the Python extension is not in the suite's profile, and debugpy is not fetched (rule 9) —, and the two places say "the same script" where they name both commands. Ready.
 
 ### [x] INFRA-75 · README's "nothing is written into your project" against an interpreter whose start-up writes into the project: a virtual environment kept inside it `S`
 **Why:** The review of INFRA-72. The runner sets `sys.dont_write_bytecode` in `load()`, after the interpreter's start-up and the script's own
@@ -10827,7 +10834,7 @@ by Ctrl+C, leave no process of the test's profiles and not the second launch's f
 lane's line of `scripts/lanes.conf`. A profile whose files `Code.exe`'s helpers still hold is where a removal fails: `removedOnExit`
 names it at the exit instead of throwing (INFRA-146) — read what the run prints.
 
-### [!] INFRA-150 · The keybinding probe piped into `head` ends of EPIPE and leaves its profile `S`
+### [ ] INFRA-150 · The keybinding probe piped into `head` ends of EPIPE and leaves its profile `S`
 **Why:** INFRA-146's fourth part, seen: [executed 2026-12-02, macOS arm64, Node v24.22.3] `node scripts/test/keybinding.test.js
 2>&1 | head -3` — `head` left at 5.5 s, and the probe ended at 7.6 s; `ps` found no process of its profile (its handler of `exit`
 sends each instance SIGTERM), and the profile `vsc-kb-*` stayed in the temporary folder. The cause [executed, a Node of its own]: a
@@ -10865,6 +10872,7 @@ is left behind either way.
 `node scripts/test/keybinding.test.js 2>&1 | head -3`, then `ps -ax -o pid,command | grep -- "--user-data-dir=.*vsc-kb-"`, finds no
 process, records it here and marks the item `[x]`.
 **Attempts:** 0 (the build is this commit's; nothing is parked)
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** build it: a failed write of the probe's stdout or stderr is an interrupt, with its unit specs; the `ps` reading of "no process left" is the integrator's after the build lands (its shell may run `ps`). Ready.
 
 ### [x] INFRA-151 · A window that asks before it closes: does the interrupt hold the launcher, and is a second emit due? `S`
 **Why:** INFRA-146's second part closed on "a stall was not seen", and its one run built to provoke a stall did not reach its state:
@@ -10915,6 +10923,7 @@ closes the item.
 **Attempts:** 0
 **Notes:** Filed by the tooling lane, which has no inbox: the integrator lists it in that lane's line of `scripts/lanes.conf`, or
 closes it. The deadline's value is that build's to decide; 1.0 to 1.6 s is what VS Code took when it closed (INFRA-146, INFRA-151).
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** the run is the integrator's: its shell may run `ps` and `kill -STOP`. It stays `[!]` until the integrator records the run here; nothing for a lane to build.
 
 ### [x] INFRA-152 · SIGTERM or SIGHUP to the launcher ends it and leaves its VS Code: the library answers SIGINT alone `S`
 **Why:** Review of INFRA-146. The launcher handles SIGINT alone: `innerRunTests` binds `ctrlc1` for it, and `interruptRun`
@@ -12891,7 +12900,7 @@ times, which a prefix as short as possible fails too, where a row of twice passe
 JSDoc's "the last `problems/`" made "the last one with text after it", with a row. Its follow-up taken too: the two examples' bullet links
 to "Show Hints" by an anchor, as the README links to its Settings.
 
-### [!] P2-78 · The record of P1-10e still names P1-10f for the command, which a second split made P1-10h `S`
+### [x] P2-78 · The record of P1-10e still names P1-10f for the command, which a second split made P1-10h `S`
 **Why:** Review of P1-10f. An item split in place a second time renumbers what is left of it: the command "LeetCode: Show Hints" was P1-10f, and it is P1-10h since P1-10f
 was cut again, into the pure part, the function and the command. Three live texts were put right with it (the bullet of P1-10e under Unreleased in the CHANGELOG, the comment of
 `src/test/unit/hints.test.ts`, P2-73). The Done record of P1-10e says six times that the command is P1-10f, and that the README rows of its two messages are owed to it. Nothing
@@ -12904,6 +12913,7 @@ rewritten at the split — and its first branch is written into the loop section
 Read and not changed: the six are in P1-10e's Why, the fourth clause of its Done when, its Notes, its Review (twice) and its size line.
 Unblocked when a **Decision** line here says which of the two; then the six pointers of P1-10e's record to P1-10h are the loop's, or nothing is.
 **Attempts:** 0 (not built; no WIP branch).
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** the records of Done items are history and stay as written; the loop section of CLAUDE.md says so (done by the integrator in the same commit). P1-10e's six pointers stay.
 
 ### [x] P2-73 · No capture shows LeetCode's answer to the hints query `M`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture2.mjs`, the crawler's own queries, unauthenticated):** every answer HTTP 200, byte for byte in `src/test/unit/responses/live-hints-*.json`. A problem with hints (`two-sum`): a list of 3 strings, and they hold HTML (`<code>x</code>`). Without hints (`add-two-numbers`, `combine-two-tables`): `"hints":[]`. Premium-only (`meeting-rooms`): `"hints":null` — today refused as `blocked` (an answer of an unexpected shape), so a Premium problem must be read as having no hints or reported as Premium; and the hints' HTML wants `htmlToText`. Left: specs on the captures, and those two fixes.
@@ -13285,7 +13295,7 @@ cannot tell it from the title's; the two placeholders for the size; P2-31b's Why
 read; P1-2's record pointed at P2-31, a heading gone, and points at P2-31b now. Follow-ups: P2-411 filed, a captured lookup of a day
 whose title gives not its slug (needs human); "byte for byte" said here as the human's word.
 
-### [!] P2-31b · Is a Premium problem described on its day as the challenge? A capture of such a day, and a spec either way `S`
+### [x] P2-31b · Is a Premium problem described on its day as the challenge? A capture of such a day, and a spec either way `S`
 **Why:** The last clause of P2-31's Done when, which this slice holds: whether LeetCode gives an anonymous request the description of a
 Premium problem on its day as the challenge is not known (P1-2's record says so too). Today one spec of `src/test/unit/daily.test.ts`
 holds the way in which LeetCode withholds it, `reports a Premium-only challenge (captured answer, problem 163)`: a lookup written to
@@ -13299,6 +13309,7 @@ spec in `src/test/unit/daily.test.ts` states the daily command's outcome on them
 **Blocked:** the loop is offline (rule 9), and no capture of such a day is on file. Unblocked when the two captures are under
 `src/test/unit/responses/` and this record names the day.
 **Attempts:** 0 (blocked at selection: nothing built; BACKLOG.md alone)
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** closed unmeasured: no Premium day can be waited for, and the crawler's `paid-only` path — `content: null` reported, never a blank file — already covers a withheld description. A capture of such a day, if one is taken, reopens it.
 
 ### [x] P2-32 · Nothing pins that the daily lookup is not cached `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** the daily lookup is not cached: build the spec as the Done-when says.
