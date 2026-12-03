@@ -298,7 +298,11 @@ src/test/brokenOutput.ts  endRunWhenOutputFails / interruptRun: the launcher's s
                         updates grouped, each major version a pull request of its own; version updates `allow`ed for the
                         development dependencies alone (INFRA-11; unverified against the reference, INFRA-147), `axios` and what
                         manifest.test.ts pins ignored, the pins as far as it pins them. Checked by src/test/unit/dependabot.test.ts, which reads
-                        the pins from manifest.test.ts and package.json: a pin without its rule and a rule past its pin are red
+                        the pins from manifest.test.ts and package.json: a pin without its rule and a rule past its pin are red. In no rule, by a
+                        human's decision (INFRA-116): `@vscode/test-electron`, a development dependency, updated like any other. The test files whose
+                        code names a file of the library read its transpiled `out/` folder to hold the tooling to what it does, so a bump of it that
+                        recompiles that folder turns `npm run check` red for the reading's sake alone — that red is the signal to read the library again and
+                        remake the reading, never a reason for a rule; the file's comment names the library and each such file, held to the tree by the spec
 BACKLOG.md              the only source of "what to do next"
 GOTCHAS.md              the Gotchas — what was measured in VS Code, in its API and in the tools of this tree, each with how it was
                         read — in a file of their own since P2-38, which "Gotchas" below imports

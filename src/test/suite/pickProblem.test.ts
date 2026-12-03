@@ -1412,6 +1412,43 @@ suite("LeetCode: Fetch Problem, on VS Code's own QuickPick", () => {
         await run;
     });
 
+    // BACKLOG INFRA-39. What VS Code's own list shows of the search's fallback of "number. title" — the problems whose title contains the
+    // text typed, whatever their number, when none of them has the typed number (src/search/local.ts) —, asked of VS Code for each input of
+    // the table: the search lists 0841 Keys and Rooms for all four — by the fallback for its three "number. title" inputs, 4, 7 and 41 being
+    // no prefix of 841, and by the title for `Keys` —, and VS Code's filter hides the row unless its line matches what was typed [measured
+    // 2026-11-30, macOS, VS Code 1.148.0 and 1.74.0, by a throwaway spec; CLAUDE.md, Gotchas]. README's row for "841. Keys" says so of
+    // its two hidden inputs and of the title alone, and a unit spec holds them to this table (src/test/unit/readme.test.ts, BACKLOG
+    // INFRA-34a): an example is measured here before it is written there. Each spec reads the row listed first, under a text no input of
+    // the table is — a list just answered reads empty before VS Code has listed anything, which would pass for hidden (BACKLOG P2-56) —,
+    // and then under the input: listed, or a list that had it and has it no more
+    const fallbackInputs = [
+        ['4. Keys', false],
+        ['7. Keys', false],
+        ['41. Keys', true],
+        ['Keys', true],
+    ] as const;
+    for (const [typed, listed] of fallbackInputs) {
+        test(`"${typed}": the search lists Keys and Rooms, and VS Code's own list ${listed ? 'lists' : 'hides'} its row`, async () => {
+            const pick = ownQuickPick();
+            const asked: string[] = [];
+            const run = pickAndFetchProblem(crawlerOver([twoSum, keysAndRooms], asked), onList(pick, []));
+
+            // The premise: "Rooms" is a word of the title, so the search lists the problem and its line matches what was typed
+            pick.value = 'Rooms';
+            await answered(pick, asked, 1);
+            assert.deepStrictEqual(pick.activeItems, [keysAndRoomsRow], 'the premise: the row is listed');
+
+            pick.value = typed;
+            await answered(pick, asked, 2);
+            assert.deepStrictEqual(asked, ['Rooms', typed], 'the command asked for the text as typed');
+            assert.deepStrictEqual(pick.items, [keysAndRoomsRow], 'the search lists the problem');
+            assert.deepStrictEqual(pick.activeItems, listed ? [keysAndRoomsRow] : [], listed ? "VS Code's list shows the row" : "VS Code's list shows nothing");
+
+            pick.hide();
+            await run;
+        });
+    }
+
     // BACKLOG P2-86. What the real list holds after a keystroke, until the search it starts answers. That search is asked at once here —
     // no delay of the test's — and left unanswered, so what is read is the list while the answer is on its way, which is what the
     // pause after the keystroke leaves it too (the suite above reads the turn of the keystroke). The control comes first — a row of a

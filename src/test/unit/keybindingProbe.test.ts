@@ -2175,7 +2175,8 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     // pinned as written, platforms named: a message reworded turns its spec red, and the sentence here is changed with it.
     it('says that the archive is removed where the library stages one — a zip off Windows, under the name the library gives it — and removes it', async () =>
       withTempDir(async (tmp) => {
-        // Read before the download begins: a library that stages under another name fails here, by its own message.
+        // Read before the download begins: a library that stages under another name fails here, by its own message — red after a bump
+        // of the library, it means read the library again (INFRA-116: it gets no rule in .github/dependabot.yml).
         const staged = join(tmp, stagedArchiveName());
         const message = await failureMessage(async () => {
           writeFileSync(staged, 'half the archive');

@@ -8114,6 +8114,19 @@ misleads the next loop, as README's three places did (P2-308).
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-194 · Two readings of the library's module say not what a red after a bump means: `stableReleases.test.ts`, `ciWorkflow.test.ts` `S`
+**Why:** INFRA-116 wrote `@vscode/test-electron`'s exception into `.github/dependabot.yml`'s comment: a bump that recompiles the library's
+`out/` folder turns `npm run check` red for the reading's sake alone, and that red is the signal to read the library again. Of the five
+test files that read that folder, three say so at their reading — `vscodeDownload.test.ts` ("Red after a bump of the library means read its
+unzipVSCode again", since INFRA-38a's review), `keybindingProbe.test.ts` since INFRA-116 and `brokenOutput.test.ts` since INFRA-159 —;
+`stableReleases.test.ts` (INFRA-12a: the address of the update service, the timeout) and `ciWorkflow.test.ts` (INFRA-12e: the marker's name,
+the two folders) say why they read the library and not what to do when the reading is red after a bump. Both files are the tooling lane's,
+and INFRA-116 stayed out of them.
+**Done when:** each of the two comments says that a red after a bump of the library means reading the library again and remaking the
+reading, and that the library gets no rule (`dependabot.yml`; INFRA-116); a comment alone — no assertion changed, no CHANGELOG bullet.
+**Notes:** Found while building INFRA-116, out of its Done when. No product code. For the tooling lane: the integrator routes it and adds
+its id to `scripts/lanes.conf`.
+
 ### [ ] INFRA-189 · Older readers match a literal space: a README sentence wrapped elsewhere is red as stating no number `S`
 **Why:** The review of INFRA-40. `delay` ("A search starts (\d+) ms after you stop typing"), `hours`, `minutes`, `download`,
 `requestTimeout`, `runLimit`, `retryAfter`, `worstRateLimitWait` and `reportedAfter` are written with a space between their words. The README
@@ -10165,7 +10178,7 @@ the first from the mutant it asked to see again. Beyond the Done when, to ratify
 reads nothing of the row's "No list was kept"; `downloadDeadline` leaves the probe's constant to `vscodeDownload.test.ts`, as its Done
 when names `downloadVSCode` alone. Not run: the floor suite (no file the suite loads changed), CI.
 
-### [ ] INFRA-39 · No spec of the tree asks VS Code what it shows of the search's fallback: the README's two examples are pinned by hand `S`
+### [x] INFRA-39 · No spec of the tree asks VS Code what it shows of the search's fallback: the README's two examples are pinned by hand `S`
 **Why:** Found in the review of INFRA-34a. README's row for "841. Keys" says that VS Code hides a line of the fallback unless it matches what was
 typed: "4. Keys" and "7. Keys" show nothing. `src/test/unit/readme.test.ts` holds the row to those two inputs, named in the spec as the ones
 measured — on 2026-11-30, by a throwaway spec of the suite that was removed again (INFRA-7's record), on 1.148.0 and 1.74.0. So nothing in the
@@ -10175,6 +10188,53 @@ Code, and it asks the search alone, which answers "41. Keys" by the fallback too
 and the real `searchProblemList` — types each of "4. Keys", "7. Keys", "41. Keys" and "Keys" and reads whether `0841. Keys and Rooms` is listed:
 not for the first two, for the others; seen red on a typed text changed in its table; `src/test/suite/index.ts` lists it; it passes on the newest
 VS Code and on the floor (`npm run test:ext:floor`). The unit spec's pinned pair then names it as where an input is measured before it is written.
+**Done:** this commit — four specs after P2-399's in the suite "LeetCode: Fetch Problem, on VS Code's own QuickPick"
+(`src/test/suite/pickProblem.test.ts`), one per row of a table `fallbackInputs`: "4. Keys" hidden, "7. Keys" hidden, "41. Keys" listed and
+`Keys` listed. Each runs the command on a real QuickPick over `crawlerOver([twoSum, keysAndRooms])` — the real `searchProblemList` over a list
+of the test's own —, and reads the row listed first under `Rooms`, a text no input of the table is: the premise, since a list just answered
+reads empty before VS Code has listed anything, which would pass for hidden (BACKLOG P2-56). Then it types its input and reads three things:
+`asked` is `['Rooms', <input>]`; `pick.items` is the row alone — the search lists 0841 for all four: by the fallback for its three "number.
+title" inputs, 4, 7 and 41 being no prefix of 841, and by the title for `Keys` —; and `activeItems` is the row or nothing.
+`src/test/suite/index.ts` listed the file already; nothing changed there. The unit spec's pinned pair (BACKLOG INFRA-34a,
+`src/test/unit/readme.test.ts`) does more than name the suite's spec, which is all the Done when asked. It reads the table as TypeScript
+(`fallbackInputsIn`) and holds README's inputs that show nothing to the table's hidden rows of the fallback — its rows with the row's title
+and a number that is not 841's —, in its order; holds that one of those rows is listed, the row's "unless it matches what was typed"; and
+holds the title the row says to type alone to a listed row. So a third example is red until the suite's table has measured it, and so is a
+table without the "41. Keys" row. A spec of its own runs the reading on text of its own: a table named in a comment alone is none, and so is
+one declared with anything but an array literal; one is read under `as const` and without it; a row that is no array literal is `undefined` in
+its place; and two declarations are two tables.
+[executed 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0] Each spec takes about 420 ms. Red on two mutants of the suite's table in
+real extension runs, each restored: "41. Keys" made "4. Keys" with its `true` kept — 1 failing, `VS Code's list shows the row`, the list
+empty —; "7. Keys" made "41. Keys" with its `false` kept — 1 failing, `VS Code's list shows nothing`, the row listed. Red on eight mutants
+of the unit spec, each restored: README's "4. Keys" made "40. Keys" — `expected [ '40. Keys', '7. Keys' ] to deeply equal [ '4. Keys',
+'7. Keys' ]`; the suite's "7. Keys" made "41. Keys" — the same check against `[ '4. Keys', '41. Keys' ]`; its "41. Keys" made `false` — the
+same, against three rows; its "41. Keys" row removed — `the suite measures a fallback input whose line matches what was typed … expected
+false to be true`; its `Keys` row removed — `the title typed alone: … to deep equally contain [ 'Keys', true ]`; the table renamed —
+`declared once: expected [] to have a length of 1 but got +0`; its `Keys` row written `['Keys', !0]` — `each row of … is a text typed and
+whether the row is listed: expected true to be false`; and the reading's unwrap of `as const` removed — 2 red, INFRA-34a's spec and the
+control's. Green under one mutant of the suite's, by design: "41. Keys" made "4. Keys" with its `true` kept — a listed row's text, and
+README names "41. Keys" nowhere —; that one is the suite's red alone.
+**Review (loop-reviewer, foreground: 8.1 min / 117.2k tokens / 32 tool uses; it ran `npm run check` and the README spec, no mutant and no
+extension run): CHANGES_REQUIRED — two must-fix and two should-fix, all taken.** Must-fix: the record and the suite's comment said the first
+two inputs alone were the fallback's — three are, "41. Keys" among them, as INFRA-34a's record says —, and the `Keys` row's title called it
+a "number. title" input: the titles name the input alone now. And the Gotcha's new clause sat inside the bracket of the 2026-11-30 reading,
+naming 1.148.0 and 1.74.0 where the four specs ran on 1.149.0 and 1.74.0: the bracket is closed first and the clause has its own. Should-fix:
+INFRA-34b's clause sent two rows with the fallback, where "41. Keys" goes too — three now —; and P2-399's comment still called "841. Keys"'s
+inputs pinned by hand. Its three follow-ups: the first is built here — nothing held the "41. Keys" row, which README names nowhere; the
+spec's "unless" check does —; the second half built — two probes more for the control: a declaration with no array literal, and a row that
+is none —, and what is left is under Not held; the third is CI's to read (Not run). No second pass.
+Gate on the committed tree: `npm run check` 3654 in 56; `npm run test:ext` on 1.149.0 353 passing, 5 pending, then 1 passing, exit 0;
+`npm run test:ext:floor` on 1.74.0 355 passing, 3 pending, then 1 passing, exit 0 — the four specs pass on both, 421 to 431 ms each —;
+`npx vsce ls` the six files. The two mutants of the suite's table were run again after its titles changed: each 1 failing, exit 1. This
+record's gate and size lines alone were written after the last gate.
+**Not run:** Linux and Windows, and CI's job `windows`: the suite's 200 ms pause after an answer (`answered`) is unmeasured on their
+runners — a slow one turns the two listed rows red, never the hidden ones green. **Not held:** a suite file that does not parse, which
+`npm run check` refuses to compile; a row of three elements, read as its first two, as the suite's own destructuring reads it. Beyond the
+Done when: the reading, where it asked that the pinned pair name the suite's spec. With INFRA-34b's decision — the fallback goes — three of
+the table's rows go too; written into its Done when.
+Size: 180 raw lines over five files — the suite 37, the unit spec 70 and 6, this record and INFRA-34b's clause 52 and 3, the Gotcha 4 and 2,
+the CHANGELOG 6 — for an `S`.
+Follow-ups: none filed.
 
 ### [x] INFRA-38a · On Linux the download stages no archive, and the deadline's message says it removed one `S`
 **Why:** Found while doing INFRA-9a, [read] in `@vscode/test-electron` (`out/download.js`) and run on no Linux: an archive that is a zip
@@ -10306,7 +10366,7 @@ and searched for a place that still says the probe stages an archive uncondition
 Commands. Not run by it: `npm run test:ext`.
 Size: 59 raw lines — BACKLOG.md 57 (56 added, 1 removed), CLAUDE.md 2 (1 added, 1 removed).
 
-### [ ] INFRA-116 · `@vscode/test-electron` under Dependabot: a bump that recompiles `unzipVSCode` turns the gate red on INFRA-38a's reading, and `dependabot.yml` says such a dependency is to be ignored `S`
+### [x] INFRA-116 · `@vscode/test-electron` under Dependabot: a bump that recompiles `unzipVSCode` turns the gate red on INFRA-38a's reading, and `dependabot.yml` says such a dependency is to be ignored `S`
 **Why:** The review of INFRA-38a. `src/test/unit/vscodeDownload.test.ts` reads the library's transpiled `out/download.js`, to hold the two
 deadline messages to what it stages. `.github/dependabot.yml` ignores none of the library, so its minor and patch updates come in the weekly group
 of the devDependencies, and one that recompiles `unzipVSCode` fails `npm run check` until the reading is made again. The file's own rule: "a
@@ -10318,6 +10378,74 @@ and the reading's red stands as the signal to read the library again (INFRA-38a'
 are, with a `pinned` row in `src/test/unit/dependabot.test.ts`. Both files are the infra lane's: route this item there.
 **Decision (human, 2026-12-02 — the user asked the integrator to decide for them):** the library stays in Dependabot's groups. `dependabot.yml`'s comment gets the exception written: a red bump of `@vscode/test-electron` is the signal to read the library again and remake INFRA-38a's reading. No `pinned` row. The infra lane's.
 **Attempts:** 0 — nothing for the loop to try.
+**Done:** this commit — the decision, built. The exception is written in `.github/dependabot.yml`'s comment, beside the rule it qualifies:
+`@vscode/test-electron` gets no rule; the test files whose code names a file of the library by a path read its transpiled `out/` folder,
+to hold the repository's tooling to what the library does; a bump that recompiles that folder turns `npm run check` red for the reading's
+sake alone, and that red is the signal to read the library again and remake the reading — not a reason to add a rule. The comment names
+the readings, by their paths under `src/test`: `unit/brokenOutput.test.ts`, `unit/ciWorkflow.test.ts`, `unit/keybindingProbe.test.ts`,
+`unit/stableReleases.test.ts` and `unit/vscodeDownload.test.ts`. A spec in `dependabot.test.ts` holds the decision, in three parts. The
+library is a development dependency of package.json, pinned by no line of the gate and ignored by no rule. In the comment above the
+file's first key, the line that names the library opens the exception, and what follows says the decision as worded — pinned: the
+library "gets no rule", and the red is "the signal to read the library again and remake the reading". And from that line on the comment
+names exactly the test files whose code names a file of the library by a path — whole names, none a substring of another —: a reading
+added is red until it is named there, and a name is red once its file names none. Which files those are is read from the tree by
+`namesTheLibrary`: the strings and template texts of each TypeScript file under `src/test`, parsed — not its comments —, that hold a path
+under the library (`node_modules/@vscode/test-electron/out/…`) or its two path parts as a join takes them (`'@vscode'`, `'test-electron'`),
+with what follows in a variable or not; an import of the package alone names no file. This spec's own file is left out: its code spells the
+two parts, to hold the others to naming the library. The comment of the probe's reading (`keybindingProbe.test.ts`) says what a red after a
+bump means, as the launcher's does since INFRA-38a's review; CLAUDE.md's row for the file says the exception; a bullet under "Development".
+**Read (2026-12-03):** five test files under `src/test` name a file of the library by a path, each reading `out/` — `vscodeDownload.test.ts`
+(`download.js`, `progress.js`, `util.js`; INFRA-20a, INFRA-38a), `keybindingProbe.test.ts` (INFRA-38a), `stableReleases.test.ts` (INFRA-12a),
+`ciWorkflow.test.ts` (INFRA-12e) and `brokenOutput.test.ts` (`out/runTest.js`, `out/util.js`; INFRA-159). The Why knew three. A fourth,
+`ciWorkflow.test.ts`, came with INFRA-12e after it was written; the fifth, `brokenOutput.test.ts`, hides its path in a helper that spreads
+what follows the two parts, and a grep for `test-electron.*out` does not see it — as the first form of the spec's oracle did not: the
+review found it. A bump's recompile is still not seen: none came since 3.1.0.
+**Red first, on the first form:** the spec in, the comment as it was — `1 failed | 11 passed`, `expected '# Dependabot, once a week: …' to
+contain '`@vscode/test-electron`'`; on the committed form the first mutant below is that edit. Mutants, on the spec as committed (vitest
+on the one file, each undone by `git restore` from the index and followed by a `git status --short` holding the six staged entries alone):
+the library's name out of the comment — `1 failed`, `the line that names the library, in the comment above the file's first key: expected
+-1 to be greater than -1`; `unit/brokenOutput.test.ts` out of the list — `1 failed`, `expected [ 'unit/ciWorkflow.test.ts', …(3) ] to
+deeply equal [ 'unit/brokenOutput.test.ts', …(4) ]`; `unit/manifest.test.ts` added to the list — `1 failed`, six named against five; "gets
+no rule" made "is in no rule" — `1 failed`, `to contain '`@vscode/test-electron` gets no rule'`; "read the library again" made "look at the
+library afresh" — `1 failed`, `to contain 'the signal to read the library again …'`; an ignore rule for the library — `3 failed | 9
+passed`, this spec and the two older ones that read the rules; a pin of it in `manifest.test.ts`, with no rule — `3 failed`, this one by
+`the pins of the gate: expected […] to not include '@vscode/test-electron'`; a line put into `claudeMd.test.ts` naming a file of the
+library with its path going on in a variable — the spelling that escaped the first oracle — `1 failed`, five named against six; the
+oracle made to find nothing — `1 failed`, `expected 0 to be greater than 0` — and to find every file — `1 failed`, five against 85;
+`version: 2` moved above the comment — `1 failed`, the line that names the library at `-1`; this file's exclusion dropped — `1 failed`,
+five against six. Controls, green by design: a path spelled in a comment of `claudeMd.test.ts` alone, and an import of the package alone
+(`import type { ProgressReport } from '@vscode/test-electron'`) — `12 passed` each. On the first form, before the review — a text
+pattern over `src/test/unit` — nine mutants were red and are not listed here.
+**Decisions (the loop's, 2026-12-03; for a human to ratify):** (1) The exception is in the header, where the rule is, and not beside
+`ignore:`: the decision says the rule gets its exception written, and the header is what a reader of the file meets first; the spec holds
+it there, above the file's first key. (2) "No `pinned` row" is held as well as written: the gate pins the library in no form, so a rule
+cannot be asked for by a pin; a human who wants it pinned one day changes the spec on purpose. (3) The comment names files, not items:
+a reading is red by its file, and a file added later is red until it is named. (4) A reading is what the code names, not what a run loads:
+an import of the package is none, a path to a file under it is one, however the path is spelled — so far as it is spelled in strings.
+(5) Of the five readings' comments three said what a red after a bump means — the launcher's since INFRA-38a's review,
+`brokenOutput.test.ts`'s since INFRA-159 —; the probe's says so now, the infra lane's file, and the tooling lane's two were left alone
+(INFRA-194, in the lane's inbox).
+**Gate, before the review:** `npm run check` 3655 tests in 56 files, the baseline's 3654 and the spec; `npm run test:ext` on VS Code
+1.149.0 — `355 passing`, `3 pending`, exit 0, and `1 passing` in the run with a folder; `npm run test:ext:floor` on 1.74.0 — `355
+passing`, `3 pending`, exit 0, and `1 passing`; `npx vsce ls`: the six. The baseline, on `2d1cf97`: check 3654 tests in 56 files; 353
+passing, 5 pending, then 1 passing; the floor 355 passing, 3 pending, then 1 passing.
+**Gate, after the review, on the committed tree:** `npm run check` 3655 tests in 56 files; `npm run test:ext` on VS Code 1.149.0 —
+`356 passing`, `2 pending`, exit 0, and `1 passing` in the run with a folder; `npm run test:ext:floor` on 1.74.0 — `358 passing`, exit
+0, and `1 passing`; `npx vsce ls`: the six. Not run on Linux or on Windows; no Dependabot bump of the library has come since the
+decision, so the red that is the signal is not seen.
+Review (loop-reviewer, foreground: 5.5 min / 109.6k tokens / 32 tool uses; it ran `npm run check` itself and left the tree as it found
+it): CHANGES_REQUIRED — three must-fix, all taken. (1) A fifth reading, `brokenOutput.test.ts`, was in neither the comment nor the
+first oracle's sight: its path goes on in a variable after the two path parts. The comment names it, and the oracle is `namesTheLibrary`
+now — the strings of each file's code, parsed — in place of a text pattern. (2) INFRA-193 was taken by the core lane while this was
+built (`76e2691`): the item is 194, the eight lane branches read again before the commit. (3) The record and a comment called the
+exclusion of the spec's own file not load-bearing; it is — its mutant is in the list above, and the reason is the spec's own code.
+Should-fix, all three taken: the exception's substance is pinned as worded; the names are read whole and from the line that names the
+library on, not as substrings of the header; the new item's Why says five readings, three of which say what a red means. Its follow-up
+— that a reading's failure message name the exception — is not filed: INFRA-38a's Decision (1) keeps the messages to what they read,
+and each reading's comment is to say it (INFRA-194, for the last two). No second pass.
+**Size:** 169 raw lines over six files — BACKLOG.md 83 (82 added, 1 removed), `src/test/unit/dependabot.test.ts` 63 (61 added, 2
+removed), `.github/dependabot.yml` 8, CHANGELOG.md 6, CLAUDE.md 6, `keybindingProbe.test.ts` 3 —, for an `S`: the record is half of it.
+The first form was 118 lines before the review.
 
 ### [x] P2-79 · The suite is green when no test ran: `run()` looks at the failures alone `S`
 **Why:** Review of INFRA-9a. `src/test/suite/index.ts` resolves when mocha reports 0 failures and never asks how many tests ran. A
@@ -10502,8 +10630,10 @@ and VS Code then hides each unless it matches what was typed (INFRA-34a's Why), 
 problem's own line, as "41. Keys" is in `0841. Keys and Rooms`.
 **Done when:** a human decides. If it goes: `searchProblemList` (`src/search/local.ts`) lists nothing when no title match has the typed
 number, P0-10a's spec on the fallback goes with it (`src/test/unit/search/local.test.ts`), README's row for "841. Keys" ends at "0841, Keys and
-Rooms", and the sentence INFRA-34a wrote goes with it, and its spec. If it stays: this closes with that sentence — the README has said since
-INFRA-34a what VS Code shows of the fallback.
+Rooms", and the sentence INFRA-34a wrote goes with it, and its spec — which since INFRA-39 reads the suite's table `fallbackInputs`
+(`src/test/suite/pickProblem.test.ts`): its three "number. title" rows, "4. Keys", "7. Keys" and "41. Keys", go with the fallback, for the
+search then lists nothing for them, and `Keys`, a search by the title, with the specs' subject. If it stays: this closes with that
+sentence — the README has said since INFRA-34a what VS Code shows of the fallback.
 **Blocked:** a human's decision — unblocked when a human has written here whether the fallback goes or stays.
 **Attempts:** 0 — nothing for the loop to try.
 

@@ -178,6 +178,35 @@ function raisedIn(file: string, text: string): Raised[] {
   });
 }
 
+// BACKLOG INFRA-39. What VS Code's own list shows of the search's fallback of "number. title" is asked of VS Code by the suite
+// (src/test/suite/pickProblem.test.ts), for each row of a table of inputs. That table is read here as TypeScript, and README's row for
+// "841. Keys" is held to it below: an input is measured there before it is written here.
+
+/**
+ * Every table `fallbackInputs` a TypeScript source declares — `const fallbackInputs = [[text, listed], …]`, under `as const` or not —,
+ * each as its rows as typed: the text typed and whether the row is listed; `undefined` for a row written in another way.
+ */
+function fallbackInputsIn(file: string, text: string): ([string, boolean] | undefined)[][] {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest);
+  const tables: ([string, boolean] | undefined)[][] = [];
+  const visit = (node: ts.Node): void => {
+    const declared = ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === 'fallbackInputs' ? node.initializer : undefined;
+    const table = declared !== undefined && ts.isAsExpression(declared) ? declared.expression : declared;
+    if (table !== undefined && ts.isArrayLiteralExpression(table)) {
+      tables.push(table.elements.map((row) => {
+        // Both are there where the row is a pair; of fewer elements, one is left undefined
+        const [typed, listed] = ts.isArrayLiteralExpression(row) ? row.elements : [];
+        const read = typed !== undefined && listed !== undefined && ts.isStringLiteralLike(typed)
+          && (listed.kind === ts.SyntaxKind.TrueKeyword || listed.kind === ts.SyntaxKind.FalseKeyword);
+        return read ? [typed.text, listed.kind === ts.SyntaxKind.TrueKeyword] : undefined;
+      }));
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return tables;
+}
+
 /** Every TypeScript file under `src/` outside `src/test/`: the extension's sources, the specs left out. */
 const modules: string[] = readdirSync(resolve(root, 'src'), { recursive: true, encoding: 'utf8' })
   .map((entry) => entry.split(sep).join('/'))
@@ -1261,13 +1290,31 @@ describe('README.md', () => {
     const row = searchExamples().get('841. Keys') ?? '';
     expect(row).toContain('VS Code hides such a line unless it matches what was typed');
 
-    // The inputs the row says show nothing: "4. Keys" and "7. Keys", the two that were measured. The loop below asks the search alone,
-    // and the search answers "41. Keys" by the fallback too — VS Code shows that line —, so which inputs VS Code hides is pinned by hand:
-    // a third example is measured before it is written here.
+    // The inputs the row says show nothing. The loop below asks the search alone, and the search answers "41. Keys" by the fallback too —
+    // VS Code shows that line —, so which inputs VS Code hides cannot be read here. Until BACKLOG INFRA-39 the two were pinned by hand, as
+    // the ones measured; the suite measures them now, on VS Code's own QuickPick, for each row of its table, and the row's inputs are that
+    // table's and no others: an input is measured there before it is written here
     const showingNothing = /([^:]+) show nothing/.exec(row)?.[1] ?? '';
     const hidden = [...showingNothing.matchAll(/"([^"]+)"/g)].map(match => match[1]);
-    expect(hidden, 'the inputs the row says show nothing: the ones measured').toEqual(['4. Keys', '7. Keys']);
+    const suiteFile = 'src/test/suite/pickProblem.test.ts';
+    const tables = fallbackInputsIn(suiteFile, read(suiteFile));
+    expect(tables, `${suiteFile}: its table of the fallback's inputs, \`fallbackInputs\`, declared once`).toHaveLength(1);
+    const measured = tables[0] ?? [];
+    expect(measured.includes(undefined), `${suiteFile}: each row of \`fallbackInputs\` is a text typed and whether the row is listed`).toBe(false);
+    const measuredRows = measured.filter((tableRow): tableRow is [string, boolean] => tableRow !== undefined);
     const { searchQuery: title } = parseSearchQuery('841. Keys');
+    // The table's rows that are the fallback's, as the row's hidden inputs are: the row's title, and a number that is not the problem's
+    const byTheFallback = ([typed]: [string, boolean]): boolean => {
+      const { numberPrefix, searchQuery } = parseSearchQuery(typed);
+      return numberPrefix !== null && searchQuery === title && !'841'.startsWith(numberPrefix);
+    };
+    const fallbackRows = measuredRows.filter(byTheFallback);
+    expect(hidden, "the inputs the row says show nothing: the suite's hidden rows of the fallback, measured on VS Code's own list (BACKLOG INFRA-39)")
+      .toEqual(fallbackRows.filter(([, listed]) => !listed).map(([typed]) => typed));
+    // The row's "unless it matches what was typed": among the table's rows of the fallback, one whose line matches what was typed is
+    // measured listed
+    expect(fallbackRows.some(([, listed]) => listed), 'the suite measures a fallback input whose line matches what was typed, and lists its row: the row\'s "unless it matches what was typed" (BACKLOG INFRA-39)')
+      .toBe(true);
     for (const input of hidden) {
       const { numberPrefix, searchQuery } = parseSearchQuery(input);
       expect(searchQuery, `${input}: its title`).toBe(title);
@@ -1276,10 +1323,26 @@ describe('README.md', () => {
       expect(listedAs(input), `${input}: what the search lists`).toEqual(['0841']);
     }
 
-    // What the row says to type instead: the title alone, which lists the row's problem
+    // What the row says to type instead: the title alone, which lists the row's problem — and is measured too: a row of the suite's
+    // table, listed
     const alone = /type the title alone \(`([^`]+)`\)/.exec(row)?.[1];
     expect(alone, 'the title the row says to type alone').toBe(title);
     expect(listedAs(alone ?? '')).toEqual(['0841']);
+    expect(measuredRows, "the title typed alone: a row of the suite's table, measured listed (BACKLOG INFRA-39)").toContainEqual([alone, true]);
+  });
+
+  // The reading on text of its own (BACKLOG INFRA-39): a table named in a comment alone is none, and so is one declared with anything but
+  // an array literal; one is read under `as const` and without it; a row written in another way — no array literal either — is `undefined` in
+  // its place; and two declarations are two tables — the spec above asks for one
+  it('reads the suite\'s table of the fallback\'s inputs as TypeScript, on text of its own (BACKLOG INFRA-39)', () => {
+    const text = (table: string): string => `suite('x', () => {\n    ${table}\n});\n`;
+    expect(fallbackInputsIn('probe.ts', text('// const fallbackInputs = [[\'4. Keys\', false]] as const;'))).toEqual([]);
+    expect(fallbackInputsIn('probe.ts', text('const fallbackInputs = rows;'))).toEqual([]);
+    expect(fallbackInputsIn('probe.ts', text("const fallbackInputs = [['4. Keys', false], ['Keys', true]] as const;"))).toEqual([[['4. Keys', false], ['Keys', true]]]);
+    expect(fallbackInputsIn('probe.ts', text("const fallbackInputs = [['4. Keys', false]];"))).toEqual([[['4. Keys', false]]]);
+    expect(fallbackInputsIn('probe.ts', text("const fallbackInputs = [[typed, true], ['Keys'], ['Keys', 'true']];"))).toEqual([[undefined, undefined, undefined]]);
+    expect(fallbackInputsIn('probe.ts', text("const fallbackInputs = [...rows, ['Keys', true]] as const;"))).toEqual([[undefined, ['Keys', true]]]);
+    expect(fallbackInputsIn('probe.ts', text("const fallbackInputs = [['4. Keys', false]] as const; const fallbackInputs = [] as const;"))).toEqual([[['4. Keys', false]], []]);
   });
 
   // BACKLOG P2-399 (a human's decision of 2026-12-03). The search finds a title by its words whatever whitespace separates them, and VS Code's own
@@ -1287,7 +1350,8 @@ describe('README.md', () => {
   // stay whatever is typed — two spaces between the words, or a space where the title has none, leave the list empty [executed 2026-12-03, macOS
   // arm64, VS Code 1.149.0 and 1.74.0: three specs of src/test/suite/pickProblem.test.ts, on `two  sum`, `n queens` and `str str`; README names
   // the first two]. Which lines VS Code hides cannot be asked here: the paragraph is held to saying so, to the prefix's exempting a search, its
-  // examples to being ones measured — pinned by hand, as "841. Keys"'s are: another is measured before it is written —, and to the search's
+  // examples to being ones measured — pinned by hand, as "841. Keys"'s were until INFRA-39 read them from the suite's table: another is
+  // measured before it is written —, and to the search's
   // finding what it says of each
   it('says that two spaces, or a space where the title has none, show nothing, naming the inputs measured on VS Code\'s own list (BACKLOG P2-399)', () => {
     // Read as a reader sees it: a line break inside a paragraph is a space
