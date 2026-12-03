@@ -4,7 +4,7 @@
  * (CLAUDE.md, "UI seam"), and the messages the seam asks to show are recorded, not shown.
  */
 import * as assert from 'assert';
-import { mkdtemp, readFile, rm, writeFile } from 'fs/promises';
+import { mkdtemp, readFile, writeFile } from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -954,7 +954,7 @@ suite('fetchAndInsert', () => {
             assert.strictEqual(document.getText(), 'x = 1\n');
             assert.strictEqual(await readFile(file, 'utf8'), 'x = 1\n');
         } finally {
-            await rm(folder, { recursive: true, force: true });
+            await removeFolder(folder); // VS Code may still hold the file on Windows (EBUSY, INFRA-211)
         }
     });
 
