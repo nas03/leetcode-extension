@@ -7517,6 +7517,22 @@ misleads the next loop, as README's three places did (P2-308).
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-178 · The catch-all runs the function the `it` of a reader was given, not the spec the runner holds: a reader's spec marked `.skip` or `.todo` passes as one a title leaves out `S`
+**Why:** The review of INFRA-115. vitest 5.1.2 keeps the function of a spec in a WeakMap of the runner's own, and wraps it when it runs it
+— a timeout, the wait for async expects —; the catch-all of INFRA-41 runs `specOf(reader)`, the function the loop of
+`src/test/unit/readme.test.ts` gives the `it` of each reader. [executed 2026-12-03, macOS arm64] The spec of `runLimit` registered with
+`it.skip`: `53 passed | 1 skipped` — the catch-all ran its body, so the number stays held to the code and the spec's own line is lost;
+before INFRA-115 that tree was red, the spec never running. [read, not run] An `it` given a function that reads nothing is red in the
+file's order — the catch-all names its lines — and green by the catch-all's title and in a shuffle, where the catch-all runs `specOf`
+instead; two readers with one title would both be taken for the first spec of that name, which none are.
+**Done when:** a human says the skipped spec stands — the runner reports `1 skipped`, and the loop skips no spec —, and this closes with
+that sentence; or the catch-all tells a spec skipped by hand from one a title leaves out and is red on the first, seen so by a run. Whether
+the loop's `it` is held to `specOf` is said with it: by a spec that reads the loop's line, or left as a reading.
+**Notes:** not in `scripts/lanes.conf` until the integrator lists it. A spec a title leaves out has mode `skip` and no result, as one
+registered with `it.skip` has (INFRA-115's record): the catch-all reads the two alike. Its self-check proves the bodies ran for the readers
+the list sees alone — a number needs `read` —, and tells nothing of the seven `unlisted`; a spec registered under another title than
+`reader.title` is red as never registered, which it is to the catch-all.
+
 ### [ ] INFRA-176 · An `unlisted` reader whose spec is deleted or emptied leaves nothing red: the catch-all of INFRA-41 sees no number in a phrasing of words `S`
 **Why:** The review of INFRA-117. INFRA-71 made a reader one thing — its phrasing and the spec that holds the code to it — and the catch-all
 of INFRA-41 names a reader whose spec read nothing in the run under each number its phrasing covers. A phrasing `unlisted` states its
@@ -7531,7 +7547,12 @@ assertion says where INFRA-115's catch-all is red alone is said in its message. 
 that sentence.
 **Notes:** of the same class, by design since INFRA-41: a number in digits followed by a word that is no unit of the list — "3 times",
 "3 tries", "3 answers" — is seen by nothing (the review's example). To take such words is to widen `UNITS`, and a number stated with one
-is then read by a reader or named as no code's. Not in `scripts/lanes.conf` until the integrator lists it.
+is then read by a reader or named as no code's. Since INFRA-115 the deleted half is red in every order: a reader's spec the file does not
+declare is named by the catch-all's own line, `unlisted` or not [executed 2026-12-03, macOS arm64: the loop told to skip
+`READERS.rateLimitWait`, `2 failed | 51 passed (53)`, and `1 failed | 52 skipped` by the catch-all's title]. This item is about the emptied
+half: the same reader with `holds: async () => undefined` is `54 passed`, and `1 passed | 53 skipped` by that title, the catch-all running
+the empty body [executed, the same day]; and the Done when's clause on the catch-all alone names a state no longer reached. Not in
+`scripts/lanes.conf` until the integrator lists it.
 
 ### [ ] INFRA-177 · The readers of a retry's waits hold `retryDelayMs` at a literal index: that the crawler's first retry is its index 0 is INFRA-70's specs' alone `S`
 **Why:** The review of INFRA-117. `firstRetryWait` and `secondRetryWait` call `retryDelayMs` with the retry 0 and with 1, as that item's
@@ -8070,7 +8091,7 @@ clock would be counted too few and the count would point at the retries. Its thr
 inbox, the third — a count in digits with a word that is no unit — in the Notes of the first. Not run: the floor suite (no file the
 suite loads changed), CI.
 
-### [ ] INFRA-115 · Run before the specs of the readers — by its title, under `.only`, in a shuffle — the catch-all of INFRA-41 is red on every number `S`
+### [x] INFRA-115 · Run before the specs of the readers — by its title, under `.only`, in a shuffle — the catch-all of INFRA-41 is red on every number `S`
 **Why:** The review of INFRA-71. The catch-all takes a number as read from what a reader's spec read in the run (`READERS`,
 `src/test/unit/readme.test.ts`), and the specs of the five readers are declared before it and run in the file's order: in `npm run check` that
 is right. Alone — `npm test -- src/test/unit/readme.test.ts -t "every number the README states"`: `1 failed | 32 skipped`, INFRA-71's record —
@@ -8081,6 +8102,54 @@ human says the red alone is right, and this closes with that sentence.
 **Notes:** vitest's `describe` gives back the suite it collected and `it` its test: asking the suite covers a spec that is not declared. A
 spec declared and not yet run is told from one that reads nothing only by running it, and a catch-all that runs it makes INFRA-71's mutant
 (2) green. Not in `scripts/lanes.conf` until the integrator lists it.
+**Done:** this commit — the catch-all of INFRA-41 (`src/test/unit/readme.test.ts`) runs, for a reader whose spec has not read in the
+run, the body of that spec. The file is asked for it at run time (`testsUnder` over `task.file.tasks`: every test under the file that
+runs, of a suite and of a suite's suite), so a spec is found by its title wherever it is declared, in a suite after the catch-all
+included. One the file does not declare is red in the catch-all, by its reader — deleted, or never registered. One declared that the
+runner has not run — `ran`: its result says `pass` or `fail` once it has, and nothing while it waits or is skipped — has its body run by
+the catch-all (`specOf`: the one function the catch-all and the `it` of its reader are given), the timers made real after it, as their
+suite's `afterEach` makes them. One that ran and read nothing is not run again, and the message of its lines ends "deleted, emptied, or
+failed before it read": "not run before this spec" is no longer a cause. [executed 2026-12-03, a throwaway `it`, since removed: in the
+file's order a spec's result says `pass`; by a title that leaves it out, no result and mode `skip`; in a shuffle before its turn, no
+result and mode `run`.] Of the Notes: `it` gives back nothing in vitest 5.1.2 — typed `void`, and no `return` in its body [read,
+`run.zBhXlcZQ.js`] — and keeps a spec's function in a WeakMap of the runner's own, so the catch-all calls the function the `it` was
+given; a spec declared and not yet run is told from one that reads nothing by the runner's `result`, not by running it. A spec after the
+catch-all holds the change in the gate: every reader as before its spec read, and each of their specs that has run as one the runner
+has not run — both put back in a `finally` —, and the catch-all run again.
+[executed 2026-12-03, macOS arm64, vitest 5.1.2; `npm test -- src/test/unit/readme.test.ts`, the file alone, one mutant at a time,
+each restored from the index, and each again on the spec as committed] Before the change: by its title `1 failed | 52 skipped (53)`,
+red on every number, as the Why says; in a shuffle (`--sequence.shuffle --sequence.seed=3`) red on every number too. After: by its title
+`1 passed | 53 skipped (54)`; in a shuffle, seeds 1 to 7, `54 passed` each; with `it.only` on the catch-all, `1 passed | 53 skipped`;
+the download's spec taken out of its loop and declared after the catch-all, in the catch-all's own `describe` — the Why's second case
+—: `54 passed` in order and `1 passed | 53 skipped` by its title. The self-check, with the catch-all's call made nothing: `1 failed |
+53 passed`, red on every number. INFRA-71's mutants: (1) the download's `holds` under another name — at run time what its deletion
+leaves —: `3 failed | 51 passed`, its own spec with `TypeError: reader.holds is not a function`, the catch-all on the four "2 minutes"
+as before, and the self-check with the same `TypeError`; (2) the loop told to skip `READERS.download`: `2 failed | 51 passed (53)`, the
+catch-all and the self-check red by `no spec of this file is titled "…": the reader download has none — deleted, or never registered`
+and by the four lines, the reader named; (3) `holds: async () => undefined`: `2 failed | 52 passed`, its own spec green, the catch-all
+and the self-check on the four lines. Each red as it was, and the self-check with it. That declared check keeps (2) red now that the
+catch-all runs specs: with (2) and both its parts gone — the soft line and the `continue` on a spec not found — `53 passed`, the
+catch-all having run the body of a reader that has no spec; with the `continue` alone, red by the four lines; with the soft line alone,
+red by that line and by a `TypeError`, `ran` of no spec. The spec of `runLimit` registered with `it.skip`: `53 passed | 1 skipped` — the
+catch-all ran its body, the number stays held, and the spec's own line is lost; before this, red. `--sequence.concurrent`, no mode of
+this repository: `13 failed | 41 passed`, none with the `TypeError` of a result cleared under a spec still running — the self-check
+clears the finished alone; what else fails there was not read. The loop's readings, to ratify, the first two in INFRA-178: (1) a
+reader's spec is found by its title, the first of that name, and a spec marked `.skip` passes as one a title leaves out; (2) nothing
+holds the `it` of a reader to `specOf`, and the body the catch-all runs has neither the runner's timeout nor its wait for async
+expects; (3) a body that throws when the catch-all runs it fails the catch-all with its own error, and the suite's `afterEach` does not
+run for it — the `finally` makes the timers real; (4) the self-check clears, within itself, what the runner holds for their 17 specs, and
+proves the bodies ran for the readers the list sees alone: of the seven `unlisted` it tells nothing (in INFRA-178's Notes). Size: 153
+raw lines — an `M` by rule 8's count, for an item sized `S` —, 75 of them in `BACKLOG.md`: this record, INFRA-178's item and the note
+under INFRA-176. Gate: `npm run check` 3372 in 54; `npm run test:ext` 336 passing, 4 pending, then 1 passing, exit 0, before the
+change and after. Not run: the floor suite (no file the suite loads changed), `npx vsce ls` (no file of the package changed), CI.
+Review (loop-reviewer, foreground, 7.8 min / 125.4k tokens / 45 tool uses): APPROVE, no must-fix; two should-fix, both taken: a
+reader's spec was looked for in its own `describe` alone, collected before a suite after it, so one declared after the catch-all in
+another `describe` stayed red with a message that was not true — the file is asked at run time now, and the Why's second case is green
+—; and "the 17 specs", where 18 results were cleared — the self-check takes their 17 by title. Its four follow-ups: two in INFRA-178,
+the concurrent one guarded — the self-check clears a finished spec alone — and run, the duplicate titles among the readings.
+Second pass (a fresh reviewer, foreground, 6.4 min / 125.2k tokens / 52 tool uses): APPROVE, no must-fix; two should-fix, both taken:
+the note under INFRA-176 said the catch-all green alone, and its deleted half was left to be read so — that half is red since this, the
+item is the emptied one; and the size, named an `M` by rule 8's count. Its three follow-ups: in INFRA-178.
 
 ### [x] INFRA-73 · Where Python writes no bytecode with nothing set, the two specs of the suite that hold the folder of a solution pass with nothing to prove `S`
 **Why:** The review of INFRA-72. `bytecodeByDefault` (`src/test/suite/runExamples.test.ts`) takes `PYTHONDONTWRITEBYTECODE` and
@@ -8107,7 +8176,7 @@ strips the two itself, and the item's "skipped, not green" is met by the simulat
 (loop-reviewer): APPROVE, the deviation judged right; should-fix taken (the control's own 10 s, the specs' 30 s, the run with the variable
 recorded, the guard against a folder with a `__pycache__`) (2026-12-02)
 
-### [ ] INFRA-74 · Debug Examples is said to leave no `__pycache__` folder beside the solution on the strength of the shared script: no run under a real debugger holds it `S`
+### [!] INFRA-74 · Debug Examples is said to leave no `__pycache__` folder beside the solution on the strength of the shared script: no run under a real debugger holds it `S`
 **Why:** The review of INFRA-72: the bullet under "Fixed" in CHANGELOG and a clause of CLAUDE.md's Layout say it of both commands; it was measured
 for Run Examples alone, whose suite starts a real `python3` — `debugExamples.test.ts` fakes `startDebugging`. Read, not run: debugpy runs the
 same script, and `debugConfiguration` gives the interpreter no flag and no variable but `PYTHONIOENCODING`.
@@ -8115,6 +8184,28 @@ same script, and `debugConfiguration` gives the interpreter no flag and no varia
 solution after it; or the record says why none can run here — the Python extension is not in the profile of the suite —, and the two places say
 "the same script" where they say both commands. The second way is a human's word.
 **Notes:** the files are the features lane's.
+**Read before the block [executed 2026-12-03, `autonomy-infra` at `5f9ae1f`, macOS arm64; `python3` on the PATH — Python 3.10.20, the
+interpreter the command starts (`interpreterOf`, `src/runExamples.ts`); a throwaway `it` of `src/test/unit/text/pythonReads.test.ts`,
+since removed]:** `import debugpy` ends `ModuleNotFoundError: No module named 'debugpy'`. So no real debugpy session starts here,
+by either way: not through VS Code's debugger, whose type `debugpy` the Python extension contributes and the suite's profile lacks — two
+specs pin that none is in it: `debugExamples.test.ts` ("the default finds no Python extension in the test profile, which has none") and
+`runExamples.test.ts` —; and not through debugpy's adapter alone, a session a spec would start itself, for there is no debugpy to start.
+Each is had from a network the loop does not use (Autonomy rule 9): the extension from the marketplace, debugpy from PyPI. Not read:
+whether CI's `python3` has debugpy on `ubuntu-latest` or on `windows-latest`. The bullet of the Why stands under `## 1.0.5` since the
+release of 2026-12-02 — a published section, which the loop does not edit (rule 3) —, so of "the two places" the loop can reach
+CLAUDE.md's clause alone. What runs today runs under a plain `python3`: `pythonReads.test.ts` starts the runner with what Debug Examples
+gives the interpreter — `PYTHONIOENCODING` of `debugConfiguration`, no argument (P2-300) — and holds the folder after a plain run
+(INFRA-72); under debugpy nothing has.
+**Blocked:** the first road needs what the loop cannot fetch — the Python extension in the suite's profile, or debugpy in its `python3` — and the
+second is a human's word by the Done when's last sentence; unblocked when the human writes the road here and sets the item back to `[ ]`:
+(a) debugpy is installed for the suite's `python3`, here and in CI, and a word says whether a session the spec starts itself — debugpy's adapter
+over its stdio, a `launch` request built from the fields of `debugConfiguration` — is the real session the Done when asks for, the Python
+extension staying out of the suite's profile; the loop then writes the suite spec, which skips itself where `import debugpy` fails, and makes
+CLAUDE.md's clause say what ran. (b) The record says why none can run here, CLAUDE.md's clause says "the same script", and a bullet under
+`## [Unreleased]` says that the claim of 1.0.5 was measured for Run Examples alone. Or a human runs Debug Examples by hand once, on a solution
+beside which a plain import writes bytecode, and writes here what the folder held after: the record and the clause say that run. The loop's
+road, to decide: (b), and the by-hand run with it where the human has the Python extension — a word of what the folder held makes the clause
+a measurement, not a reading. **Attempts:** 0 — nothing was built: the blocker is a human's decision and a network outside the loop's.
 
 ### [x] INFRA-75 · README's "nothing is written into your project" against an interpreter whose start-up writes into the project: a virtual environment kept inside it `S`
 **Why:** The review of INFRA-72. The runner sets `sys.dont_write_bytecode` in `load()`, after the interpreter's start-up and the script's own

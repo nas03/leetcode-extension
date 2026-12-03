@@ -89,6 +89,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- The unit spec that lists every number the README states with a unit runs a reader's spec itself when the runner has not run it
+  before: run alone by its title, under `.only`, in a shuffled order or with a reader's spec declared after it, it was red on every
+  number it lists, each with its reader named. A reader with no spec in the file is named. No change to the extension's behaviour
+  (BACKLOG INFRA-115).
 - A unit spec reads what the README states of a retry in words and holds it to the code: the waits before the first retry and before the
   second — "half a second to a second, then after one to two seconds" — against the backoff, and how many times a request is sent again —
   "twice at most", "three answers" — against the number of retries. A number stated as a rate — "42 requests/second", "5 per second" — is
