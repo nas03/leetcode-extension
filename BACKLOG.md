@@ -6661,7 +6661,7 @@ No mutant: no spec reads the convention or the header. Review: loop-reviewer, fo
 (P2-398's count, four suite specs more; CLAUDE.md's `capture2.mjs`, of 2026-11-30 too); its follow-ups: the line on `handoff/`'s deleting here,
 and the Decision above, a human's to ratify. 3.8 min / 90k tokens / 50 tool uses.
 
-### [ ] P2-398 · Twelve files read a capture and name no path and no script, and no spec holds a header to naming a source `S`
+### [x] P2-398 · Twelve files read a capture and name no path and no script, and no spec holds a header to naming a source `S`
 **Why:** Found on building P2-299, whose convention in CLAUDE.md asks each capture's header to name its source. Since it the header of
 `src/test/unit/examples.test.ts` does. Of the files that import a capture, `git grep -L -E "handoff/repro|live-capture" -- <them>` lists eight that
 name neither: the suite's one reader `src/test/suite/captured.ts` (the folder alone), `src/test/unit/captured.test.ts` (two captures; a pointer to
@@ -6676,6 +6676,30 @@ capture by name through `captured()` and `capturedCrawler()` and name neither to
 a human's, and the script or the item whose record names it —, from BACKLOG's record of each; and a unit spec reads, as text, every file under
 `src/test` that imports a capture or reads one by name, and fails on one whose header names none. The files are more than one lane's: the integrator
 routes it. An orphan beside P2-299, as the text lane has no inbox.
+**Done:** this commit (2026-12-03) — the headers of sixteen files name the source of the captures they read, each from BACKLOG's record of it:
+the suite's `captured.ts`, `acceptance.test.ts`, `debugExamples.test.ts`, `runExamples.test.ts` and `showHints.test.ts`; `captured.test.ts`,
+`capturedList.ts`, `search/local.test.ts`, `text/comments.test.ts`, `text/html.test.ts`, `text/exampleCases.test.ts`, `text/runnerScript.test.ts`,
+`text/languages.test.ts` (problem 175's path); and two the spec found beyond the Why — `hints.test.ts` (its `live-hints-*.json` named no script:
+capture2.mjs, P2-73's record) and `text/literal.test.ts` (nine `live-*.json` by name: capture.mjs, P2-62's). A human's capture is named by its
+day and script with the item whose record holds it, one of 2026-11-28 by its path under `handoff/repro/`. The new unit spec
+`src/test/unit/captureHeaders.test.ts` reads every TypeScript file under `src/test` (the captures' folder aside) as TypeScript: a file reads a
+capture where a string names a file of `responses/`, a template's text starts a `live-` name, or it calls `capturedCrawler`; its header is its
+text up to its first statement that is no import, that statement's comments with it; it is red where the header names no `capture<n>.mjs` for a
+`live-*.json` it reads, or no `handoff/repro/` for any other. Beside it: the kinds read pinned for sixteen files (a capture named in a comment
+alone reads none), the captures held to `live-*.json` and the investigation's three, and fourteen rows on text of its own. CLAUDE.md's "Network"
+convention names the spec; the CHANGELOG's first Development bullet. Mutants, each red then restored: a script taken out of `showHints.test.ts`'s
+header and the path out of `html.test.ts`'s (the spec named both files); `capturedCrawler` unread, a template's head unread, the header the whole
+text (each red at its table row and its row of text). Gate: `npm run check` exit 0, 3717 in 58; `npm run test:ext` on VS Code 1.149.0 361 passing,
+3 pending, then 1 passing, exit 0. Not run: the floor, the probe, CI. Review: loop-reviewer, foreground: APPROVE, no must-fix or should-fix; its
+follow-ups — the check is by kind, not by capture or script: P2-436 below —; the spec's limits written into its header ("Not seen").
+
+### [ ] P2-436 · The header of a file that reads a capture is held to naming a kind's source, not each capture's script `S`
+**Why:** Found in the review of P2-398. `src/test/unit/captureHeaders.test.ts` asks a header for any `capture<n>.mjs` where the file reads a
+`live-*.json`: a file that comes to read `live-examples-reorder-list.json` (capture4.mjs) under a header naming capture2.mjs alone stays green, and
+so does a header naming the wrong script. Not seen either: `capturedCrawler` under another name, a template with `live-` past its head, a folder
+of captures read whole.
+**Done when:** a decision — keep the check by kind, or hold each capture a file reads to its own name or script in the header, against a table of
+captures and scripts built from BACKLOG's records — and, for the second, the table and a row per capture. An orphan beside P2-398.
 
 ### [x] P2-60 · Under `auto`, a problem LeetCode offers in Pandas alone, or in one SQL dialect that is not MySQL, is refused `S`
 **Why:** Found while building P1-1a. VS Code gives Pandas the language `python` and every SQL dialect `sql`, so under `auto` a `python` file

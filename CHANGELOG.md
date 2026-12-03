@@ -184,6 +184,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   `actions/cache/save@v6`, in each of its three jobs, where it ran on v4 of each — the majors Dependabot's three pull requests asked for,
   setup-node past its 6. Their release notes name nothing the workflow passes; the first run on them is read after a human's push. No
   change to the extension's behaviour (BACKLOG INFRA-200).
+- Every test file that reads one of LeetCode's captured answers names in its header where each came from — the path under `handoff/repro/` for
+  the investigation's of 2026-11-28, the day and the script for a human's —, and a unit spec, `src/test/unit/captureHeaders.test.ts`, is red on a
+  file whose header names none. No change to the extension's behaviour (BACKLOG P2-398).
 - A spec file of the extension suite that `src/test/suite/index.ts` does not list was never loaded, and the run stayed green with nothing
   saying so. A unit spec now reads the entry as TypeScript and holds it to the folder each way — every spec file of `src/test/suite/` is
   listed under its own name, and every file listed is a spec file of the folder —, so `npm run check` is red on a line lost in a merge, on

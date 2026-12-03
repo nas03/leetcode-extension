@@ -30,6 +30,10 @@ import { capturedDifficulties, capturedPaidOnly } from '../unit/capturedList';
 import { asVSCodeWritesIt } from './everyOS';
 import { FakeList } from './fakeList';
 import { openUntitled } from './untitled';
+// The captures read here by name, each by its source as CLAUDE.md's "Network" convention asks (BACKLOG P2-299, P2-398); every one a human's,
+// made with a script of .claude/loop/live-capture/, unauthenticated, and what it holds in the record of the item named with it:
+//   live-two-sum.json (2026-11-30, capture.mjs; BACKLOG P2-46, P2-62), live-hints-two-sum.json (2026-11-30, capture2.mjs; BACKLOG P2-73),
+//   live-examples-two-sum.json (2026-11-30, capture2.mjs; BACKLOG P2-87); the pages of the problem list through `capturedList.ts`, whose header names theirs
 
 /** The repository, from `out/test/suite`. */
 const root = path.resolve(__dirname, '../../..');

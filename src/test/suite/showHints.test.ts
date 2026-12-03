@@ -14,6 +14,8 @@ import { formatProblemContent, problemUrl } from '../../text/python';
 import { noWait, twoSumQuestion } from '../unit/fixtures';
 import { captured } from './captured';
 import { openUntitled } from './untitled';
+// The capture read here by name, by its source as CLAUDE.md's "Network" convention asks (BACKLOG P2-299, P2-398): live-hints-two-sum.json, a
+// human's, made on 2026-11-30 with capture2.mjs of .claude/loop/live-capture/, unauthenticated; what it holds is in BACKLOG P2-73's record
 
 const EXTENSION_ID = 'nas03.leetcode-problem-fetcher'; // <publisher>.<name> from package.json
 

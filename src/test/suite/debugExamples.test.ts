@@ -16,6 +16,9 @@ import type { PythonLaunchConfiguration } from '../../text/debugConfiguration';
 import { exampleCases } from '../../text/exampleCases';
 import { runnerScript } from '../../text/runnerScript';
 import { capturedCrawler } from './captured';
+// The captures `capturedCrawler` reads here, `live-examples-<slug>.json`, each by its source as CLAUDE.md's "Network" convention asks (BACKLOG
+// P2-299, P2-398): a human's, made with a script of .claude/loop/live-capture/, unauthenticated, and what it holds in the record of the item named
+// with it — lru-cache (2026-11-30, capture2.mjs; BACKLOG P2-87), rotate-array (2026-12-01, capture3.mjs; BACKLOG P2-182)
 
 /** Two Sum's examples as `fetchExamples` resolves with them (the same as in runExamples.test.ts). */
 const twoSumExamples: LeetCodeExamples = {
