@@ -326,6 +326,8 @@ describe('openUntitled, the suite\'s way of opening an untitled document (vscode
 
     // Twice at most: a third document that is not as asked is reported, by what became of it — a spec that meets it fails as this, and not
     // on a document that is empty
+    /** The documents a row closed as their opening settled and left among the documents: the helper has no editor of theirs to close. */
+    const closedAndLeft = new Set<FakeDocument>();
     const thirdTime: readonly [string, () => void, string][] = [
         ['empty', () => {
             state.handed = [new FakeDocument('', 'python'), new FakeDocument('', 'python'), new FakeDocument('', 'python')];
@@ -343,6 +345,15 @@ describe('openUntitled, the suite\'s way of opening an untitled document (vscode
             };
             state.settles = [gone, gone, gone];
         }, 'gone from the open documents'],
+        // BACKLOG P2-407. The hazard's second way: closed under the helper, its text as asked, and left among the documents — so that
+        // `isClosed` alone names it, as the row of one such document above reads it given up
+        ['closed as it opened and left among the documents', () => {
+            const closeAlone = (document: FakeDocument): void => {
+                document.isClosed = true;
+                closedAndLeft.add(document);
+            };
+            state.settles = [closeAlone, closeAlone, closeAlone];
+        }, 'closed as it opened'],
         ['in another language, its text as asked', () => {
             state.handed = [new FakeDocument('x = 1\n', 'plaintext'), new FakeDocument('x = 1\n', 'plaintext'), new FakeDocument('x = 1\n', 'plaintext')];
         }, 'in plaintext, not python (untitled:Unit-3)'],
@@ -365,6 +376,7 @@ describe('openUntitled, the suite\'s way of opening an untitled document (vscode
     ];
     for (const [caseName, arrange, became] of thirdTime) {
         it(`opens again twice at most: handed a third document that is ${caseName}, it rejects, naming it`, async () => {
+            closedAndLeft.clear();
             arrange();
             const outcome = start();
             await vi.advanceTimersByTimeAsync(2 * settleMs);
@@ -379,10 +391,11 @@ describe('openUntitled, the suite\'s way of opening an untitled document (vscode
             });
             // Before it rejects, the editor of each document given up that is open is closed (BACKLOG P2-304): one closed, or gone, has none.
             // The third is named as VS Code gave it: read before the editors are closed — after, it reads closed too, and would be named so
-            expect(state.shown).toHaveLength(state.documents.length);
-            expect(state.shown.every((asked) => state.documents.includes(asked.document))).toBe(true);
-            expect(state.shown.map((asked) => asked.options)).toEqual(state.documents.map(() => shownAs));
-            expect(state.commands).toEqual(state.documents.map(() => closesEditorWith));
+            const open = state.documents.filter((document) => !closedAndLeft.has(document));
+            expect(state.shown).toHaveLength(open.length);
+            expect(state.shown.every((asked) => open.includes(asked.document))).toBe(true);
+            expect(state.shown.map((asked) => asked.options)).toEqual(open.map(() => shownAs));
+            expect(state.commands).toEqual(open.map(() => closesEditorWith));
         });
     }
 
