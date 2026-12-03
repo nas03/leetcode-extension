@@ -597,3 +597,15 @@ written before that day — is this list.
   line break takes the platform's CRLF, so a spec's expected text goes through `inLineEndingsOf(document, …)`. Python's text mode writes
   `\r\n`; Run Examples counts a line break as one character since INFRA-211. The runner names the solution as a Python string, with
   its backslashes doubled on Windows: a spec looks for `pythonLiteral` of the path, not the path.
+- With Quick Open up, its key is not a toggle [executed 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0, without the extension; a throwaway
+  since removed, which left Quick Open up by the key alone more than once, in runs of its own]: `cmd+p` pressed into one left up 1.5 s ran
+  `workbench.action.quickOpenNavigateNextInFilePicker, when: inFilesPicker && inQuickOpen` — a built-in extension's binding — and the picker
+  stayed up; on one left up so, the probe's reach of the notebook typed into it and passed; on another, "Notifications: Clear All
+  Notifications" ran from the Command Palette opened over it — F1, the title typed, Enter — and no quick input was open after. Escape closed
+  one: 1.149.0 logged `workbench.action.closeQuickOpen, when: inQuickOpen`; 1.74.0 gave the probe no line of that key to read, as it does not
+  for the palette's. The page showed Quick Open at its first read after the key, 8 to 14 ms after its press returned, in four presses; a
+  Quick Open not shown within a wait was not brought about. So INFRA-143's Why — a retry's key toggles a late Quick Open closed — said more
+  than VS Code does: a leftover cost no attempt — and the reach was called by itself there, not through reachAndPress, where `clear` runs the
+  palette after a reach that did not get there: in the probe's flow that palette is what meets a leftover first. Since that item the notebook's
+  reach presses an Escape after a wait that ran out and waits for the page to read closed (`reachNotebook`); one that comes up later than that
+  read is left to the same palette. Not pressed with the extension; not measured on Linux or Windows, nor with a covered window.

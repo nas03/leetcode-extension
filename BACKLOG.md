@@ -13715,10 +13715,41 @@ was not seen since 2026-12-01.
 or the probe is made to name the provider (VS Code's log of extension activation, or the activation events of the built-in extensions
 compared); until such a line comes, nothing to read.
 
-### [ ] INFRA-143 · reachNotebook leaves a Quick Open that opened late, and a retry's `cmd+p` closes it `S`
+### [x] INFRA-143 · reachNotebook leaves a Quick Open that opened late, and a retry's `cmd+p` closes it `S`
 **Why:** Review of INFRA-111's retry. When Quick Open does not open within the wait, reachNotebook returns "Quick Open did not open" without
 an Escape; a Quick Open that opens after that is left up, and the retry's `cmd+p` / `ctrl+p` toggles it closed instead of opening it.
 **Done when:** that branch leaves no Quick Open up — an Escape once it is seen, or a wait that reads it closed — with a spec on a fake app.
+**Done:** this commit (2026-12-03) — `reachNotebook`, where Quick Open has not opened within `wait`, presses an Escape after the key — seen or
+not by the page — and waits for the page to read closed, `wait` ms at most, before it gives the state up; `tried` is as before. The Done when's two
+roads are taken as one, the Escape before the widget is seen: the wait alone closes nothing, and "once it is seen" never comes where the page does
+not show it. Spec on a fake app with a page of its own (`src/test/unit/keybindingProbe.test.ts`): a page that shows Quick Open at once is typed into;
+one that never shows it gets one Escape and one read closed; one that says closed at its third read is read until it does; on a clock of the spec's
+own a page that never says so gets one Escape, and the reach settles as the clock passes twice the wait; the stand-in's own toggle. Thirteen
+mutants on the final tree, each red and undone: nothing pressed; no read closed; the read closed reading it open; the Escape before the wait (three
+specs); Enter for the Escape; the name typed; the failure's words (three specs); a second Escape; the Escape only where the page shows the widget;
+Quick Open read once; closed read once; a closed wait longer than `wait` (three specs); an open wait longer than `wait`.
+**The Why's premise is not what VS Code does** [executed 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0, without the extension, by a throwaway
+since removed that called the reach and the palette by themselves, not through `reachAndPress`]: `cmd+p` pressed into a Quick Open left up 1.5 s ran
+`workbench.action.quickOpenNavigateNextInFilePicker, when: inFilesPicker && inQuickOpen` — a built-in extension's binding — and the picker stayed up;
+on one left up so the reach typed into it and passed; on another "Notifications: Clear All Notifications" ran from the palette opened over it, which
+left no quick input open. A leftover cost no attempt — and in `reachAndPress`, where `clear` runs that palette after a reach that did not get there,
+the palette is what meets a leftover first. Escape closed one: 1.149.0 logged `workbench.action.closeQuickOpen, when: inQuickOpen`; 1.74.0 gave the
+probe no line of that key, as it does not for the palette's. The page showed Quick Open at its first read after the key, 8 to 14 ms after its press
+returned: a Quick Open not shown within the wait was not brought about, and the branch was not entered in an instance — what it does on one is read,
+not run (GOTCHAS.md). The probe with the branch: 137 PASS, 2 SKIP, no FAIL or DISTURBED, `all checks passed`, on 1.149.0 twice and on 1.74.0 with
+`--floor` once; in the first run on 1.149.0 the retry of INFRA-111 fired in edit mode for all nine keys — their lines' reasons were cut off by the
+throwaway that ran it, and not read; the second run had none (INFRA-142's to read). Not run: Linux, Windows, a covered window, the leftover's key
+with the extension. The title stands as filed. A decision to ratify: that the fix stays, though the leftover cost no attempt — the branch presses one
+Escape, waits for the page to read closed, and gives the state up: where the page still reads Quick Open open after the Escape the failure is as
+before and nothing more is pressed, and a Quick Open that comes up later than that read is left to the palette of `clear`.
+
+### [ ] INFRA-212 · The notebook reach's other failed branch reads nothing closed; its stand-ins sort expressions by substring `S`
+**Why:** Review of INFRA-143. "Quick Open did not list probe.ipynb first" presses one Escape — VS Code closes a shown Quick Open so [executed
+2026-12-03, macOS, 1.149.0 and 1.74.0; GOTCHAS.md] — and gives the state up without waiting for the page to read closed, as the branch INFRA-143
+changed does. And the stand-ins of the notebook specs in `src/test/unit/keybindingProbe.test.ts` tell the page's expressions apart by `startsWith`
+and `includes`, reading any other as "Quick Open open": a wrong expression passes there.
+**Done when:** that branch waits for the page to read closed after its Escape; the notebook stand-ins are keyed on the exact expressions, and a
+mutant that changes one is red.
 
 ### [x] INFRA-140 · On 1.74.0 the copy-link chord does not see its state while the open-link chord's toast is up `S`
 **Why:** Found in INFRA-111's runs [executed 2026-12-02, macOS arm64, 1.74.0, run 4 of 8]: "alt+cmd+j cmd+c runs leetcode.copyProblemLink —
