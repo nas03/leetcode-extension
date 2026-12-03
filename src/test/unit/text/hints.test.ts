@@ -84,7 +84,7 @@ describe('hintList', () => {
 });
 
 describe('problemSlug', () => {
-  // The addresses the extension writes end with a slash (`problemUrl`, src/leetcodeCrawler.ts); one written by hand in a docstring's `URL:` line may not
+  // The addresses the extension writes end with a slash (`problemUrl`, src/leetcodeCrawler.ts); one written by hand in a `URL:` line may not
   it.each([
     ['https://leetcode.com/problems/two-sum/', 'two-sum'],
     ['https://leetcode.com/problems/two-sum', 'two-sum'],
@@ -94,7 +94,7 @@ describe('problemSlug', () => {
     ['https://leetcode.com/problems/two-sum#content', 'two-sum'],
     // The host is not looked at
     ['https://leetcode.cn/problems/two-sum/', 'two-sum'],
-    // BACKLOG P2-83. A path may stand before `problems/`: the address of a problem's page in a contest, written by hand in a docstring's
+    // BACKLOG P2-83. A path may stand before `problems/`: the address of a problem's page in a contest, written by hand in a
     // `URL:` line — no file the extension writes holds one. Up to P2-83 the slug was read only right after the host, and this gave none
     ['https://leetcode.com/contest/weekly-contest-121/problems/string-without-aaa-or-bbb/', 'string-without-aaa-or-bbb'],
     // An empty part before is a path too

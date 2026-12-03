@@ -71,7 +71,12 @@ export function uncommentClassDefinitions(code: string): string {
   return result.join('\n');
 }
 
-/** How the header names where LeetCode shows the problem: the line `URL: <address>`, which `formatProblemContent` writes and `docstringUrl` reads back. */
+/**
+ * How the header names where LeetCode shows the problem: the line `URL: <address>`, which `formatProblemContent` writes
+ * into the comments of any language under `leetcode.showHeader` (`textLines`). `headerUrl` reads it back from the header
+ * of those comments, through `docstringUrl` from a Python docstring alone and through `problemUrl` from every syntax
+ * `LANGUAGES` names (BACKLOG P2-67).
+ */
 const URL_LINE = 'URL: ';
 
 /**
