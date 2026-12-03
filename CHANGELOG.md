@@ -89,6 +89,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- The launcher's download of VS Code goes into a folder of the run's own under `.vscode-test` and is moved into place by one rename
+  once it is complete. The lanes share that folder, and `@vscode/test-electron` removes the folder of an install at the start of every
+  attempt: two runs that downloaded one build into it together each removed what the other wrote, and the first to finish marked the
+  folder complete while the other was still extracting into it. The library is now asked for the cache itself only where the cache holds
+  that install complete; runs that start together on one build download it each. Measured on macOS with the library's own download of
+  1.74.0, two started together into an empty cache (BACKLOG INFRA-20a). No change to the extension's behaviour.
 - A unit spec reads what the README states of a retry in words and holds it to the code: the waits before the first retry and before the
   second — "half a second to a second, then after one to two seconds" — against the backoff, and how many times a request is sent again —
   "twice at most", "three answers" — against the number of retries. A number stated as a rate — "42 requests/second", "5 per second" — is

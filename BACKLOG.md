@@ -11260,7 +11260,7 @@ whether a spec should hold those is for that change to decide. A comment at the 
 233 (this item added one), so trimming the Gotchas is a job of its own. INFRA-15 is not in the infra line of `scripts/lanes.conf` either
 (needs human).
 
-### [ ] INFRA-20 · Two runs that download the same VS Code extract into one folder of the shared `.vscode-test` `M`
+### [x] INFRA-20a · The launcher's download goes into a folder of the run's own and is moved into place once it is complete `M`
 **Why:** Found while doing INFRA-18a, which is why its helper and INFRA-18b's remove no folder under `.vscode-test`.
 @vscode/test-electron extracts into `cachePath/vscode-<platform>-<version>`, starts every attempt by removing that folder, and writes
 `is-complete` when its own extraction ends [read, its `download.js`]. The lanes share `.vscode-test` through a symlink
@@ -11269,13 +11269,139 @@ it into that one folder: each removes what the other wrote, and the first to fin
 still extracting into it, or removing it. The temporary folder has the same gap, smaller: the sweep of INFRA-18 removes every
 `vscode-test-<ms>.zip` that appeared in it since its own call began, another run's archive in progress among them, whose unzip then
 fails and is tried again.
-**Done when:** decided and built: the launcher and the probe hold a lock in the cache folder while one of them downloads and the
-others wait for it within their own deadline, or a download goes into a folder of the run's own and is moved into place once it is
-complete; two runs started together against an empty folder end with one complete install and neither fails; a spec tries the rule
-without a VS Code; INFRA-18's helpers then remove an unmarked folder too, and tell their own archive from another run's.
-**Notes:** Not seen: read from the library and from how the lanes are set up, and no run has caught it. A lock that a killed run
-leaves behind must not block for ever (the pid in it, and a lock whose process is gone counts as stale). Needs its line in
-`scripts/lanes.conf`.
+**Decision (the loop's, 2026-12-03 — INFRA-20's Done when left the road open, "decided and built"; to ratify):** the second road, a folder
+of the run's own. A lock has to be broken once its holder is killed, and two runs that break one stale lock together can each take it:
+no way of files that is exact was found inside an `M` — reading a lock's pid and removing it are two steps, and between them another run's
+lock can be the one removed; every way round it that was read keeps a holder on a grace period. A lock held through a local port is exact,
+the system letting it go with the process, and is not "in the cache folder". A folder of the run's own needs none: the cache's folder of an
+install is put there by one rename, so it exists whole or not at all, and no run waits on another. The cost: runs that start together on one
+build download it twice — the library's retries aside, as many times as there are runs. INFRA-20 was one item and is split here, in place:
+its four ends are 20a's — the rule, the two runs, a spec without a VS Code, an unmarked folder removed —, the archive of one run told from
+another's is 20b's, with what a run that is gone leaves, and the probe's copy is 20c's, which has the same gap.
+**Done when:** `downloadVSCode` (`src/test/vscodeDownload.ts`) asks the library first for the version it resolved — stopped by a reporter of
+its own before the library looks in the cache, removes anything or downloads — and hands it the cache itself only where the cache holds
+that install complete; else the library downloads into a folder of the run's own under the cache and the install is moved into place by
+one rename — another run's install found there complete is kept, and this run's removed with its folder —; two runs started together
+against an empty folder end with one complete install and neither fails; a spec tries the rule without a VS Code, and what the rule
+reads of the library is pinned to the library's source; the folder of the run's own is removed when the call did not finish and on a
+signal, and a folder of that version in the cache that holds no mark — left by the code before this, which extracted into the cache
+— is removed before the install is moved into place; the launcher hands the helper the cache; CLAUDE.md's row and the README say so.
+**Notes:** Not seen: read from the library and from how the lanes are set up, and no run has caught it. `INFRA-20` in `scripts/lanes.conf`
+covers the three slices.
+**Done:** this commit — `downloadVSCode` (`src/test/vscodeDownload.ts`) hands the library a cache path. Asked first with a reporter of the
+helper's (`stopping`), which throws at the library's first report — `ResolvedVersion`, read in its `out/download.js` to come once the version
+is resolved and before the library looks in the cache, removes anything or downloads —; asked again with the cache itself where the cache
+holds a folder named for that version with the library's `is-complete` (`installHeld`: by the suffix alone, no platform named), else with
+`mkdtemp`'s `download-<pid>-…` under the cache, from which `intoPlace` moves the install by one rename. A folder of that name found complete
+is another run's and stays, this run's going with its folder; one without the mark, left by the code before this, is removed first; an answer
+from outside the folder given is refused. The deadline, the signals and the staged archive are `underDeadline` now, around the rule, with one
+option more — `unmarked`, folders removed with the archive when the call did not finish or a signal came: the folder of the run's own. The
+launcher (`src/test/runTest.ts`) names the cache, `<repo>/.vscode-test`, where the library's default is the working directory's. The deadline's
+message says the folder is removed — and that where the library is still writing into it the removal can fail and is named. On the road of the
+cache the library resolves the version anew, its answer being its own (INFRA-179). `src/test/unit/vscodeDownload.test.ts`: the specs of INFRA-18
+and INFRA-21 try `underDeadline`, as before; 16 more try the rule without a VS Code, on a stand-in for the library — an install held complete:
+the cache itself, twice, the first call stopped; none held: stopped at the version, a folder of the run's own under the cache, the install
+moved and the folder gone; the cache folder made where there was none; two runs started together against an empty folder: one install, both
+answered, neither failing; another run's install kept and this run's gone; a folder without the mark removed; the folder of the run's own
+removed past the deadline, by the library's own failure and on each of the three signals; an answer from outside refused; the folder the run
+gave refused as the answer, the cache keeping what it holds; a folder that ends in the version and holds the mark, but is not named as the
+library names an install, ignored; a removal of the folder of the run's own that fails, named, and the deadline's error thrown all the same; a
+library naming no version answered as before; the library's own failure thrown, asked once — and one reads in the library what the rule stands
+on: the first report and what precedes it, in `download` and in the functions it asks for the version; the version as `Version.toString()`
+beside the folder's name by `version.id`; the mark's name and when it is written; the removal before each download; the folder's name; the
+executable under it. Red before the rule was built: 23 of 28 [the cut-off session, on its spec]; red first on the final spec, the two sources
+as committed: 26 of 32 [executed 2026-12-03, the session that finished the item]. [executed, the same session, on the final spec] 18 mutants,
+each red: no stopping reporter handed (11 red) and none thrown (11); no version read from the report (10); the folder of the run's own whatever
+the cache holds (1); an install held without the mark (1); an install known by the suffix of the version alone (1 — the review's); no rename
+(5); a failed rename thrown though another run's install is there (2) — the rename does fail on macOS against a folder that is not empty —;
+the unmarked folder left (1); the empty name alone not refused (1 — the review's, which read it green on the spec before); no refusal of an
+answer from outside (2); the folder not among `unmarked` (6); `underDeadline` removing nothing of `unmarked` (6); the library's own failure
+swallowed (1); the first call's answer not taken (1); the folder left after the move (5); the cache folder not made (2); the library's answer
+returned for the cache's path (6 — the review's control). Before the review's three specs and two pins the cut-off session counted, for the
+like mutants, 8, 8, 1, 1, 4, 2, 1, 4, 4, 7, 1, 1, 4, 1 and 1.
+[executed 2026-12-03, macOS arm64, @vscode/test-electron 3.1.0, by a throwaway spec since the shared cache was not to be emptied] The library
+itself, through the rule: two `downloadVSCode` calls started together for 1.74.0 against an empty cache under the temporary folder — each
+asked twice, the cache itself first and a `download-<pid>-…` folder then — answered in 64 s with the same executable in the cache, the cache
+holding `vscode-darwin-arm64-1.74.0` alone, 1086 files, whose `bin/code --version` printed `1.74.0 / 5235c6bb189b60b01b1f49062f4ffa42384f8c91 /
+arm64`; asked again, both were answered from the cache in 4 ms, four calls, each with the cache itself. `npm run test:ext` on the shared
+cache as it was: `Validated version: 1.149.0`, `Found existing install in …/.vscode-test/vscode-darwin-arm64-1.149.0`, no download, 336
+passing, 4 pending, then 1 passing, exit 0; the floor the same on 1.74.0: 337 passing, 3 pending, then 1 passing, exit 0. [executed
+2026-12-03, macOS arm64, the session that finished the item] On the tree as the cut-off left it: check 3384 in 54; ext 340 passing, then
+1 passing, exit 0. On the final tree: check 3387 in 54; ext on the shared cache 340 passing, none pending, then 1 passing, exit 0; the floor
+on 1.74.0 340 passing, then 1 passing, exit 0; `npx vsce ls` the six.
+Not run: the launcher itself on a cold cache (the folder is the lanes'); Linux and Windows — a rename over a folder that is not empty is
+refused there too, as read (INFRA-180); a run of the code before this beside one after it, in the window in which a folder without the mark
+is removed from the cache — the probe's copy of the helper is that code until INFRA-20c.
+[executed 2026-12-03, macOS arm64, a throwaway spec since removed, a stand-in for the library's `unzip` — the review's reading, run] The
+removal of the folder of the run's own is not sure while the library writes into it: a zip of 3000 files in 50 folders, `unzip -q <zip> -d
+<folder>/vscode-…` spawned as the library spawns it, with `stdio: 'pipe'`; once 21 of the 50 folders were there, `rmSync(folder, { recursive:
+true, force: true })` — and it failed `ENOTEMPTY`, unzip having written into the folder again between its emptying and its removal. unzip went
+on, warning that it could not set the times of folders gone, exited 1, and left 29 folders there, without the mark. So it is on the deadline —
+the launcher exits after its report —, on `kill -TERM` of the launcher alone and on a failed output: the folder is named (`left …: remove it
+by hand`) and the child writes on until it ends; a Ctrl+C at a terminal takes the child too, it being the group's signal [read, not run].
+INFRA-20b's sweep is what removes what is left. Read, not run: a version the library reports with a suffix — `x.y.z-unreleased`,
+`insiders` — names no folder for `installHeld`, the folder being named by `version.id`, so it is downloaded into the folder of the run's own
+at every run and kept or lost by the rename; the launcher asks for neither. An install is known by the suffix of the version alone, no
+platform named: a complete folder of another platform would hand the library the cache, which then downloads this platform's build into it,
+as before INFRA-20a. The stage test of the reporter is pinned by no spec: a first report of another stage carries no `version` in the library
+read.
+**Left to a hand:** a VS Code 1.74.0 may be left running from a folder of the system's temporary folder — a first throwaway asked the app's
+own binary for `--version`, which on macOS shows a window instead of printing, and blocked; the task was stopped by the harness, and `ps` and
+`pkill` are denied to the loop. The throwaway removed two folders `vscode-download-*` of the temporary folder older than ten minutes: one of
+that run, the other's run not known.
+676 raw lines for an `M` — the cut-off session's count was about 540 —, past the ~400: the helper's comments, the spec's stand-in for the
+library and this record, said here for a human to read.
+**Review:** loop-reviewer, in the foreground, 2026-12-03 (8.4 min, 138.6k tokens, 27 tool uses; it ran the file's spec and `npm run check`, no
+mutant and no extension run): APPROVE, no must-fix. Eight should-fix: seven taken — a spec for the refusal of an empty name (the folder given as
+the answer, under whose mutant the cache itself was removed); one for the name of an install; the two pins of the library, `toString()` beside
+`version.id` and the functions `download` asks for the version; "answers at once" out of the helper's doc comment, the road of the cache as it
+is; "a folder under `.vscode-test`" for the cache's own folder of the install; the message of the deadline and CLAUDE.md's row qualified by the
+run above, and INFRA-20b's Why given that road; the size counted again —, and one not built, filed INFRA-180: a retry of the rename and of the
+removal for Windows. Its last, mutants green and harmless: one taken, the name of an install; the stage test of the reporter left as said
+above. No second pass: the fixes are the session's own, with the mutants above.
+
+### [ ] INFRA-20b · The download's helpers tell their own archive from another run's, and remove what a run that is gone left `S`
+**Why:** INFRA-20a lets two runs download at once by design, so the sweep of INFRA-18 — every `vscode-test-<n>.zip` that appeared in the
+temporary folder since its own call began — now meets another run's archive in progress more often than before: it removes it, that run's unzip
+fails, and the library tries again. The library names the archive by the time of its making alone, so a run cannot tell its own by the name.
+And a run killed with SIGKILL leaves its folder under the cache for ever: before INFRA-20a the library removed the unmarked folder of the cache
+before its next download of that version, and now nothing removes the folder of the run's own. Not by SIGKILL alone [executed 2026-12-03,
+macOS, INFRA-20a's record]: the library's `unzip`, a child, goes on writing into the folder of the run while the helper removes it, the removal
+fails `ENOTEMPTY`, and the folder stays with a part of the install in it — after the deadline, a `kill -TERM` of the launcher alone and a
+failed output alike; a spec of INFRA-20a pins that the failure is named. CI's save of the cache would keep such a folder beside the build.
+**Done when:** the library stages its archive in a temporary folder of the run's own — `TMPDIR`, for the call's duration, which
+`os.tmpdir()` reads as the library calls it; not run on Windows, where it stages none —, removed whole, so that another run's archive in the
+temporary folder the runs share is not touched; the folders a run that is gone left — the pid is in the folder's name — are removed from the
+cache and from the temporary folder by the next run; a spec tries each without a VS Code; the message of the deadline says what is removed.
+
+### [ ] INFRA-20c · The probe's copy of the download gets INFRA-20a's rule and INFRA-20b's `M`
+**Why:** `downloadVSCode` in `scripts/test/keybinding.test.js` is a second copy of the launcher's helper, written before INFRA-20a: the probe
+extracts into the cache the lanes share, beside the launcher, and its sweep of INFRA-18 is the one INFRA-20b names.
+**Done when:** the probe's `downloadVSCode` does what the launcher's does since INFRA-20a and INFRA-20b, its specs in
+`src/test/unit/keybindingProbe.test.ts` with them; the message of its deadline says what is removed; CLAUDE.md's row of the probe says so.
+Needs INFRA-20a and INFRA-20b.
+
+### [ ] INFRA-179 · On the road of the cache the library resolves the version anew: the version the first call resolved is not handed on `S`
+**Why:** INFRA-20a asks the library first for the version it resolved and, where the cache holds that install complete, asks it again with the
+cache itself — and no version. On that second call the library resolves the version again (`fetchTargetInferredVersion`, its `out/download.js`):
+by the update service's answer, kept from the first call where it answered (`onceWithoutRejections`, `out/util.js`), or asked for again where it
+did not — a second wait of 15 s where the service stays unreachable —, and else by the newest folder of the cache, marked or not
+(`fallbackToLocalEntries`). So a run that may answer from the cache waits for the service twice; and one that resolved by the fallback while the
+cache holds a newer folder without the mark downloads into the cache itself, the road before INFRA-20a with its race. INFRA-20a's review read
+it; not run. The floor run gives its version and is not on this road.
+**Done when:** `DownloadWhere` carries the version the first call resolved, and the second call is asked with it and the cache: the library
+looks for the folder of that version alone and asks the service for nothing where it is there (its `else if (inputVersion)`); a spec tries it
+without a VS Code, and that branch is pinned to the library's source; INFRA-20a's record and the helper's doc comment say the road is closed.
+
+### [!] INFRA-180 · The rename into place on a cold cache of the `windows` job: its first result is a human's to read `S`
+**Why:** INFRA-20a moves an install into place by one rename and removes a folder without the mark before it, one try each (`intoPlace`,
+`src/test/vscodeDownload.ts`). On Windows the rename of a folder just written can fail for a moment — `EPERM` or `EBUSY` while another program
+holds a file of it open, as an antivirus does [as remembered, not run] —; nothing was run on Windows (the user has no machine, and CI's job
+`windows` covers it), and a failure there ends the run after the build's download.
+**Done when:** the `windows` job's first run on a cold cache after INFRA-20a is read: green — the item closes with the run's number; red at the
+rename by `EPERM` or `EBUSY` — a bounded retry of the rename and of the removal is built, a spec for each, and the launcher's message names
+what is left.
+**Blocked:** a human's push and reading of that run — unblocked when its log is in this record. **Attempts:** 0 — nothing was built.
 
 ### [x] INFRA-21 · An interrupt during a download leaves what it staged `S`
 **Why:** Found while doing INFRA-18a. The deadline of INFRA-18 removes the archive a failed download staged; an interrupt does not.
