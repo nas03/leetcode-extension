@@ -1031,7 +1031,8 @@ export class LeetCodeCrawler {
       }
       // Whole or none: no page comes back empty, and each holds at least as many entries as `total` leaves it — 100,
       // but fewer on the last page. One that holds more is taken: LeetCode's list grew while it was being asked for.
-      // Never captured: LeetCode's pages come back full
+      // A page that comes back short was never captured: LeetCode's came back full to the last on 2026-11-30 (BACKLOG P2-47). A last
+      // page that holds more, and a `total` that changes between pages, were not captured either: the specs hold the rule
       if (questions.length === 0 || questions.length < Math.min(PROBLEM_LIST_PAGE, total - skip)) {
         throw new LeetCodeError('blocked', UNEXPECTED_LIST_SHAPE);
       }

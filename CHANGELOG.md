@@ -173,6 +173,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- The download of LeetCode's problem list is held to two pages a human captured of it on 2026-11-30 — a full one and the
+  one past the end, which answers `total` and no entry: 4128 problems in 42 pages, no page past the end asked for, and
+  that page refused where a page is due. What the capture does not show — a last page that holds more than `total`
+  leaves, a `total` that changes between pages — is pinned as the rule the crawler keeps, for a human to ratify. No
+  change to the extension's behaviour (BACKLOG P2-47, which files P2-446: a page that holds entries past a smaller
+  `total` is taken today, against "whole or none").
 - The list of `LeetCode: Fetch Problem` reads the crawler's word on LeetCode's problem list — asked as a search is, for the row that says the
   search waits for the list's download — in a `try` of its own. A crawler whose `keepsProblemList()` threw showed the thrown message as the row
   of a failed search, and left the search's answer awaited by nothing, so a rejection of it was one nothing handled. Such a crawler now gets
