@@ -4246,6 +4246,17 @@ reads `{ awaited: [] }`: only a `continue` between and a `for…of` that waits (
 decision on a step called again; a row per shape, each turned red once by a mutant; `npm run check` is green.
 **Notes:** free to take; the lane core's file, beside P2-432. Branches are read as "what may wait is counted", not which runs.
 
+
+### [ ] P2-438 · P2-432's step-again rule is applied in `evaluatedAgain` alone: three older counts of a `continue` still count a wait the step called again passes `S`
+**Why:** The second review of P2-432, by reading; not run. P2-432 decided that the reading measures from the step called last: where the loop's
+body calls the step again as a statement of its own, with only blocks up to the body, the edit follows that second call in its turn (`stepAgainIn`,
+`src/test/unit/fetchAndInsert.source.test.ts`). `evaluatedAgain` alone reads it. `goneOnWithBy` (a `for await` or `for (await using … of …)` gone on
+with), `closedBy` (an `await using` in the body above an unconditional step, given up at the end of the iteration) and `inFinallyRunBy` still count
+a wait before the second call — false positives under that rule, e.g. `for await (…) { deps.beforeEdit?.(); if (first) { continue; } target.edit(b); }`.
+No row is red today: P2-371's and P2-404's rows all put the step under an `if`.
+**Done when:** each shape is run on Node first (TypeScript 5.9.3's emit to ES2022), the three counts apply `stepAgainIn` where Node shows the edit
+follows the second step, a row per count reads `[]` for the shape and a control row with the step under an `if` still counts, each proven by a mutant.
+**Notes:** free to take; beside P2-432 and P2-437, the lane core's spec file.
 ### [x] P2-407 · A third document closed as it opened and left among the documents is named "not what was asked for" `S`
 **Why:** The review of P2-342, by reading; not run. `whatBecame` (`src/test/suite/untitled.ts`) tells a closed third document by `isClosed`
 alone — the hazard's second way on 1.74.0, where a closed document keeps its text (CLAUDE.md, Gotchas) —, but no row of
