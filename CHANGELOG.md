@@ -291,6 +291,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   wait standing before the step in the loop's body — in a `finally` there too —, and one in the condition or the incrementor of its head,
   where it read that nothing is awaited — save where that iteration calls the step again before the edit, which then follows the step
   called last. No change to the extension's behaviour.
+- That spec reads what a `continue` passes on its way by the same rule (BACKLOG P2-438): where the next iteration calls the step again
+  before the edit, a waiting loop the `continue` goes on with or leaves, an `await using` of a block it closes and a `finally` it runs wait
+  before that second call, and are no longer counted. No change to the extension's behaviour.
 - The unit spec that reads `src/fetchAndInsert.ts` for what the seam awaits between its step and its edit refuses a source that does not
   parse, naming the parser's first diagnostic by its line and its message (BACKLOG P2-372). The parser still gives nodes of such a source:
   a seam in little with a brace too many and one with a keyword misplaced were each read as "nothing is awaited" — a green reading of a

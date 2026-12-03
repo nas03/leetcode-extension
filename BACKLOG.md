@@ -4245,9 +4245,12 @@ reads `{ awaited: [] }`: only a `continue` between and a `for…of` that waits (
 **Done when:** each shape is run on Node first; what a later iteration may evaluate before the edit is counted, by P2-432's rules and its
 decision on a step called again; a row per shape, each turned red once by a mutant; `npm run check` is green.
 **Notes:** free to take; the lane core's file, beside P2-432. Branches are read as "what may wait is counted", not which runs.
+The review of P2-438 (read, not run): `for (; await more();) { deps.beforeEdit?.(); if (c) { continue; } } target.edit(builder);` — the
+head's `await` is evaluated after the step called last, as the loop exits to the edit, and `stepAgainIn` hides it from `evaluatedAgain`
+while `aroundStep` reads a `for…of` alone; a `while`'s and a `do`'s condition the same. One shape with this item's.
 
 
-### [ ] P2-438 · P2-432's step-again rule is applied in `evaluatedAgain` alone: three older counts of a `continue` still count a wait the step called again passes `S`
+### [x] P2-438 · P2-432's step-again rule is applied in `evaluatedAgain` alone: three older counts of a `continue` still count a wait the step called again passes `S`
 **Why:** The second review of P2-432, by reading; not run. P2-432 decided that the reading measures from the step called last: where the loop's
 body calls the step again as a statement of its own, with only blocks up to the body, the edit follows that second call in its turn (`stepAgainIn`,
 `src/test/unit/fetchAndInsert.source.test.ts`). `evaluatedAgain` alone reads it. `goneOnWithBy` (a `for await` or `for (await using … of …)` gone on
@@ -4257,6 +4260,21 @@ No row is red today: P2-371's and P2-404's rows all put the step under an `if`.
 **Done when:** each shape is run on Node first (TypeScript 5.9.3's emit to ES2022), the three counts apply `stepAgainIn` where Node shows the edit
 follows the second step, a row per count reads `[]` for the shape and a control row with the step under an `if` still counts, each proven by a mutant.
 **Notes:** free to take; beside P2-432 and P2-437, the lane core's spec file.
+**Done:** this commit — `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) skips, in each count of what a `continue` between
+passes, a `continue` whose loop gone on with calls the step again before the edit (`stepsAgain`, over P2-432's `stepAgainIn`, moved above
+the counts with `within`): `goneOnWithBy`, `closedBy`, `inFinallyRunBy` — and `leftBy`, a fourth count the heading does not name, which had
+the same false positive (a `for (await using …;;)` a `continue outer` leaves, the step a statement of the outer body). [executed 2026-12-03,
+Node v24.18.0, TypeScript 5.9.3's emit to ES2022; a throwaway in the worktree, since deleted: a step that queues a microtask, `continue`,
+the edit in the next iteration] The step a statement of the body: a `for await` gone on with — next, step, next, the first step's microtask,
+step, edit, next, the second's —; a `for (await using … of …)` gone on with, an `await using` in the body closed (and in a block in it), a
+`finally` run and a `for (await using …;;)` left — step, the wait, the first's microtask, step, edit, the wait, the second's. The step under an
+`if` the next iteration skips: the wait, the first's microtask, edit — each a control row. Eight rows, four `[]` and four controls (the `for
+(await using … of …)` run, not pinned: `goneOnWithBy` reads it as the `for await`); 88 in the file. Mutants, each restored, the file staged
+first: each of the four guards dropped alone — its own row, 1 each; `stepsAgain` always false — the four `[]` rows; `stepAgainIn` true for any
+path — 23, the four controls among them. Review (loop-reviewer): APPROVE; the two should-fixes taken (this record; the comment says which
+shape has no row); its follow-up — a head's `await` evaluated after the last step called again as the loop exits to an edit after it, which
+`stepAgainIn` hides from `evaluatedAgain` — read, not run, folded into P2-437's Notes, beside it. GOTCHAS.md's sentence and CHANGELOG say so.
+`npm run check` exit 0. (2026-12-03)
 ### [x] P2-407 · A third document closed as it opened and left among the documents is named "not what was asked for" `S`
 **Why:** The review of P2-342, by reading; not run. `whatBecame` (`src/test/suite/untitled.ts`) tells a closed third document by `isClosed`
 alone — the hazard's second way on 1.74.0, where a closed document keeps its text (CLAUDE.md, Gotchas) —, but no row of
