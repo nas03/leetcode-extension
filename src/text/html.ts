@@ -300,16 +300,18 @@ export function htmlToText(html: string, { keepExamples = false }: HtmlToTextOpt
     // Handle images - keep the address of the picture, which a docstring cannot show. It runs before the italic
     // passage below, whose pattern takes `<img …>` for `<i>` too
     .replace(/<img(?:\s[^>]*)?>/gi, image)
-    // Handle inline code - wrap in single quotes to mark as code/parameter
-    .replace(/<code(?:\s[^>]*)?>(.*?)<\/code>/g, "'$1'")
+    // Handle inline code - wrap in single quotes to mark as code/parameter. The inline steps from here to the italic ones take
+    // their tags in any case (P2-254)
+    .replace(/<code(?:\s[^>]*)?>(.*?)<\/code>/gi, "'$1'")
     // Handle superscript (like x^2)
-    .replace(/<sup(?:\s[^>]*)?>(.*?)<\/sup>/g, '^$1')
+    .replace(/<sup(?:\s[^>]*)?>(.*?)<\/sup>/gi, '^$1')
     // Handle subscript
-    .replace(/<sub(?:\s[^>]*)?>(.*?)<\/sub>/g, '_$1')
+    .replace(/<sub(?:\s[^>]*)?>(.*?)<\/sub>/gi, '_$1')
     // A paragraph that is the whole content of a list item stays on the line of its marker: no line break between the two
-    // (P2-19); so does a division, a block quote or a heading, and a run of them (P2-251). This step and the paragraph and
-    // line-break steps take their tags in any case (P2-251); the inline steps after them know the lowercase tags alone (P2-254)
-    .replace(/(<li(?:\s[^>]*)?>)(?:\s*<(?:p|div|blockquote|h[1-6])(?:\s[^>]*)?>)+/gi, '$1')
+    // (P2-19); so does a division, a block quote or a heading, and a run of them (P2-251), each written self-closing too, which
+    // the block-level step below would else end the line at — a paragraph's was removed at the end (P2-254). This step and the
+    // paragraph and line-break steps take their tags in any case (P2-251)
+    .replace(/(<li(?:\s[^>]*)?>)(?:\s*<(?:p|div|blockquote|h[1-6])(?:\s[^>]*)?\/?>)+/gi, '$1')
     // Paragraphs to newlines
     .replace(/<p(?:\s[^>]*)?>/gi, '\n')
     .replace(/<\/p>/gi, '\n')
@@ -318,11 +320,11 @@ export function htmlToText(html: string, { keepExamples = false }: HtmlToTextOpt
     // break, as a browser shows `<div>a</div><div>b</div>` on two lines (P2-19)
     .replace(new RegExp(`${BLOCK_TAG}(?:\\s*${BLOCK_TAG})*`, 'gi'), '\n')
     // Bold/strong - just keep the text (no markdown)
-    .replace(/<strong(?:\s[^>]*)?>(.*?)<\/strong>/g, '$1')
-    .replace(/<b(?:\s[^>]*)?>(.*?)<\/b>/g, '$1')
+    .replace(/<strong(?:\s[^>]*)?>(.*?)<\/strong>/gi, '$1')
+    .replace(/<b(?:\s[^>]*)?>(.*?)<\/b>/gi, '$1')
     // Italic/em - just keep the text
-    .replace(/<em(?:\s[^>]*)?>(.*?)<\/em>/g, '$1')
-    .replace(/<i(?:\s[^>]*)?>(.*?)<\/i>/g, '$1')
+    .replace(/<em(?:\s[^>]*)?>(.*?)<\/em>/gi, '$1')
+    .replace(/<i(?:\s[^>]*)?>(.*?)<\/i>/gi, '$1')
     // Lists - a bullet or its number per item, a nested list indented
     .replace(/<(\/)?(ul|ol|li)((?:\s[^>]*)?)>/gi, (_, closing, name, attributes) => listTag(openLists, closing !== undefined, name, attributes))
     // Remove remaining HTML tags

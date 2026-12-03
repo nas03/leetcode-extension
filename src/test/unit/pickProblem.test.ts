@@ -15,10 +15,11 @@ import { capturedDifficulties, capturedPaidOnly } from './capturedList';
  * it one —, a crawler whose search waits for the test and says whether it keeps the list, and the clock of the fake timers, so that the
  * pause after a keystroke is the command's own default and nothing rests on a real delay. What only VS Code's own list can show — that the
  * row stays listed whatever is typed — is in src/test/suite/pickProblem.test.ts; what the real crawler answers is its own spec's
- * (src/test/unit/leetcodeCrawler.network.test.ts), and the last spec here joins the two. The row among the rows the list shows — under
- * the favourites, in place of a failed search's row, through a newer search, a click on a star and a search asked once the crawler
- * keeps the list — has a spec each. The command's pause after a keystroke, and that each keystroke starts it again (BACKLOG P2-54),
- * has its spec after them.
+ * (src/test/unit/leetcodeCrawler.network.test.ts), and three specs join the two: the row in each case that shows it (BACKLOG P2-369). The
+ * row among the rows the list shows — under the favourites, in place of a failed search's row, through a newer search, a click on a
+ * star and a search asked once the crawler keeps the list — has a spec each. The focus and the scroll where that row comes and goes
+ * (BACKLOG P2-366) have their specs after them. The
+ * command's pause after a keystroke, and that each keystroke starts it again (BACKLOG P2-54), has its spec after those.
  */
 
 // `pickProblem` takes `vscode` for the list it opens when a command is given none — none is opened here — and for the star of a row, a
@@ -42,7 +43,7 @@ const pascalsTriangle: ListedProblem = { questionId: '118', title: "Pascal's Tri
 /** The row that says a search waits for LeetCode's problem list, as the command makes it. */
 const downloadingRow = { label: "Downloading LeetCode's problem list", detail: 'The first search of the day downloads it, before the search can answer', alwaysShow: true };
 
-/** What the user does with the list of the spec's own. */
+/** What the user does with the list of the spec's own — and where the focus is, which the test sets as the arrow keys move it (BACKLOG P2-366). */
 interface Use {
     /** Types `value`. */
     type(value: string): void;
@@ -52,6 +53,10 @@ interface Use {
     escape(): void;
     /** Clicks the star of the row labelled `label`. */
     star(label: string): void;
+    /** The focused row: the test sets it as the arrow keys move the focus; the command sets it where it gives the focus back. */
+    activeItems: readonly vscode.QuickPickItem[];
+    /** Each value `keepScrollPosition` was set to: true before the rows are set and false after them, where the command keeps the scroll. */
+    readonly scrollKept: boolean[];
 }
 
 /** A list of the spec's own, as the extension suite gives the command one (`src/test/suite/fakeList.ts`): what the command sets, and what the test makes the user do with it. */
@@ -61,6 +66,7 @@ function ownList(): ProblemList & Use {
     const accepted: (() => unknown)[] = [];
     const hidden: (() => unknown)[] = [];
     const clicked: ((event: vscode.QuickPickItemButtonEvent<vscode.QuickPickItem>) => unknown)[] = [];
+    let kept = false;
     const list: ProblemList & Use = {
         placeholder: undefined,
         matchOnDescription: true,
@@ -68,6 +74,15 @@ function ownList(): ProblemList & Use {
         busy: false,
         items: [],
         selectedItems: [],
+        activeItems: [],
+        scrollKept: [],
+        get keepScrollPosition(): boolean {
+            return kept;
+        },
+        set keepScrollPosition(keep: boolean) {
+            kept = keep;
+            list.scrollKept.push(keep);
+        },
         show: () => undefined,
         dispose: () => undefined,
         onDidChangeValue: (listener) => { typed.push(listener); return nothing; },
@@ -364,6 +379,96 @@ describe("the row that says a search waits for LeetCode's problem list (BACKLOG 
         await run;
     });
 
+    // BACKLOG P2-369. The row's detail says "the first search of the day", and the list shows the row in two other cases too. They are told apart
+    // by the crawler alone, `keepsProblemList()` being false in each (src/test/unit/leetcodeCrawler.network.test.ts); nothing in it is VS Code's,
+    // for the command makes the same row of that answer. Whether the detail is worded for each is a human's to decide; the row as it is, in each
+    // case, is held here.
+    /** LeetCode's page of the problem list as `fetchProblemList` reads it: Two Sum alone, the id as `frontendQuestionId`. */
+    const pageOfTwoSum = () => ({
+        data: {
+            problemsetQuestionList: {
+                total: 1,
+                questions: [{ frontendQuestionId: twoSum.questionId, title: twoSum.title, titleSlug: twoSum.titleSlug, difficulty: twoSum.difficulty, paidOnly: twoSum.paidOnly }],
+            },
+        },
+    });
+    // A day: a fetched list is kept for one (`PROBLEM_LIST_TTL` of the crawler), and is not served past it
+    const DAY = 24 * 60 * 60 * 1000;
+
+    it('is what the list shows while a refresh with nothing kept downloads the list: the search shares that download and asks for no request of its own', async () => {
+        let release: () => void = () => undefined;
+        const gate = new Promise<void>((resolveGate) => { release = resolveGate; });
+        const transport = vi.fn<Transport>(async () => {
+            await gate;
+            return pageOfTwoSum();
+        });
+        const crawler = new LeetCodeCrawler({ transport });
+        const list = ownList();
+        const run = opened(list, crawler);
+
+        // The refresh of "LeetCode: Refresh Problem List", into a crawler that kept nothing: its one page waits for the spec
+        const refresh = crawler.refreshProblemList();
+        await settled();
+        expect(transport).toHaveBeenCalledTimes(1);
+        expect(crawler.keepsProblemList()).toBe(false);
+
+        await typed(list, 'two');
+        expect(transport).toHaveBeenCalledTimes(1);
+        expect(list.items).toEqual([downloadingRow]);
+        expect(list.busy).toBe(true);
+
+        release();
+        await refresh;
+        await settled();
+        expect(labels(list)).toEqual(['0001. Two Sum']);
+        expect(list.busy).toBe(false);
+        expect(transport).toHaveBeenCalledTimes(1);
+
+        list.escape();
+        await run;
+    });
+
+    it('is what the list shows once the kept list is a day old, the list open meanwhile: the search downloads the list again, and the answer replaces the row', async () => {
+        let release: () => void = () => undefined;
+        const gate = new Promise<void>((resolveGate) => { release = resolveGate; });
+        let requests = 0;
+        const transport = vi.fn<Transport>(async () => {
+            // The download of the day before answers at once; the search's waits for the spec
+            requests += 1;
+            if (requests > 1) {
+                await gate;
+            }
+            return pageOfTwoSum();
+        });
+        const crawler = new LeetCodeCrawler({ transport });
+        await crawler.fetchProblemList();
+        const list = ownList();
+        const run = opened(list, crawler, storeOf([pascalsTriangle]));
+        expect(labels(list)).toEqual(["0118. Pascal's Triangle"]);
+        expect(crawler.keepsProblemList()).toBe(true);
+
+        // A day passes with the list open, and nothing is asked until a search is
+        vi.setSystemTime(Date.now() + DAY);
+        expect(crawler.keepsProblemList()).toBe(false);
+        expect(transport).toHaveBeenCalledTimes(1);
+
+        await typed(list, 'two');
+        expect(transport).toHaveBeenCalledTimes(2);
+        expect(labels(list)).toEqual(["0118. Pascal's Triangle", downloadingRow.label]);
+        expect(list.items.at(-1)).toEqual(downloadingRow);
+        expect(list.busy).toBe(true);
+
+        release();
+        await settled();
+        await settled();
+        expect(labels(list)).toEqual(['0001. Two Sum']);
+        expect(list.busy).toBe(false);
+        expect(transport).toHaveBeenCalledTimes(2);
+
+        list.escape();
+        await run;
+    });
+
     it('is named in README as the list shows it', async () => {
         const list = ownList();
         const asked: Asked[] = [];
@@ -372,6 +477,250 @@ describe("the row that says a search waits for LeetCode's problem list (BACKLOG 
 
         const readme = readFileSync(resolve(__dirname, '..', '..', '..', 'README.md'), 'utf8').replace(/\r\n/g, '\n');
         expect(readme).toContain(`\`${list.items.at(-1)?.label}\``);
+
+        list.escape();
+        await run;
+    });
+});
+
+// BACKLOG P2-366. VS Code puts the focus on the first row it lists and scrolls back to the top whenever rows are set, so on its own list the row that
+// says a search waits for the problem list took the focus off the row walked to when it came, and the answer took it when the row went — the suite's
+// reading, on that list (src/test/suite/pickProblem.test.ts). The command now gives the focus back to the problem focused before, with the scroll kept,
+// where the rows hold it: as a click on a star does (BACKLOG P1-6), which goes through the same way since, and keeps the scroll whatever is focused —
+// the row clicked must not move under the pointer. The list here says where the focus is —
+// the test sets it, and reads what the command set —; `keepScrollPosition` true before the rows and false after them is the scroll's being kept. The
+// pause after a keystroke is the command's own default here, under the fake clock
+describe('the focus and the scroll where the row comes and goes (BACKLOG P2-366)', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it('the row comes: the problem focused is focused again among the rows made again, and the scroll was kept while they were set', async () => {
+        const list = ownList();
+        const asked: Asked[] = [];
+        const run = opened(list, crawlerAskedBy(asked, () => false), storeOf([pascalsTriangle, twoSum]));
+
+        // Walked to the second favourite; the keystroke makes no rows again
+        list.activeItems = [list.items[1]];
+        list.type('tw');
+        // One millisecond short of the command's pause: the row is not there yet, and nothing touched the focus
+        await vi.advanceTimersByTimeAsync(49);
+        expect(labels(list)).toEqual(["0118. Pascal's Triangle", '0001. Two Sum']);
+        expect(list.scrollKept).toEqual([]);
+
+        await vi.advanceTimersByTimeAsync(1);
+        expect(labels(list)).toEqual(["0118. Pascal's Triangle", '0001. Two Sum', downloadingRow.label]);
+        // The focused row is Two Sum's, made again — the new row, not the one focused before —, and the scroll was kept across the setting
+        expect(list.activeItems).toHaveLength(1);
+        expect(list.activeItems[0]?.label).toBe('0001. Two Sum');
+        expect(list.activeItems[0]).toBe(list.items[1]);
+        expect(list.scrollKept).toEqual([true, false]);
+
+        list.escape();
+        await run;
+    });
+
+    it('the answer ends the wait: the problem focused is focused again among the rows of the answer, and the scroll was kept', async () => {
+        const list = ownList();
+        const asked: Asked[] = [];
+        const run = opened(list, crawlerAskedBy(asked, () => false), storeOf([pascalsTriangle, twoSum]));
+
+        list.activeItems = [list.items[1]];
+        await typed(list, 'tw');
+        expect(labels(list)).toEqual(["0118. Pascal's Triangle", '0001. Two Sum', downloadingRow.label]);
+
+        // Walked to the first meanwhile. The answer's rows are the two favourites, each part in the search's order: Pascal's Triangle is its second now
+        list.activeItems = [list.items[0]];
+        asked[0].resolve([twoSum, pascalsTriangle]);
+        await settled();
+        expect(labels(list)).toEqual(['0001. Two Sum', "0118. Pascal's Triangle"]);
+        expect(list.activeItems).toHaveLength(1);
+        expect(list.activeItems[0]?.label).toBe("0118. Pascal's Triangle");
+        expect(list.activeItems[0]).toBe(list.items[1]);
+        // Kept twice: as the row came and as it went
+        expect(list.scrollKept).toEqual([true, false, true, false]);
+
+        list.escape();
+        await run;
+    });
+
+    // The search that waited for nothing had no time to be walked through: its answer is as any search's — on VS Code's list the focus goes to
+    // the first row
+    it("a search that waited for nothing leaves the focus and the scroll to VS Code: its rows are set, and nothing else", async () => {
+        const list = ownList();
+        const asked: Asked[] = [];
+        const run = opened(list, crawlerAskedBy(asked, () => true), storeOf([pascalsTriangle, twoSum]));
+
+        list.activeItems = [list.items[1]];
+        await typed(list, 'tw');
+        expect(labels(list)).toEqual(["0118. Pascal's Triangle", '0001. Two Sum']);
+        const focused = list.activeItems[0];
+        expect(list.scrollKept).toEqual([]);
+
+        // The answer sets the rows — the same problems, made again —, and the command gives the focus to none of them: the row focused before is
+        // the one the test set still, an object the new rows do not hold
+        asked[0].resolve([twoSum, pascalsTriangle]);
+        await settled();
+        expect(labels(list)).toEqual(['0001. Two Sum', "0118. Pascal's Triangle"]);
+        expect(list.items).not.toContain(focused);
+        expect(list.activeItems).toHaveLength(1);
+        expect(list.activeItems[0]).toBe(focused);
+        expect(list.scrollKept).toEqual([]);
+
+        list.escape();
+        await run;
+    });
+
+    it('an answer that holds not the problem focused leaves both to VS Code', async () => {
+        const list = ownList();
+        const asked: Asked[] = [];
+        const run = opened(list, crawlerAskedBy(asked, () => false), storeOf([pascalsTriangle, twoSum]));
+
+        list.activeItems = [list.items[1]];
+        await typed(list, 'tw');
+        const focused = list.activeItems[0];
+        expect(list.scrollKept).toEqual([true, false]);
+
+        // Pascal's Triangle alone: Two Sum's row goes, and with it the focus the command could keep
+        asked[0].resolve([pascalsTriangle]);
+        await settled();
+        expect(labels(list)).toEqual(["0118. Pascal's Triangle"]);
+        expect(list.items).not.toContain(focused);
+        expect(list.activeItems).toHaveLength(1);
+        expect(list.activeItems[0]).toBe(focused);
+        // The row's coming alone
+        expect(list.scrollKept).toEqual([true, false]);
+
+        list.escape();
+        await run;
+    });
+
+    it('the row itself focused — no problem —: the answer leaves both to VS Code', async () => {
+        const list = ownList();
+        const asked: Asked[] = [];
+        const run = opened(list, crawlerAskedBy(asked, () => false));
+
+        // No favourites: the row alone, and nothing focused as it comes
+        await typed(list, '8');
+        expect(list.items).toEqual([downloadingRow]);
+        expect(list.scrollKept).toEqual([]);
+
+        const onTheRow = list.items[0];
+        list.activeItems = [onTheRow];
+        asked[0].resolve([twoSum]);
+        await settled();
+        expect(labels(list)).toEqual(['0001. Two Sum']);
+        // The command gave the focus to no row: the one the test set is focused still
+        expect(list.activeItems).toHaveLength(1);
+        expect(list.activeItems[0]).toBe(onTheRow);
+        expect(list.scrollKept).toEqual([]);
+
+        list.escape();
+        await run;
+    });
+
+    it('the row goes with no answer — a newer search asked once the crawler keeps the list —: the problem focused is focused again, and the scroll was kept', async () => {
+        const list = ownList();
+        const asked: Asked[] = [];
+        let keeps = false;
+        const run = opened(list, crawlerAskedBy(asked, () => keeps), storeOf([pascalsTriangle, twoSum]));
+
+        list.activeItems = [list.items[1]];
+        await typed(list, '8');
+        expect(labels(list)).toEqual(["0118. Pascal's Triangle", '0001. Two Sum', downloadingRow.label]);
+        expect(list.scrollKept).toEqual([true, false]);
+
+        // Walked to the first meanwhile
+        list.activeItems = [list.items[0]];
+        keeps = true;
+        await typed(list, '84');
+        expect(labels(list)).toEqual(["0118. Pascal's Triangle", '0001. Two Sum']);
+        expect(list.activeItems).toHaveLength(1);
+        expect(list.activeItems[0]?.label).toBe("0118. Pascal's Triangle");
+        expect(list.activeItems[0]).toBe(list.items[0]);
+        expect(list.scrollKept).toEqual([true, false, true, false]);
+
+        list.escape();
+        await run;
+    });
+
+    // A click on a star goes through the same way since (BACKLOG P1-6): the problem focused is focused again among the rows made again, with
+    // the scroll kept — as the suite's two StarList specs hold it on a list of their own (src/test/suite/pickProblem.test.ts)
+    it("a click on a star with a problem row focused: that problem's row made again is focused, and the scroll was kept", async () => {
+        const list = ownList();
+        const asked: Asked[] = [];
+        const run = opened(list, crawlerAskedBy(asked, () => false), storeOf([twoSum]));
+
+        await typed(list, 'two');
+        expect(labels(list)).toEqual(['0001. Two Sum', downloadingRow.label]);
+        list.activeItems = [list.items[0]];
+
+        list.star('0001. Two Sum');
+        await settled();
+        expect(labels(list)).toEqual(['0001. Two Sum', downloadingRow.label]);
+        expect(list.activeItems).toHaveLength(1);
+        expect(list.activeItems[0]).toBe(list.items[0]);
+        expect(list.items[0].buttons?.[0]?.tooltip).toBe('Add to favourites');
+        // The click alone: no row was focused as the row came
+        expect(list.scrollKept).toEqual([true, false]);
+
+        list.escape();
+        await run;
+    });
+
+    // A star's click keeps the scroll whatever is focused, as before BACKLOG P2-366: the row clicked must not move under the pointer (BACKLOG
+    // P1-6). With the row itself focused — no problem —, the command gives the focus to no row: VS Code's first row has it
+    it('a click on a star with no problem row focused: the rows are made again with the scroll kept, and the focus is left to VS Code', async () => {
+        const list = ownList();
+        const asked: Asked[] = [];
+        const run = opened(list, crawlerAskedBy(asked, () => false), storeOf([pascalsTriangle, twoSum]));
+
+        await typed(list, 'two');
+        expect(labels(list)).toEqual(["0118. Pascal's Triangle", '0001. Two Sum', downloadingRow.label]);
+        const onTheRow = list.items[2];
+        list.activeItems = [onTheRow];
+
+        list.star("0118. Pascal's Triangle");
+        await settled();
+        expect(labels(list)).toEqual(["0118. Pascal's Triangle", '0001. Two Sum', downloadingRow.label]);
+        expect(list.items[0].buttons?.[0]?.tooltip).toBe('Add to favourites');
+        // The scroll was kept while the rows were set, and the command gave the focus to no row — not to the row made again of the one focused
+        expect(list.scrollKept).toEqual([true, false]);
+        expect(list.items).not.toContain(onTheRow);
+        expect(list.activeItems).toHaveLength(1);
+        expect(list.activeItems[0]).toBe(onTheRow);
+
+        list.escape();
+        await run;
+    });
+
+    // The one place that makes the rows again and keeps nothing: a keystroke. VS Code puts the focus on the first row at every value change
+    // (CLAUDE.md, Gotchas), and whether the command gives it back is a human's decision (BACKLOG P2-376)
+    it("a keystroke that makes the rows again — the prefix typed away — keeps neither", async () => {
+        const list = ownList();
+        const asked: Asked[] = [];
+        const run = opened(list, crawlerAskedBy(asked, () => true), storeOf([twoSum]));
+
+        await typed(list, 'm: two');
+        asked[0].resolve([twoSum]);
+        await settled();
+        expect(labels(list)).toEqual(['0001. Two Sum']);
+        expect(list.items[0]?.alwaysShow).toBe(true);
+        list.activeItems = [list.items[0]];
+
+        // The rows are made again, unmarked (BACKLOG P2-295), in the turn of the keystroke: the command gives the focus to no new row — the test's
+        // row is the one focused still, an object the new rows do not hold —, and the scroll was not asked for
+        list.type('two');
+        expect(labels(list)).toEqual(['0001. Two Sum']);
+        expect(list.items[0]?.alwaysShow).toBeUndefined();
+        expect(list.activeItems).toHaveLength(1);
+        expect(list.activeItems[0]?.alwaysShow).toBe(true);
+        expect(list.items).not.toContain(list.activeItems[0]);
+        expect(list.scrollKept).toEqual([]);
 
         list.escape();
         await run;

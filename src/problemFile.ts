@@ -125,8 +125,12 @@ export interface ProblemFileDeps<TProblem> {
   showInformationMessage(message: string): unknown;
 }
 
-/** True when `error` carries Node's error `code` — as `EEXIST` from a write that found something at the path. */
-function hasCode(error: unknown, code: string): boolean {
+/**
+ * True when `error` carries Node's error `code`: as `EEXIST` from a write of the seam's that found something at the path, and as
+ * `ENOENT` or `ENOTDIR` from a look of the disk's that found nothing (`whatIsAt`, src/problemFileDisk.ts). Exported for both, so
+ * that the disk keeps no copy of its own (BACKLOG P2-34).
+ */
+export function hasCode(error: unknown, code: string): boolean {
   return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === code;
 }
 
