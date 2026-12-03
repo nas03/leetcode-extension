@@ -11232,6 +11232,7 @@ the job's minutes is what this records; until then the gain is an inference from
 **Blocked:** only a human can read a run, and INFRA-12c has been pushed by none — unblocked when its first runs are on the Actions tab.
 **Decision (human, 2026-12-02 — the user asked the integrator to decide for them):** not a human's to read. The integrator reads the jobs' durations with `gh run view` once INFRA-12c has reached CI through a human's push; the item waits for that push alone.
 **Attempts:** 0 — nothing is the loop's to build.
+**Read (integrator, 2026-12-03, CI run 47013268234 — the first run with INFRA-12c, the user's push of `autonomy` @ `a04ef10`):** the floor job, a cache miss and a save, took 86 s end to end (start 01:38:45, end 01:40:11). Its hit, and the other jobs' durations, come with the next push.
 
 ### [x] INFRA-124 · The floor job under INFRA-12b's step fails in an outage, where today it passes `S`
 **Why:** INFRA-12b's review. The step asks the update service for `stable` in every job it runs in, and ends the process with 1 where the
@@ -11454,6 +11455,7 @@ INFRA-12c reads the check's script as text alone, and INFRA-12e runs it by bash 
 bash answer as the save reads — and that the gate stays green in the Windows job with INFRA-12e's spec, which is to pass there or to
 be pending with `bash was not found`, never red.
 **Attempts:** 0 — nothing is the loop's to build.
+**Read (integrator, 2026-12-03, CI run 47013268234 — the first run with INFRA-12c, the user's push of `autonomy` @ `a04ef10`):** the floor job printed `[ci] floor=1.74.0`, missed (`Cache not found for input keys: vscode-test-Linux-1.74.0`), downloaded, ran the suite (346 passing, then 1 in its folder run), found the build complete and saved it (`Cache saved with key: vscode-test-Linux-1.74.0`, 125.17 MiB in `gh cache list`); the job took 86 s. The Node 22, Node 24 and Windows jobs failed at `npm run check` (Python 3.12's wording, fixed in `57c2b3e`; Windows: INFRA-185) before their restore ran, so their keys were neither restored nor saved. Still to read: the next run, whose floor job should restore that key and not save it again, and the first run where the other jobs pass the gate.
 
 ### [x] INFRA-13 · Name the audit findings that are left after P2-40 `S`
 **Why:** Found while doing P2-40. With the upgrade, npm's summary of the whole dependency tree went from `5 vulnerabilities
