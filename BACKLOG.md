@@ -4093,6 +4093,49 @@ an error of a status, is made in one and not the others.
 and its own copy is gone, their specs are green and so is `npm run check`; or the copies stand and this record says why.
 **Notes:** to route: `fixtures.ts` and five of the six files are the core lane's, `readme.test.ts` is lane infra's. Free to take.
 
+### [x] INFRA-191 · A stand-in of VS Code in INFRA-159's specs printed its pid before it bound its listener of SIGINT: one red gate in a baseline `S`
+**Why:** The baseline gate of a lane's session on a clean tree — `autonomy` at `f83fe2d`, the integration of lane features — was red: `npm run check`
+ended in `src/test/unit/brokenOutput.test.ts`, `has nothing sent again to a VS Code that closes on the first: the launcher ends with status 1 once
+it has closed, and says nothing of a second` — `expected 'Closing VS Code gracefully\nExit code: 0\n'`,
+received `…Exit code: SIGINT\n` (line 751 of the file at `f83fe2d`); 1 failed, 3652 passed (3653). [executed 2026-12-03, macOS arm64,
+Node v24.18.0] The file alone passed at once (25), and the whole unit suite in each of six runs after (3653): one red in seven — the gate and the
+six runs —, with what else the machine ran not read (`ps` is denied).
+The stand-in `vsCode(closes)` printed its helper's pid — the line `run` waits for, then sends the launcher's stand-in its SIGTERM, which
+`interruptRun` answers at once with a SIGINT to VS Code's — and bound its own listener on the next line. In the window between the two, with no
+listener bound, SIGINT is the kernel's default: the stand-in died of it, and the launcher's handler of its `close` printed the signal in place of
+the code. That the code is the signal names the road: with its listener bound the stand-in leaves by `process.exit(0)`, never by a signal.
+**Done when:** the stand-in binds its listener before it prints the pid; a spec of the describe holds it to that order; `npm run check` is green.
+**Notes:** [executed the same day; throwaways in the spec, since removed] The listener bound 50 ms after the line: both rows of the describe red
+in each of two runs — the first by `[1, null, '']` against `[null, 'SIGKILL', '']` (line 735 of that file), its launcher ended by itself with
+status 1 once its VS Code was gone; the second by the baseline's message. The line 50 ms after the binding: both rows green, in one run. The two
+lines swapped under the new spec: the rows green in one run and the spec red ("closes true: the pid's line, once the listener is bound: expected 2
+to be greater than 3") — the window is between two lines of a script, an order no run of the rows can hold; the pid's line wrapped in a
+`setTimeout`: the rows green, the spec red by its guard ("expected -1 to be greater than 2"). The spec reads the stand-in's code by whole lines,
+as the rows read a child's report (INFRA-153): the helper's code holds the listener's text too, on another line. Not measured: the rate beyond
+those seven runs; CI's runners; Windows, where the rows skip themselves. The real launcher has the corner and cannot close it (CLAUDE.md, the row
+of `npm run test:ext`: a VS Code stopped at its birth died of the first SIGINT alone, no handler installed yet). No product source is touched:
+INFRA-159's module is as it was. The skill's step 1 made "restore green" the item of the iteration, as INFRA-72's record has it; this is the
+item of that red.
+**Done:** this commit — `vsCode` binds `listens(closes)` before it prints `pidLine`, two names the spec that holds the order reads; GOTCHAS.md has
+the bullet (`claudeMd.test.ts` holds its floor at 39 bullets); the CHANGELOG's bullet stands under INFRA-159's. Review (loop-reviewer, foreground):
+APPROVE, no must-fix; four should-fix, all taken — the two line numbers named as the file's at `f83fe2d`; "one gate in seven" made "one red in
+seven", one of the seven being the gate; "an idle machine" and "both green" made one run each, as measured. Follow-up filed: INFRA-192, the
+launcher's stand-in and INFRA-152's printing `ready` last by a comment alone. Gate on the committed tree: `npm run check` 3654 in 56; `npm run
+test:ext` on 1.149.0 349 passing, 5 pending, then 1 passing, exit 0 (no suite source changed); the floor not run. Size: 93 raw
+lines (`BACKLOG.md` 43, the spec 25 + 2, `GOTCHAS.md` 13, `CHANGELOG.md` 4, `claudeMd.test.ts` 3 + 3): `S`.
+
+### [ ] INFRA-192 · Two stand-ins of the launcher print their `ready` once their listeners are bound by a comment alone: no spec holds the order `S`
+**Why:** From the review of INFRA-191, by reading; not run. In `src/test/unit/brokenOutput.test.ts` the launcher's stand-in of INFRA-159's describe
+prints `ready` — what the spec's `run` waits for, then sends it its SIGTERM — after `ctrlc1` and `interruptWhenSignalled` are bound, as its comment
+says ("once all above is bound"); INFRA-152's `node(installed)` prints `ready` after its handler of SIGINT and `interruptWhenSignalled`. A SIGTERM
+landing before those are bound would end either by Node's default, as INFRA-191's stand-in of VS Code was ended by its SIGINT: the same window, open
+to an edit that moves the line, and to no spec.
+**Done when:** a spec of the file holds each `ready` line to come after the listeners its comment names, as INFRA-191's spec holds VS Code's stand-in
+by whole lines; a `ready` printed first turns each red once, by a mutant; `npm run check` is green.
+**Notes:** free to take; the lane core's file, beside INFRA-191. The rows that run the two stand-ins would be expected to pass under such an edit
+in a run — each launcher is bound within microseconds of its start —, as INFRA-191's two rows did; that is read, not run. Whether one reading holds
+every stand-in of the file that is sent a catchable signal is the builder's.
+
 ### [x] P2-385 · `tooManyRequests` is built in two describes of `leetcodeCrawler.network.test.ts`: the retry spec's and the P2-98 describe's `S`
 **Why:** Found in the second read of P2-365, which gave the P2-98 describe a helper of that name for a 429 with a `Retry-After` header, beside the
 one the retry spec has had since P1-7: the same four lines twice, and a change to how the spec builds a 429 is made in one and not the other.

@@ -332,6 +332,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   started, and the launcher exits 1. Before, it ran on until Ctrl+C was pressed a second time; measured on macOS with the main process
   stopped, in both launches: the second launch's folder and profile are removed on that exit, as after a graceful close. No change to
   the extension's behaviour (BACKLOG INFRA-159).
+- A stand-in of VS Code in a unit test of the launcher's second signal printed the line the test waits for before it bound its listener
+  of SIGINT, so the launcher's first SIGINT could end it in the window between the two lines: one run in seven on one machine was red
+  by it, `Exit code: SIGINT` where `Exit code: 0` is expected. The stand-in binds its listener before it prints the line, and a unit
+  test holds it to that order. No change to the extension's behaviour (BACKLOG INFRA-191).
 - `npm run check` compiles the extension's own sources against the types of Node 16 as well — the Node of the oldest VS Code's
   extension host — (`npm run compile:node16`, `tsconfig.node16.json`). `tsconfig.json` compiles against the Node types of the
   tooling, 22, and so accepted a typed call that exists from Node 17 on, which the floor's host cannot make; one now fails the

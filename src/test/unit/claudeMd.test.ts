@@ -53,9 +53,9 @@ describe('the Gotchas of CLAUDE.md are a file of their own, which CLAUDE.md impo
         const file = read('GOTCHAS.md');
         expect(file.split('\n')[0], 'the first line').toBe('# Gotchas (verified 2026-11-28)');
         // 38 as the list stands once the move was merged (2026-12-03): the 37 it was moved with, and the bullet `autonomy` had added to
-        // CLAUDE.md's old section meanwhile, carried into this file at its place. Fewer is a bullet lost — by an edit, or by a merge that
-        // takes the old section's end.
-        expect(bulletsOf(file).length, 'bullets at the left margin, 38 as the list stands').toBeGreaterThanOrEqual(38);
+        // CLAUDE.md's old section meanwhile, carried into this file at its place; 39 with the stand-in's ready line (INFRA-191), added the same
+        // day. Fewer is a bullet lost — by an edit, or by a merge that takes the old section's end.
+        expect(bulletsOf(file).length, 'bullets at the left margin, 39 as the list stands').toBeGreaterThanOrEqual(39);
     });
 
     it('the heading in CLAUDE.md is the pointer alone: no bullet of the list is under it', () => {
