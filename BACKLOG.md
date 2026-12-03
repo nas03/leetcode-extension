@@ -15291,11 +15291,40 @@ passed`. CHANGELOG Fixed. [mutants, each reverted] each message put back to `…
 `traceback.format_exception_only` of a one-line `ValueError`, the same on 3.8 to 3.13 (review). Follow-up: P2-360.
 **Review (loop-reviewer): APPROVE, no must-fix;** its should-fix (this record) taken; its follow-up filed as P2-360.
 
-### [ ] P2-360 · No spec with a real `python3` reads `the linked list has a cycle` `S`
+### [x] P2-360 · No spec with a real `python3` reads `the linked list has a cycle` `S`
 **Why:** Found by the review of P2-302. The tree's line is read by the suite's Flatten spec; the linked list's is pinned in the script alone, and no solution of the suite leaves a
 list with a node reached twice — returned, or changed in place as Reorder List's method changes it.
 **Done when:** the suite's Reorder List spec (`src/test/suite/runExamples.test.ts`) runs a solution that leaves the list with a cycle and reads its line
 `FAIL example 1: raised ValueError: the linked list has a cycle`; `npm run check` and `npm run test:ext` exit 0.
+**Done:** this commit — a third solution in the suite's Reorder List spec (`src/test/suite/runExamples.test.ts`), and the lines it is read by.
+The passing solution with one assignment left out — the first half's last node is not cut off from the second half: `tail, slow.next =
+slow.next, None` is `tail = slow.next` — links the nodes given anew and leaves them so that the list read back from the head reaches a
+node twice: `FAIL example 1: raised ValueError: the linked list has a cycle`, `FAIL example 2: raised ValueError: the linked list has a
+cycle`, `0/2 examples passed`, and no message; the spec's title names it. [executed 2026-12-03, python3 3.10.20, macOS arm64, VS Code
+1.149.0] Run first under three mutants of `list_node_values` (`src/text/runnerScript.ts`), each restored — the tree clean after each —, each
+356 passing and 1 failing, that spec alone: the message put back to P2-302's (`the linked list returned has a cycle`) red at the lines, both
+examples naming a return the method does not make; the guard ending the reading without a word (`return values` for the `raise`) red at the
+outcome, the channel reading `PASS example 1`, `PASS example 2`, `2/2 examples passed` — the values met before the node reached again are the
+expected list in both examples, so a reader that stopped there in silence would pass a list with a cycle —; the guard removed whole red at
+the outcome too, the reading not ending: `Python was stopped after 10 seconds: the examples did not finish in time.`, `'not-run' !== 'failed'`,
+the suite 50 s for it. No product source, README, CHANGELOG or CLAUDE.md changed: a spec alone. Not run: a list returned with a cycle — the
+Done when names the Reorder List spec alone —; the floor, for no product source changed; Windows, Linux. On the tree with the spec `npm run
+check` exit 0 (3682); `npm run test:ext` exit 0 (357 + 1, 5 pending). Review (loop-reviewer, foreground: 1.9 min / 75.1k tokens / 15 tool
+uses; it ran check — 3682 —, no extension run, no mutant): APPROVE, no must-fix, no should-fix; the fixture traced by hand — not run for
+its shape —, and the line raised at one place alone, reached through the argument read back after the call. Follow-up: P2-425, filed beside
+this item (a list returned with a cycle). 43 raw lines in 2 files for an `S`, counted after the review (26 before it).
+
+---
+
+### [ ] P2-425 · A list returned with a cycle is read by no spec with a real `python3` `S`
+**Why:** Found by the review of P2-360. The suite's Reorder List spec leaves a list changed in place with a node reached twice, and the line
+`the linked list has a cycle` is read by a real `python3` there. A list a method returns with a cycle — `list_node_values` on the return, the
+loop of `PLAIN` in `src/text/runnerScript.ts` — is read by none still: the suite runs one problem whose method returns a linked list, Add Two
+Numbers, and its solutions return lists without one [read: the slugs the suite asks `capturedCrawler` for; `returns: 'list_node'` with no
+`changed` in `src/test/unit/text/exampleCases.test.ts`].
+**Done when:** a spec of the suite with a real `python3` on a problem whose method returns a linked list runs a solution that returns a list
+with a node reached twice and reads `FAIL example 1: raised ValueError: the linked list has a cycle`; `npm run check` and `npm run test:ext`
+exit 0.
 
 ---
 
