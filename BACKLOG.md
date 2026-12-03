@@ -7834,7 +7834,7 @@ other specs of the file went red. [read] The first is caught by the spec's own `
 `toEqual`, as the spec above it does for the tree, with the fixture's claim asserted too, the second line of `listSnippet` being
 `# class ListNode:` (the review of P2-71) —, and a run with that step left out turns it red.
 
-### [!] P2-72 · A Pandas problem made runnable gets an import it does not need, and never a call `S`
+### [ ] P2-72 · A Pandas problem made runnable gets an import it does not need, and never a call `S`
 **Why:** Decision left by P1-1c. `isPython` (`src/text/languages.ts`) is true for Pandas, so with `leetcode.makeRunnable` on, a Pandas starter
 gets `from typing import *` above a starter that names nothing of `typing`'s, `pass` in its empty body and no main block: `sampleCalls` makes a
 call of a method alone, and a Pandas starter's `def` stands in no class (`src/text/runnable.ts`). Pinned as it is at the end of
@@ -7886,6 +7886,7 @@ of the setting and a CHANGELOG bullet under "as now"; the third way's cost; how 
 reading of `MADE_RUNNABLE` was one row short: all three name no name of `typing`'s, by reading. No second pass.
 **Blocked:** a human's decision — the loop recommends "as now"; unblocked when a human decides.
 **Attempts:** 0
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** as now, the loop's recommendation. A Pandas starter stays made runnable (`from typing import *`, `pass`, no main block), since leaving it out hands users a file Python refuses. README's row of `leetcode.makeRunnable` and `package.json`'s description of the setting say a Pandas starter is made runnable too and what it gets; a CHANGELOG `[Unreleased]` bullet; the KNOWN QUIRK spec says decided. No source change. The third way (the import only above a starter that names a `typing` name) is not taken now. Ready.
 
 ### [x] P2-75 · The README shows no file in a language other than Python3 `S`
 **Why:** Filed by P1-1d. Since it, `Fetch LeetCode Problem` writes a problem in the comments of another language, and the README says so in words
