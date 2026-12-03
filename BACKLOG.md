@@ -13321,7 +13321,7 @@ hold it by `process.platform`, README says so, and CHANGELOG has the line.
 **Notes:** needs a human's decision; nothing to build before it.
 **Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** yes — on Windows, with no `python.defaultInterpreterPath` set, `interpreterOf` falls back on `python`, the name both python.org's installer and the Microsoft Store install put on the PATH (`py -3` is the launcher, not on every install, and is two words where the code takes one); macOS and Linux keep `python3`. Specs of `interpreterOf` per platform, README's Run Examples and Debug Examples lines, a CHANGELOG `[Unreleased]` bullet. The Python extension's own setting still wins wherever it is set. Ready, for the features lane.
 
-### [ ] INFRA-196 · `.github/dependabot.yml`'s comment still names the probe's spec among the readers of the library's `out/`, which since INFRA-20c it does not read `S`
+### [x] INFRA-196 · `.github/dependabot.yml`'s comment still names the probe's spec among the readers of the library's `out/`, which since INFRA-20c it does not read `S`
 **Why:** INFRA-116's comment on `autonomy` names the test files whose code reads the library's transpiled folder, and its spec
 (`namesTheLibrary`, `src/test/unit/dependabot.test.ts`) holds the list to the tree: a file counts whose strings name `@vscode` and
 `test-electron`, or a path under `@vscode/test-electron/`. `keybindingProbe.test.ts` read `out/download.js` for the name of the staged
@@ -13331,6 +13331,29 @@ the lane's branch has neither INFRA-116 nor, after the merge, the spec it reword
 **Done when:** a human decides — the reader counts a file under the library's folder alone, or the stand-in's path is built so as not to
 be counted —, and the comment and the spec say the same.
 **Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** the reader counts a file whose strings name a path under the library's own folder (`node_modules/@vscode/test-electron/out/…`) alone, not the stand-in's folder name — the comment of `.github/dependabot.yml` and `namesTheLibrary` in `src/test/unit/dependabot.test.ts` say the same, and `keybindingProbe.test.ts` drops out of the list. Ready.
+**Done:** this commit — the human's decision built. `namesTheLibrary` no longer collects a file's strings flat, where `@vscode` and
+`test-electron` anywhere made a reader: it reads each list — the arguments of a call, the elements of an array, the sides of a `+` — as
+one path of its parts, the strings one after the other, a spread standing for the rest and anything else ending the path, and a file
+counts when such a path goes on under the library's own folder: `@vscode/test-electron/` and a character after it. The folder alone, to
+its slash included, does not. The comment of `.github/dependabot.yml` says the same and names four readings — `unit/brokenOutput.test.ts`,
+`unit/ciWorkflow.test.ts`, `unit/stableReleases.test.ts`, `unit/vscodeDownload.test.ts` —; `unit/keybindingProbe.test.ts` dropped out,
+its stand-in's folder alone having named the library, as the decision asked. Specs: a table `it` of 20 rows on texts of the reader's forms
+and of what is none (the stand-in's two lines as `keybindingProbe.test.ts` writes them), and the INFRA-116 `it` holding the comment to
+the rule's sentence. [executed 2026-12-03, macOS arm64] Tests first: the table red on the stand-in's folder, then the list red with the
+comment's five names against the tree's four. Thirteen mutants on the final tree, each restored. Of the reader: a spread ends the path
+(2 red), a template is no string (1), any other node is the rest (1), nothing joined from parts (2), every string of a file in one
+flattened order, as the old reader read them (2), the folder to its slash counts (1), `out/` alone counts (2), two strings concatenated
+are no string (1), a name beside a string is a string (1), the folder's slash dropped from the pattern (2). Of the comment: the probe's
+spec named again (1), `stableReleases` dropped (1), the rule's sentence gone (1). Review (loop-reviewer, foreground: 3.2 min / 89k
+tokens / 23 tool uses; it ran the spec and check alone): APPROVE, no must-fix. Two of three should-fix taken: the folder's name to its
+slash counted as under it — a stand-in built so would have been listed, the defect of this item in another spelling —, so a character must
+follow the folder's slash (with it two strings concatenated are read as one string, for `forEachChild` visits a `+` token as a child);
+the comment read as if `out/` were required — its path is an example now, and a row holds a file of the folder's that is not in `out/`.
+The review's follow-up is a sentence of the comment: a path built in two steps is not seen. Not taken: a `.tsx` under `src/test` is not
+walked (INFRA-116's reader; none exists, and vitest's glob is `*.test.ts`). Not seen, by the decision: the rest passed in a name — the
+shape of a mock's callback —; a reading written so, or in two steps, is not named in the comment. Gate: check 3719 in 57; ext 363
+passing, 8 pending, then 1 passing, exit 0; `npx vsce ls` the six. Not run: the floor, the probe, CI, Linux, Windows. 7 raw lines in
+the comment and 110 in the spec for an `S`.
 
 ### [x] INFRA-21 · An interrupt during a download leaves what it staged `S`
 **Why:** Found while doing INFRA-18a. The deadline of INFRA-18 removes the archive a failed download staged; an interrupt does not.

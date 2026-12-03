@@ -131,24 +131,72 @@ const pinned = rulesFor(pinsIn(read('src/test/unit/manifest.test.ts')), devDepen
 // folder of `@vscode/test-electron` to hold this repository's tooling to what the library does, and a bump that recompiles that folder
 // turns the gate red for the reading's sake alone. That red is the signal to read the library again and remake the reading: the library
 // is neither pinned nor ignored. The comment names the library and each of those files, which are found from the tree by their code
-// naming a file of the library by a path — in their strings, not in their comments —, so that a path joined from its parts, or one that
-// goes on in a variable, is seen as well as one written whole. This file is left out of them: its code names the library to hold the
-// others to it.
+// naming a file of the library by a path — in their strings, not in their comments —, as `namesTheLibrary` reads one. This file is left
+// out of them: its code names the library to hold the others to it.
 const LIBRARY = '@vscode/test-electron';
 
-/** Whether the code of a TypeScript source names a file under the library's folder by a path: one written whole, or joined from its two path parts. An import of the package names none. */
-function namesTheLibrary(source: string): boolean {
-    const pieces: string[] = [];
-    const visit = (node: ts.Node): void => {
-        if (ts.isStringLiteralLike(node)) {
-            pieces.push(node.text);
-        } else if (ts.isTemplateExpression(node)) {
-            pieces.push(node.head.text, ...node.templateSpans.map((span) => span.literal.text));
+/**
+ * The text of a string in a source: a literal's; a template's, with `?` where a substitution stands; two strings concatenated. Nothing
+ * for any other node.
+ */
+function textOf(node: ts.Node): string | undefined {
+    if (ts.isStringLiteralLike(node)) {
+        return node.text;
+    }
+    if (ts.isTemplateExpression(node)) {
+        return node.head.text + node.templateSpans.map((span) => `?${span.literal.text}`).join('');
+    }
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+        const left = textOf(node.left);
+        const right = textOf(node.right);
+        // A name on either side makes it no string.
+        if (left !== undefined && right !== undefined) {
+            return left + right;
         }
-        ts.forEachChild(node, visit);
+    }
+    return undefined;
+}
+
+/** Whether a joined path goes on under the library's folder: its slash, and a character after it — a spread's `?` among them. The folder alone, to its slash or without it, does not. */
+const goesUnder = (path: string): boolean => {
+    const at = path.indexOf(`${LIBRARY}/`);
+    return at !== -1 && at + LIBRARY.length + 1 < path.length;
+};
+
+/**
+ * Whether the code of a TypeScript source names a file of the library by a path — under the library's own folder,
+ * `node_modules/@vscode/test-electron/out/…` (INFRA-196, a human's decision): a string with a path under that folder in it, or one
+ * list — the arguments of a call, the elements of an array — that joins it from its parts, its strings one after the other, a spread
+ * standing for the rest. The folder's name alone names no file: the stand-in a spec makes for the library is no reading. A name in
+ * the list is no part of a path — it may be anything —, and two lists are not one path. An import of the package names none; one of a
+ * file under its folder is a path like any other.
+ */
+function namesTheLibrary(source: string): boolean {
+    let found = false;
+    const visit = (node: ts.Node): void => {
+        const children: ts.Node[] = [];
+        node.forEachChild((child) => {
+            children.push(child);
+            visit(child);
+        });
+        // The runs of strings in the list, each joined as a path of its parts; a node that is no string and no spread ends the run.
+        const runs: string[] = [''];
+        for (const child of children) {
+            const text = textOf(child);
+            if (text !== undefined) {
+                runs[runs.length - 1] += `/${text}`;
+            } else if (ts.isSpreadElement(child)) {
+                runs[runs.length - 1] += '/?';
+            } else {
+                runs.push('');
+            }
+        }
+        if (runs.some(goesUnder)) {
+            found = true;
+        }
     };
     visit(ts.createSourceFile('spec.ts', source, ts.ScriptTarget.Latest, true));
-    return pieces.some((piece) => piece.includes(`${LIBRARY}/`)) || (pieces.includes('@vscode') && pieces.includes('test-electron'));
+    return found;
 }
 
 /** Every TypeScript file under src/test, by its path from that folder; this file alone left out. */
@@ -287,11 +335,51 @@ describe('Dependabot configuration (.github/dependabot.yml)', () => {
         // What it says is the decision, as worded: the library gets no rule, and a red after a bump of it is the signal.
         expect(exception).toContain('`@vscode/test-electron` gets no rule');
         expect(exception).toContain('the signal to read the library again and remake the reading');
+        // INFRA-196, a human's decision: the rule of the list is written there too — the library's own folder counts, its name alone does not.
+        expect(exception).toContain("The folder's name alone names no file");
         // It names each test file whose code names a file of the library by a path, and no other: whole names of files, and only from the
         // line that names the library on. A reading added is red until it is named there, and a name is red once its file names none.
         const readers = readersOfTheLibrary();
         expect(readers.length, 'the test files whose code names a file of the library by a path').toBeGreaterThan(0);
         expect([...exception.matchAll(/[\w./-]+\.ts\b/g)].map(([name]) => name).sort()).toEqual([...readers].sort());
+    });
+
+    // INFRA-196, a human's decision: a path under the library's own folder counts, the folder's name alone does not.
+    it('counts a file whose code names a path under the library\'s own folder — whole, joined from its parts, or with a spread for the rest — and not the folder alone', () => {
+        // The stand-in the keybinding probe's spec makes for the library (keybindingProbe.test.ts): the library's folder, and its package.json from the name.
+        const standsIn = [
+            "const library = join(repo, 'node_modules', '@vscode', 'test-electron');",
+            "writeFileSync(join(library, 'package.json'), JSON.stringify({ name: '@vscode/test-electron', version: '0.0.0', main: 'index.js' }));"
+        ].join('\n');
+        for (const [form, source, counted] of [
+            // A string under the folder: whole, in a template, from the folder alone, a file of the folder's that is not in out/, and a deep import.
+            ['written whole', "read('node_modules/@vscode/test-electron/out/download.js');", true],
+            ['whole in a template', 'read(`${root}/node_modules/@vscode/test-electron/out/download.js`);', true],
+            ['whole, from the folder alone', "read('@vscode/test-electron/out/download.js');", true],
+            ['a file of the folder that is not in out/', "read('node_modules/@vscode/test-electron/killTree.sh');", true],
+            ['a deep import', "import { download } from '@vscode/test-electron/out/download';", true],
+            // The path joined in one list from its parts — the arguments of a call, the elements of an array, the sides of a concatenation —,
+            // the rest in a spread.
+            ['joined from its parts', "readFileSync(resolve(root, 'node_modules', '@vscode', 'test-electron', 'out', 'download.js'), 'utf8');", true],
+            ['joined from its parts, in an array', "['node_modules', '@vscode', 'test-electron', 'out', 'download.js'].join('/')", true],
+            ['the rest in a spread', "const library = (...under: string[]): string => resolve(root, 'node_modules', '@vscode', 'test-electron', ...under);", true],
+            ['concatenated, both strings', "read('node_modules/@vscode/test-electron/' + 'out/download.js')", true],
+            // The folder's name alone names no file, to its slash included: the stand-in a spec makes for the library is no reading.
+            ['the folder, joined', standsIn.split('\n')[0], false],
+            ['the stand-in, its package.json from the name', standsIn, false],
+            ['the folder, written whole', "const library = '@vscode/test-electron';", false],
+            ['the folder, to its slash', "const library = '@vscode/test-electron/';", false],
+            ['the package imported', "import { runTests } from '@vscode/test-electron';", false],
+            ['another package, its name beginning with the library\'s', "read('node_modules/@vscode/test-electron-util/out/x.js');", false],
+            ['the package mocked', "vi.mock('@vscode/test-electron', () => ({ runTests: vi.fn() }));", false],
+            // What is no string under the folder: a name may be anything — a callback of a mock among it —, and two lists are not one path.
+            ['the rest in a name', "join(repo, 'node_modules', '@vscode', 'test-electron', file)", false],
+            ['the folder to its slash, the rest in a name', "read('node_modules/@vscode/test-electron/' + file)", false],
+            ['in a comment', '// for @vscode/test-electron/out/download.js', false],
+            ['the parts in two lists', "join(join(repo, 'node_modules', '@vscode', 'test-electron'), 'out', 'download.js')", false]
+        ] as const) {
+            expect(namesTheLibrary(source), form).toBe(counted);
+        }
     });
 
     // A key these specs do not read could undo what the ones above check, so the file holds none.

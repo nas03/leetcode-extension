@@ -144,6 +144,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- `.github/dependabot.yml`'s comment named the keybinding probe's spec among the test files that read the transpiled folder of
+  `@vscode/test-electron`, although it reads nothing of the library: the unit spec that holds that list to the tree counted any file
+  whose strings held `@vscode` and `test-electron`, and so the folder of a stand-in that the probe's spec writes. A file counts now
+  when its code names a path under the library's own folder — in a string, or in one list joined from its parts —, and the folder's
+  name alone does not; the comment names the four readings and says so (BACKLOG INFRA-196). No change to the extension's behaviour.
 - CI's workflow runs on the actions' current majors: `actions/checkout@v7`, `actions/setup-node@v7`, `actions/cache/restore@v6` and
   `actions/cache/save@v6`, in each of its three jobs, where it ran on v4 of each — the majors Dependabot's three pull requests asked for,
   setup-node past its 6. Their release notes name nothing the workflow passes; the first run on them is read after a human's push. No
