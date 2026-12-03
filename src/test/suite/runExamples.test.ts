@@ -15,6 +15,11 @@ import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import type { LeetCodeExamples, LeetCodeProblem } from '../../leetcodeCrawler';
 import { LeetCodeError } from '../../leetcodeApi';
 import { capturedCrawler } from './captured';
+// The captures `capturedCrawler` reads here, `live-examples-<slug>.json`, each by its source as CLAUDE.md's "Network" convention asks (BACKLOG
+// P2-299, P2-398): a human's, made with a script of .claude/loop/live-capture/, unauthenticated, and what it holds in the record of the item named
+// with it — lru-cache, add-two-numbers and binary-tree-maximum-path-sum (2026-11-30, capture2.mjs; BACKLOG P2-87); rotate-array and
+// merge-sorted-array (2026-12-01, capture3.mjs; BACKLOG P2-182); reorder-list and flatten-binary-tree-to-linked-list (2026-12-01, capture4.mjs;
+// BACKLOG P2-193); remove-duplicates-from-sorted-array and remove-element (2026-12-02, capture5.mjs; BACKLOG P2-194)
 
 /** Min Stack's examples as remembered, for no capture holds them (BACKLOG P2-87): the first is LeetCode's, the second is written here, so that each example makes its own instance. */
 const minStackExamples: LeetCodeExamples = {

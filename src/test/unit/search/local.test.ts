@@ -1,6 +1,9 @@
 // BACKLOG P0-10a. The search over a list of problems that is in memory already: what it finds for a number, for a title
 // and for "number. title", in what order, and what it leaves alone. BACKLOG P1-3, in the second block: the same with a
 // difficulty prefix.
+// The capture imported here, by its source as CLAUDE.md's "Network" convention asks (BACKLOG P2-299, P2-398): live-list-page-skip100.json, a
+// page of the problem list a human captured on 2026-11-30 with capture.mjs of .claude/loop/live-capture/, unauthenticated, and copied byte for
+// byte (BACKLOG P2-47's record); the other pages through `capturedList.ts`, whose header names theirs.
 import { describe, expect, it } from 'vitest';
 import { ListedProblem, searchProblemList } from '../../../search/local';
 import { capturedDifficulties, capturedPaidOnly } from '../capturedList';

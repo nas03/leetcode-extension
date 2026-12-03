@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { htmlToText } from '../../../text/html';
 import { twoSumQuestion } from '../fixtures';
-// A description as LeetCode sent it (problem 175); copied byte for byte, see leetcodeCrawler.network.test.ts
+// A description as LeetCode sent it (problem 175), captured on 2026-11-28; copied byte for byte from its source, as CLAUDE.md's "Network"
+// convention asks (BACKLOG P2-299, P2-398): handoff/repro/text-pipeline/live/combine-two-tables.json
 import sqlProblem from '../responses/combine-two-tables.json';
 
 describe('htmlToText', () => {

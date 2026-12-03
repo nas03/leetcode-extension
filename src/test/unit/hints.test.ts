@@ -7,7 +7,8 @@ import { graphqlResponse, noWait, twoSumQuestion } from './fixtures';
 //   it does not serve on that query. Read here as what a refusal of `hints` would come back as.
 import dailyRefusedResponse from './responses/r10-daily.json';
 // Captured from LeetCode on 2026-11-30, by a human, with the crawler's own query and unauthenticated (BACKLOG P2-73): every answer HTTP 200,
-// copied byte for byte into src/test/unit/responses/ (commit 8853559). What the four show:
+// copied byte for byte into src/test/unit/responses/ (commit 8853559); made with capture2.mjs of .claude/loop/live-capture/, the source
+// CLAUDE.md's "Network" convention asks a header to name (BACKLOG P2-299, P2-398). What the four show:
 //   live-hints-two-sum.json: three hints, plain sentences; the second holds HTML, three names in <code> tags
 //   live-hints-add-two-numbers.json, live-hints-combine-two-tables.json: "hints": [] — LeetCode lists no hints for them
 //   live-hints-meeting-rooms.json: "hints": null — a Premium-only problem
