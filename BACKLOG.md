@@ -14590,7 +14590,7 @@ table's rows give `formatProblemContent` the language's slug, not VS Code's id, 
 remembered pinned by a spec; README's sentence names the command, for the link commands report nothing); 5.4 min / 114k tokens / 48 tool
 uses; the fixes were not read again — the gate and the fourth mutant cover them.
 
-### [ ] P2-378 · Nothing holds a spec file of the suite to reading its captures through `captured.ts` `S`
+### [x] P2-378 · Nothing holds a spec file of the suite to reading its captures through `captured.ts` `S`
 **Why:** Found by the review of P2-195. The three files that read a capture ask `src/test/suite/captured.ts` since, and no other file of the suite
 names the folder of the captures in code — read from the tree that day, by `git grep`. A spec file added since, or one of the three, can read a
 capture inline again, and the gate stays green: the duplication P2-195 took out is back, and nothing is red.
@@ -14603,6 +14603,40 @@ Of a kind, and not filed: `acceptance.test.ts`'s `root` and the module's `captur
 every spec that reads through it.
 [2026-12-03, lane search, the review of P2-380] Of a kind too: three suite files import `../unit/capturedList` — `pickProblem`, `newFile`,
 `acceptance` —, and no table names them: a fourth could be red until named.
+**Done:** this commit — `src/test/unit/suiteCaptures.test.ts`, 39 specs. Every TypeScript file of `src/test/suite`, at any depth, is read as
+TypeScript, as `suiteUntitled.test.ts` reads the folder, and a string of a file but `captured.ts` that names `unit/responses` is red: a string
+literal — an import's path among them —, a template with no substitution, or the head, a middle or the tail of one with. A comment is no node of
+these: the three spec files that name the folder in a comment stay. The helper's own string is the control — the every-file spec reads exactly
+`['src/test/suite/captured.ts']`. A table names the files that ask the helper — by a static taking of `./captured`: an import, a re-export from it,
+an `import x = require` — and is exactly those, each with a row that asks the helper of its file too: `acceptance`, `debugExamples`,
+`runExamples` and `showHints` — the item's three are four, `showHints.test.ts` asking it since P2-73 (`be824ef`). The Notes' second point is
+built as a second table, held the same way: the three files that take `../unit/capturedList`. The first needs no spec, as it says: a wrong
+root fails every spec that reads through it.
+Not seen, and said in the spec: a path built of pieces or held in a name; the folder spelled with other separators; either module under
+another specifier than its own, or taken by a `require()` or an `import()`; a file outside the folder; a file of another ending than `.ts`, as
+`suiteUntitled.test.ts` reads none. The spec was green on the tree as it stood, for nothing in the suite names the folder in a string but the
+helper [`git grep -n "unit/responses" -- src/test/suite`: its one string, two comments of its own and one each in `acceptance`, `newFile` and
+`pickProblem`], so what shows both ways is its 15 rows on text of its own — the first is the reader P2-195 took out of
+`debugExamples.test.ts` —, its sixteen of what asks a module, and the mutants, [a] to [h] before the review and [i] to [k] after it, each one
+message — the edit, a run of the file, `git restore` from the index, an empty `git status` on the file after: [a] that reader put back where
+it stood in `debugExamples.test.ts`: 2 red, its row naming `debugExamples.test.ts:130` and the every-file spec; [b] a reader by a template's
+head in `problemLink.test.ts`, in no table: 1 red; [c] that file asking the helper: 1 red, the table's; [d] `showHints.test.ts` out of the
+table: 1 red; [e] `problemLink.test.ts` into it: 2 red, its row's "the helper is asked in this file" and the table's; [f] the reading blind to
+a template's pieces: 4 red among the rows; [g] `showHints.test.ts` taking the list: 1 red; [h] the helper's own string built of pieces: 1 red,
+the control. Gate on this tree: `npm run check` 3873 in 62; `npm run test:ext` on 1.149.0 363 passing, 8 pending — the specs that need the
+desktop's focus; the baseline and the gate before the review's fixes, on the same suite's files, 371 passing, none pending —, then 1 passing,
+exit 0. Not run: the floor, the probe, CI, Linux, Windows. 204 raw lines in the spec, 4 in CLAUDE.md's row of `src/test/suite/` — one line
+replaced —, 5 in the CHANGELOG's `### Development` — nothing a user sees; README untouched.
+**Review (loop-reviewer): APPROVE, no must-fix; four should-fix taken, and no second pass.** Its report says it ran the spec and `npm run
+check` (exit 0), `git show be824ef` and the record's own `git grep`, and mutated nothing; `npm run test:ext` is denied to it. Taken: two
+numbers of the record read wrong — "four comments of its own" for two, "5 in CLAUDE.md's row" for four and a line replaced —; a re-export of
+the helper (`export { captured } from './captured'`) was not read as asking it, so the table could be emptied with captures still flowing
+through a second module: `moduleTaken` reads an import, a re-export from and an `import x = require` now, six rows more, mutants [i] to [k]
+after the review — [i] `problemLink.test.ts` re-exporting the helper: 1 red, the table's; [j] the reading blind to a re-export: 3 red among
+the rows; [k] it answering "asks nothing" of every file: 17 red, the first spec's control among them —; and that control, the sibling's, the
+first spec had not. Its follow-ups: a `.tsx` of the folder is not read, said above; `captureHeaders.test.ts` takes this file for one that
+reads no capture only because the capture names its rows hold sit inside longer strings — a row ending in a bare capture name would ask its
+header for a script. The second table it judged defensible: the item's Notes name the hazard. (2026-12-03)
 
 ### [x] P2-305 · No `## [Unreleased]` since `27cf6ed`: later work is written into `## 1.0.5`, where rule 3 leaves a session no bullet to edit `S`
 **Why:** Found while closing P2-64 (2026-12-02). `27cf6ed` renamed `## [Unreleased]` to `## 1.0.5` and set `package.json` to 1.0.5, and no commit

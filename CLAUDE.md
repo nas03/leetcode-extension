@@ -264,7 +264,10 @@ src/test/suite/         mocha 10 (tdd) specs run inside VS Code; index.ts prints
                         (`captured(file)`, and `capturedCrawler(slug)` on `live-examples-<slug>.json`; P2-195), and `terminalBuffer.ts`
                         (`focusTerminalBuffer(text)`: a terminal of the suite's own, its accessible buffer focused; the specs that call it
                         are in `terminalBuffer.test.js`, which `index.ts` lists last; P2-70b, Gotchas), and the entry lists every spec
-                        file of the folder and no other file, held each way by `src/test/unit/suiteListing.test.ts` (INFRA-118)
+                        file of the folder and no other file, held each way by `src/test/unit/suiteListing.test.ts` (INFRA-118); no file of the
+                        folder but `captured.ts` names the folder of the captures (`unit/responses`) in a string — a literal or a piece of a
+                        template, never a comment —, and the files that ask the helper, as those that take `../unit/capturedList`, are exactly
+                        a table's, each held by `src/test/unit/suiteCaptures.test.ts` (P2-378)
 src/test/runTest.ts     @vscode/test-electron launcher; with --floor, on the oldest VS Code the manifest declares;
                         then `runInFolder`: a second launch with a temporary folder open and a fresh profile (P2-36)
 src/test/ciVersions.ts   CI's step before it restores the VS Code build (INFRA-12a, INFRA-12b; `ci.yml` runs it in each of its three jobs since INFRA-12c, after the job's compile):

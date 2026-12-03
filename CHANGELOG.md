@@ -177,6 +177,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- A spec file of the extension suite could read one of LeetCode's captured answers inline again, beside the suite's one reader,
+  `src/test/suite/captured.ts`, and the gate stayed green. A unit spec, `src/test/unit/suiteCaptures.test.ts`, reads every TypeScript file of
+  `src/test/suite` as TypeScript and is red on a string of a file but the helper's own that names the folder of the captures — a string
+  literal or a piece of a template, an import's path among them; a comment is not —, and holds two tables to the files that ask the helper
+  and to those that take the problem list's captured pages. No change to the extension's behaviour (BACKLOG P2-378).
 - The keybinding probe's notebook state is reached through Quick Open. Where Quick Open has not opened within its wait, the reach now presses
   an Escape after the key and waits for the page to read it closed before it gives the state up, so that no quick input is left up for the
   next attempt. Measured on
