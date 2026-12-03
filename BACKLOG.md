@@ -7443,7 +7443,7 @@ says so.
 `languageId`/`uri.scheme` is. Also seen in the probe: `workbench.action.closeAllEditors` left the editor of a disposed output channel
 open — a spec that shows one must not rely on a teardown. Not measured: a diff editor, a webview, the Settings UI.
 
-### [!] P2-22 · The row of a failed search: can the whole cause be read? `S`
+### [x] P2-22 · The row of a failed search: can the whole cause be read? `S`
 **Why:** Since P0-9b a failed search leaves one row, label `Search error` with the cause as its `detail`, that stays whatever
 is typed and goes with the list when Escape closes it (before P0-9b a toast outlived the list; up to 1.0.4 the list was
 simply empty). Whether VS Code shows a long cause whole (the GraphQL message runs past 100 characters) or cuts it off at the
@@ -7517,8 +7517,9 @@ Gotchas) —.
 **Blocked:** a human's — the look the Done when asks for, to confirm (3); and two decisions: whether a failed search must leave something to read
 once the list is closed, and which of P2-424's ways the row changes by, or none; unblocked when a human's Decision stands here or under P2-424.
 **Attempts:** 0
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** the measured record stands in place of a human's look: (1) to (3) were read from the page itself on both versions, and nothing a look adds would change P2-424's choice. The two decisions: yes, a failed search leaves something to read once the list is closed — by P2-424's way (b) as a notification, which stays in the notification centre —; and the way is P2-424's (b), with (a)'s sentence. Closed; the build is P2-424's.
 
-### [!] P2-424 · A failed search's cause is cut off in the list: the row changes, and a human picks the way `M`
+### [ ] P2-424 · A failed search's cause is cut off in the list: the row changes, and a human picks the way `M`
 **Why:** P2-22's record: the cause's line in the list is one line about 575 px wide — of its seven causes, 85 to 94 characters are seen in a
 window 970 px wide or wider and 40 to 45 in one 500 px wide; the network one 39 there —, so five of the seven end in an ellipsis, and the
 network one too, as an extension host makes it; and once the list is closed nothing of a failure remains.
@@ -7545,6 +7546,7 @@ is yes, for (b) leaves nothing once what it showed is closed. Which of (b)'s thr
 that is the one it could not look at. An `M` for (b) alone; (c) and (d) are items of their own if wanted.
 **Blocked:** a human's decision — the way, or "as now"; unblocked when a human decides here or under P2-22.
 **Attempts:** 0
+**Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** (b), as a notification — `vscode.window.showErrorMessage(cause)`, not modal: it stays in the notification centre once the list is closed, which answers P2-22's "must something remain" without (d), and a suite spec can read it through the recorder of `defaultMessages.test.ts`, where a modal dialog would be a human's look —; Enter on the failed row shows it, and the row's label says so (in place of `Search error`, a wording that names Enter). (a)'s sentence in README's Troubleshooting as well. (c) and (d) are not taken. Ready, an `M`.
 
 ### [ ] P2-23 · Text from LeetCode's answer is shown as it came, where VS Code may read `$(name)` as an icon `S`
 **Why:** The row of a failed search (`detail`, P0-9b) carries text that LeetCode's answer or the HTTP client supplied
