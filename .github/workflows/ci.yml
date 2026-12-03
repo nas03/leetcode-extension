@@ -9,7 +9,9 @@
 # of this file (INFRA-129: as GitHub's documentation describes a shell of a step's own, not run here, it ends the step as it ends, and a
 # failed command passes where another follows it); and for no YAML merge key (`<<:`), which that spec's parser cannot unfold.
 # The spec reads the jobs ci, floor and windows of this file by name: a job renamed or removed here is red there, by name, and
-# the specs that read it are skipped until the spec names it again (Jobs in ciWorkflow.test.ts, and the names given to its reads).
+# the specs that read it are skipped until the spec names it again (Jobs in ciWorkflow.test.ts, and the names given to its reads); and it
+# asks of the three that the package sortedcontainers is installed for the `python3` the specs start, before the first command that runs a
+# spec (the step of the package in each job below).
 name: CI
 
 on:
@@ -49,6 +51,18 @@ jobs:
           cache: npm
 
       - run: npm ci
+
+      # The package sortedcontainers, for the `python3` that some specs start (BACKLOG P2-200, a human's decision of 2026-12-02).
+      # The suite's spec of Run Examples runs a solution using `SortedList`, `SortedDict` or `SortedSet` without an import, and passes when
+      # that interpreter can import the package, and says what to install when it cannot (P2-111). Installed here, that spec takes in each
+      # run the half that imports the package, where a machine without it takes the other; the unit spec of the runner's prelude runs against
+      # a stand-in of the package on either. By `python3 -m pip`, the pip of the interpreter the specs start and of no other on the path,
+      # into the user's site, which needs no write access to the interpreter's own. What that interpreter then imports is printed: the
+      # title of the suite's spec is the same on either half, so the log says it here. A step that fails ends the job — the second
+      # command too, where the interpreter cannot import what the first installed: the run would else be green on the half that needs
+      # none. Before the gate and the extension tests, which run those specs.
+      - name: The package sortedcontainers for the specs that start a real python3
+        run: python3 -m pip install --user sortedcontainers && python3 -c "import sortedcontainers; print('sortedcontainers', getattr(sortedcontainers, '__version__', 'of no version'), 'from', sortedcontainers.__file__)"
 
       - run: npm run check
 
@@ -135,6 +149,11 @@ jobs:
 
       - run: npm ci
 
+      # The matrix job's step: the package sortedcontainers for the `python3` the specs start (BACKLOG P2-200). This job runs no gate; its
+      # suite's spec takes the half that imports the package, as the matrix jobs' does.
+      - name: The package sortedcontainers for the specs that start a real python3
+        run: python3 -m pip install --user sortedcontainers && python3 -c "import sortedcontainers; print('sortedcontainers', getattr(sortedcontainers, '__version__', 'of no version'), 'from', sortedcontainers.__file__)"
+
       - run: npm run compile
 
       # The floor's version, from `engines.vscode` of package.json: asked for `floor`, the step outputs that alone and asks the update
@@ -202,6 +221,11 @@ jobs:
           cache: npm
 
       - run: npm ci
+
+      # The matrix job's step: the package sortedcontainers for the `python3` the specs start (BACKLOG P2-200), before this job's gate and
+      # extension tests, which run those specs.
+      - name: The package sortedcontainers for the specs that start a real python3
+        run: python3 -m pip install --user sortedcontainers && python3 -c "import sortedcontainers; print('sortedcontainers', getattr(sortedcontainers, '__version__', 'of no version'), 'from', sortedcontainers.__file__)"
 
       # The matrix job's gate, which also builds `out/extension.js`, without which the probe refuses to run, and `out/`, which the
       # next step reads.

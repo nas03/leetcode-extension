@@ -2,7 +2,7 @@ import { spawnSync } from 'child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { load } from 'js-yaml';
 import { tmpdir } from 'os';
-import { dirname, join, resolve } from 'path';
+import { dirname, join, resolve, sep } from 'path';
 import { afterAll, describe, expect, it, type TestContext } from 'vitest';
 
 /**
@@ -12,7 +12,8 @@ import { afterAll, describe, expect, it, type TestContext } from 'vitest';
  * third the same three on Windows, that no job hangs, calls an npm script that does not exist, runs a step before its checkout or runs a
  * command by another shell or from another folder and uses no YAML merge key, which the parser here cannot unfold (INFRA-129), and that each
  * job's cache of the VS Code build is keyed on the build: restored before the tests, saved after them whatever they said, and only where
- * the download marked it complete — the check of it run by bash, and held to the library that marks it (INFRA-12c, INFRA-12e).
+ * the download marked it complete — the check of it run by bash, and held to the library that marks it (INFRA-12c, INFRA-12e) —, and that each job installs
+ * the package sortedcontainers for the `python3` the specs on it start, before its first command that runs a spec (BACKLOG P2-200).
  * A job of `ci.yml` renamed or removed is red by name, and each spec that reads it is skipped with that as its reason, so the file still
  * loads and its other specs report their own verdicts (INFRA-66: `reads`, in the describe of `ci.yml`).
  */
@@ -514,6 +515,27 @@ describe('CI workflow (.github/workflows/ci.yml)', () => {
 		save: indexIn(job, (step) => step.uses?.startsWith('actions/cache/save')),
 	});
 
+	/** The commands of the `run` steps of `ci.yml` that run a spec: the gate and `npm test` the unit specs, each of the others the suite's. */
+	const SPEC_COMMANDS = ['npm test', 'npm run check', 'xvfb-run -a npm run test:ext', 'xvfb-run -a npm run test:ext:floor', 'npm run test:ext'];
+	/**
+	 * The two spec files of P2-111 that start a real `python3` on the package sortedcontainers and decide their half by whether it can import it:
+	 * among the files the spec below finds in the tree, never their whole.
+	 */
+	const SPECS_ON_THE_PACKAGE = ['src/test/unit/text/runnerPrelude.test.ts', 'src/test/suite/runExamples.test.ts'];
+	/** The argument list of the probe of the package, as a spec of it writes it in its code: `spawnSync('<interpreter>', ['-c', 'import sortedcontainers'], …)`. */
+	const PROBE = "['-c', 'import sortedcontainers']";
+	/**
+	 * A file's text with its comment lines left out — those that start, after whitespace, with a line comment's slashes or with an asterisk, as
+	 * the lines of a block comment do —: a comment quoting a call is no call.
+	 */
+	const codeOf = (text: string): string => text.split('\n').filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line)).join('\n');
+	/**
+	 * The step that installs the package for the `python3` the specs start (BACKLOG P2-200): into the user's site of that interpreter — by `python3 -m pip`, the
+	 * pip of that interpreter and of no other on the path —, then what that interpreter imports, printed for the log.
+	 */
+	const SORTEDCONTAINERS = 'python3 -m pip install --user sortedcontainers && '
+		+ 'python3 -c "import sortedcontainers; print(\'sortedcontainers\', getattr(sortedcontainers, \'__version__\', \'of no version\'), \'from\', sortedcontainers.__file__)"';
+
 	// A skipped spec fails nothing. Each reader that starts is to reach its body, or to be skipped for a job that was missing: a skip
 	// of any other kind would leave the gate green on a spec that never ran — save the bash spec's own, below, which is pending by design
 	// where there is no bash and reaches its body before it skips.
@@ -601,6 +623,81 @@ describe('CI workflow (.github/workflows/ci.yml)', () => {
 	});
 
 	reads('ci', 'floor', 'windows')(
+		'installs the package sortedcontainers before the first command that runs a spec, by one step in each job that fails the job where it cannot',
+		({ ci, floor, windows }) => {
+			// BACKLOG P2-200, a human's decision of 2026-12-02. The suite's spec of Run Examples starts a real `python3` on a solution using `SortedList`,
+			// `SortedDict` or `SortedSet` without an import: it passes when that interpreter can import the package sortedcontainers, and says what to install
+			// when it cannot (P2-111). On a machine without the package — every one the loop runs on — it takes its second half, and the real package runs
+			// nowhere; the unit spec of the runner's prelude runs against stand-ins of the package on either machine. CI installs it, so that the suite's spec
+			// takes in each run the half that imports it. Before the first command that runs a spec: the gate runs the unit specs, each other command the
+			// suite's. `--user`: the user's site needs no write access to the interpreter's own. The second command is the proof, for the log — the suite's
+			// spec has one title on either half —, and by `&&` a package the interpreter cannot import fails the step after a successful install: the job is
+			// red, not green on the half that needs none.
+			for (const [name, job] of Object.entries({ ci, floor, windows })) {
+				const installing = job.steps.filter((step) => step.run?.includes('pip install --user sortedcontainers'));
+				// One step that installs the package — a second, for another interpreter or in another form, is read by nothing else —, and it is this command.
+				expect(installing, `${name}: the steps that install sortedcontainers`).toHaveLength(1);
+				const step = installing[0];
+				expect(step.run, `${name}: the step that installs sortedcontainers`).toBe(SORTEDCONTAINERS);
+				const at = job.steps.indexOf(step);
+				const runs = job.steps.map((candidate) => candidate.run);
+				const firstSpec = runs.findIndex((run) => run !== undefined && SPEC_COMMANDS.includes(run));
+				expect(firstSpec, `${name}: a command that runs a spec`).toBeGreaterThan(-1);
+				expect(at, `${name}: the step that installs sortedcontainers, before the first command that runs a spec`).toBeLessThan(firstSpec);
+				// And right after `npm ci`, as README, the CHANGELOG and CLAUDE.md say of the three jobs: lower, just before the tests, would pass the line above.
+				expect(job.steps[at - 1]?.run, `${name}: the step that installs sortedcontainers, right after npm ci`).toBe('npm ci');
+				// A step that cannot fail the job, or that never runs, installs nothing, and the run is green on the half that needs no package.
+				expect(step, `${name}: the step that installs sortedcontainers`).not.toHaveProperty('if');
+				expect(step, `${name}: the step that installs sortedcontainers`).not.toHaveProperty('continue-on-error');
+			}
+		},
+	);
+
+	reads('ci')(
+		'installs it for the interpreter the specs on the package ask of, and proves it by the import they ask',
+		({ ci }) => {
+			// Each spec on the package decides its half by whether `spawnSync('<interpreter>', ['-c', 'import sortedcontainers'])` ends with 0, and each starts
+			// a solution running on an interpreter of its own: the unit spec's by `spawnSync`, the suite's through Run Examples with the interpreter its
+			// `real` deps name. The step is held to what they say, each file as text with its comment lines left out: a spec that comes to start another
+			// interpreter — `python` on Windows (BACKLOG INFRA-185) — turns this red until the workflow follows it (INFRA-201). Left alone, the step
+			// would install for an interpreter the specs no longer ask, and they would take the half that needs no package: the suite's spec red on CI
+			// alone, the unit's nowhere. The step is the same in the three jobs, as the spec before asks.
+			const run = ci.steps.find((candidate) => candidate.run?.includes('pip install --user sortedcontainers'))?.run ?? '';
+			const [install, proof, ...rest] = run.split(' && ');
+			const interpreter = /^(\S+) -m pip install --user sortedcontainers$/.exec(install)?.[1];
+			expect(interpreter, `the step that installs sortedcontainers: ${run}`).toBeDefined();
+			expect(rest, 'the commands of the step after the install and the proof').toEqual([]);
+			expect(proof, 'the proof of the step: a second command, after ` && `').toBeTypeOf('string');
+			expect(proof, 'the proof of the step').toMatch(new RegExp(`^${interpreter} -c "import sortedcontainers; .+\\S"$`));
+			// The files are found in the tree, not listed alone: every spec file under `src/test` whose code holds the probe is read from the day it is
+			// written, whatever interpreter it names. The two of P2-111 are among them, so a probe rewritten in a form this cannot read is red here, never
+			// green on no file. This file alone is left out: its own code names the probe, to find it by.
+			const specs = readdirSync(resolve(root, 'src/test'), { recursive: true, encoding: 'utf8' })
+				.filter((entry) => entry.endsWith('.test.ts') && entry !== join('unit', 'ciWorkflow.test.ts'))
+				.map((entry) => ({ file: `src/test/${entry.split(sep).join('/')}`, code: codeOf(read(`src/test/${entry}`)) }))
+				.filter(({ code }) => code.includes(PROBE));
+			expect(specs.map(({ file }) => file), 'the spec files on the package, found in the tree: the two of P2-111 among them').toEqual(
+				expect.arrayContaining(SPECS_ON_THE_PACKAGE),
+			);
+			for (const { file, code } of specs) {
+				// The probe of the package, every time it is written: `spawnSync('<interpreter>', ['-c', 'import sortedcontainers'], …)`.
+				const probes = [...new Set([...code.matchAll(/spawnSync\('([^']+)', \['-c', 'import sortedcontainers'\]/g)].map((match) => match[1]))];
+				expect(probes, `${file}: the probe of the package`).toEqual([interpreter]);
+				// Every interpreter a spec of the file starts by `spawnSync` on a name in quotes.
+				const started = [...code.matchAll(/spawnSync\('([^']+)', \[/g)].map((match) => match[1]);
+				// And the one the suite's file hands Run Examples for its real runs: the body of `real()` — from its `function` line to the closing brace at
+				// that line's indentation, at whatever depth it is declared —, read for an `interpreter` written as a name in quotes. A `real()` that takes
+				// its interpreter from elsewhere, a spread of another object's, names none, and is red until this reading follows it. The unit's has no `real()`.
+				const body = /^([ \t]*)function real\([^)]*\)[^{]*\{([\s\S]*?)\n\1\}/m.exec(code)?.[2];
+				expect(body !== undefined, `${file}: the function real(), read from its first line to its last`).toBe(file.includes('/suite/'));
+				const handed = [...(body ?? '').matchAll(/interpreter: \(\) => '([^']+)'/g)].map((match) => match[1]);
+				expect(handed, `${file}: the interpreters its real runs hand Run Examples`).toEqual(file.includes('/suite/') ? [interpreter] : []);
+				expect([...new Set([...started, ...handed])], `${file}: the interpreters its specs start`).toEqual([interpreter]);
+			}
+		},
+	);
+
+	reads('ci', 'floor', 'windows')(
 		'names the VS Code build of the run after the compile, by a step that fails the job where it cannot, and restores the build under a key that names it',
 		({ ci, floor, windows }) => {
 			// INFRA-12c. `node out/test/ciVersions.js` reads `out/`, which `npm run check` or `npm run compile` built, and ends with 1 where it cannot
@@ -664,13 +761,15 @@ describe('CI workflow (.github/workflows/ci.yml)', () => {
 	reads('windows')('runs the local gate, then the extension tests, then the keybinding probe, none on a virtual display', ({ windows }) => {
 		// A human's decision of 2026-12-01 (BACKLOG INFRA-64): this job asks the gate and the extension tests of Windows as well, before the
 		// probe. Until then neither had run there, although the extension writes files and folders and starts a debugger for users on Windows
-		// too; what they do there is read from this job's first result, by a human after a push. The commands in order and alone: `npm run
-		// check` compiles `out/extension.js`, without which the probe refuses to run, so no step compiles on its own; and no command runs
+		// too; what they do there is read from this job's first result, by a human after a push. The commands in order and alone — `npm ci`, the step
+		// that installs the package sortedcontainers for the `python3` the specs start (BACKLOG P2-200), then the three —: `npm run check`
+		// compiles `out/extension.js`, without which the probe refuses to run, so no step compiles on its own; and no command runs
 		// under `xvfb-run`, which is Linux's. The step that checks the build is left out by its place, and read by the specs of the cache.
 		const check = buildCacheOf(windows, 'node out/test/ciVersions.js').complete;
 		const others = windows.steps.flatMap((step, at) => (step.run === undefined || at === check ? [] : [step.run]));
 		expect(others).toEqual([
 			'npm ci',
+			SORTEDCONTAINERS,
 			'npm run check',
 			'node out/test/ciVersions.js',
 			'npm run test:ext',

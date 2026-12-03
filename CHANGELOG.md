@@ -157,6 +157,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   VS Code 1.149.0: every check of the probe passed there too — the first key starts a chord in the six states and in the four places
   outside an editor, seven chords run their commands, and no chord starts in a terminal. No change to the extension's behaviour (BACKLOG
   INFRA-121).
+- CI installs the package `sortedcontainers` in each of its three jobs, right after `npm ci`, for the `python3` that an extension test of
+  "Run Examples" starts, and the step prints what that interpreter then imports. That test runs a solution using `SortedList`, `SortedDict` or
+  `SortedSet` without an import, and checks it against the package itself where the interpreter has the package, and against the line that says
+  `pip install sortedcontainers` where it has none. Until now no machine of the loop's had the real package, so the first had never run against
+  it; CI's jobs install it now, and what the three runners make of the step is read from its first run. A unit test of the script that runs the
+  examples checks both against a stand-in of the package, as before. No change to the extension's behaviour (BACKLOG P2-200).
 - `.github/dependabot.yml`'s comment names the one exception to its rule — that a dependency the gate refuses to move is ignored —, by a
   maintainer's decision: `@vscode/test-electron` stays in the weekly groups and gets no rule. The test files whose code names a file of the
   library by a path read its transpiled `out/` folder, to hold the repository's tooling to what the library does, so a bump that recompiles

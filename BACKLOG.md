@@ -14097,7 +14097,7 @@ edits: the two conflict at a merge when both are built, whichever lands second.
 is a suite spec with a real `python3` on each and README's "In place" saying "as captured"), P2-195, P2-83; by the order of the
 lane's list: P2-83. Size: raw 200 over 5 files.
 
-### [ ] P2-200 · The real package `sortedcontainers` has not run the specs of P2-111: its installed branch ran against a stand-in alone `S`
+### [!] P2-200 · The real package `sortedcontainers` has not run the specs of P2-111: its installed branch ran against a stand-in alone `S`
 **Why:** Found while P2-111 was built [2026-12-01]. This machine's `python3` (3.10.20) cannot import `sortedcontainers`, so the branch of the runner that gives `SortedList`, `SortedDict` and
 `SortedSet` ran from a `sortedcontainers.py` written for the spec and put first on `PYTHONPATH` (`src/test/unit/text/runnerPrelude.test.ts`), and the suite's spec (`src/test/suite/runExamples.test.ts`)
 ran its half of a missing package alone. Whether the real package behaves as the other half says — `list(SortedList([3, 1, 2])) == [1, 2, 3]`, `list(SortedDict(b=2, a=1)) == ["a", "b"]` and
@@ -14105,6 +14105,107 @@ ran its half of a missing package alone. Whether the real package behaves as the
 **Done when:** on a `python3` that can import the package, `npm run check` and `npm run test:ext` exit 0 and the suite's spec took its `passed` half (its record under P2-111 says the counts) — or CI
 installs the package before them, and a run is read.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** CI installs the package: a step `pip install sortedcontainers` (or `python3 -m pip install --user sortedcontainers`) before `npm run check` in each job of `.github/workflows/ci.yml` that runs the specs, held by `src/test/unit/ciWorkflow.test.ts`. A lane builds the step (tooling); reading the run that took the `passed` half stays a human's, and this item closes once that run is read.
+**Built (this commit, 2026-12-03, lane tooling):** the step is built; its reading on GitHub is a human's, and the item closes on it.
+In each of the three jobs of `.github/workflows/ci.yml`, right after `npm ci`, one step of one command, "The package sortedcontainers for the
+specs that start a real python3": `python3 -m pip install --user sortedcontainers && python3 -c "import sortedcontainers; print('sortedcontainers',
+getattr(sortedcontainers, '__version__', 'of no version'), 'from', sortedcontainers.__file__)". The decision's second form: `python3 -m pip`
+is the pip of the interpreter the two specs start and of no other on the path, and `--user` needs no write access to the interpreter's own site.
+By `&&` the step fails where the interpreter cannot import it, and it prints what it imports, for the log: the suite's spec has one title
+on either half. Held by `src/test/unit/ciWorkflow.test.ts`, two specs. In each job one step installs the package — before the first command
+that runs a spec: `npm test`, `npm run check`, or one of the three of the extension tests —, it is this command, with no `if` and no
+`continue-on-error`, and right after `npm ci` since the second review; the Windows job's commands in order are six since this. And the step against
+the spec files on the package as text, their comment lines left out — found in the tree since that review, the two of P2-111 among them —: its
+interpreter is the one their probe names — every `spawnSync` of theirs, and the one the suite's `real()` hands Run Examples —, and its proof begins
+with the import of their probe — so a spec that comes to start another interpreter (`python` on Windows, INFRA-185) turns it red until the workflow
+follows (INFRA-201).
+[mutants, each restored from the index, an empty diff; the counts are of the specs as they stand] Red first on the workflow as it stood: 3 of
+57, the two new and the Windows list. The step out of the floor job — 1 red, naming the job; after the gate in the matrix job — 1 red, naming
+the place; `continue-on-error` on the Windows step — 1; `if: always()` on the matrix job's — 1; `python` for `python3` in the three steps — 3,
+the probe's reading among them; the proof importing another module, in the workflow and in the spec's constant alike — 1 red, the proof's;
+`python` in both alike — 1 red, the probe's; the proof dropped — 3; a second step installing the package, for `python` — 1 red, naming the
+count; the unit spec's probe on `python` — 1 red, the probe's; and the suite's `real()` handing `python` — 1 red, naming it: the coupling read
+from either side.
+**Run here with a stand-in for the package** [executed 2026-12-03, macOS arm64, python3 3.10.20; this machine cannot import the real one;
+a `pip install` is no network of the loop's (rule 9); the spec's own `INSTALLED` of `runnerPrelude.test.ts`, which sorts as the real one does,
+first on `PYTHONPATH` by a throwaway in each of the two files, since removed — an empty `git diff` after]: under vitest `hasPackage` read `true`
+and the 8 specs of `runnerPrelude.test.ts` passed — the three sites and the row of another name against the stand-in that cannot be imported:
+a half that no run is recorded of. In the extension host of VS Code 1.149.0 `python3 -c "import sortedcontainers; print(sortedcontainers.__file__)"`
+ended 0 with the stand-in's path; the suite's spec took its `passed` half — `PASS example 1`, `2`, `3`, `3/3 examples passed` — and the run was
+357 passing, 5 pending, exit 0, then 1 passing. With an interpreter that imports a package so named, the two specs are green;
+the real package's own three facts are CI's alone to show.
+**Not run:** the step, on no runner. Read: `python3` on `ubuntu-latest` is 3.12 or later (`runnerPrelude.test.ts`'s comment, CI run 46778249713); on
+`windows-latest` `python3 --version` ends 0 — inferred from INFRA-185's counts (run 47013268234): there `describe.skipIf(!hasPython3)`
+would leave the 8 of `runnerPrelude.test.ts` pending, not red; its version is recorded nowhere. A risk, remembered of the runner images and
+not agreed on even in memory: is `python3` on `ubuntu-latest` the hosted toolcache's interpreter or apt's? Apt's, since Ubuntu 24.04, carries
+PEP 668's marker, and refuses `pip install --user` as externally managed: there the step is red before the gate of the `ci` and `floor`
+jobs, and neither form of the decision suffices — `actions/setup-python` or `--break-system-packages` is then a human's
+decision. PowerShell 7 takes `&&` and passes the proof's argument on as bash does [remembered].
+**Review (loop-reviewer): CHANGES REQUIRED; its one must-fix is taken.** README, the CHANGELOG, the comment of the step and CLAUDE.md said that with
+the package the specs check a solution against it: true of the suite's spec alone, for the unit file runs its stand-ins on any machine; the four
+say so now. Should-fix, taken: a comment claimed more than its regex read — the suite's runner is started through `real()`, read now too —;
+`commands.size` held the constant to itself — each job is asked for its one step that installs now; the toolcache claim is the risk above, worded
+so. Filed: INFRA-201 (the step by system, with INFRA-185) and INFRA-202 (the suite's spec says no half).
+Checked by it, no finding: the plain scalar; `&&` on bash and on pwsh; nothing in the tree sets `PYTHONNOUSERSITE` or `-I` for an
+interpreter the specs start; the two files are the only specs on the package. Gate on the final tree: `npm run check` 3684 tests in 56 files;
+`npm run test:ext` 357 passing, 5 pending, exit 0, then 1 passing; `npx vsce ls` the six. Size: raw 185 lines over 6 files as it left them.
+**Finished from a cut-off session (lane tooling, 2026-12-03):** the session above was cut off before its commit, its six files left in the worktree.
+The twelve mutants of its list were run again on the tree as left, each by a form of this session's and restored from the index: 3, 1, 1, 1, 1, 3,
+1, 1, 3, 1, 1 and 1 red of the file's 57, in the order above, each naming what it says. (A first form of the two on `python` dropped the space
+before the proof's quote by a slip of the edit — 3 red and 3 —, and was run again whole: 3 and 1.) INFRA-198 and INFRA-199 were taken on `autonomy`
+meanwhile, by the infra lane, and INFRA-200 by a human's: the two filed here are INFRA-201 and INFRA-202. Gate on the tree as left: `npm run check`
+3684 tests in 56 files; `npm run test:ext` 359 passing, 3 pending, exit 0, then 1 passing — the same 362 specs as above, a count of pending that
+the window's focus moves (GOTCHAS, the bullet on the focus).
+**Review a second time (loop-reviewer, foreground): APPROVE, no must-fix; its should-fixes are taken.** The reading of the suite's `real()` ran from
+its `function` line to the first `interpreter: () => '<name>'` anywhere after it, five literals of other deps below it: [executed 2026-12-03, macOS
+arm64, `runExamples.test.ts` with a const above `real()` naming `python` and `real()` spreading it] 57 passed — the hole —, where the spec on the
+package ran `python` without the package. Read now is the body of `real()` alone, to the closing brace at its line's indentation: an `interpreter`
+that is no literal is red (1 red, below). The two files were a closed list nothing held to the tree: the spec now finds every spec file under
+`src/test` whose code holds the probe, the two of P2-111 asked for among them, and reads it from the day it is written — a comment quoting the
+probe is no probe. And "right after `npm ci`", said of the three jobs by README, the CHANGELOG and CLAUDE.md, is held in each job since, by one
+line. [mutants of this session, each restored from the index] A third spec file probing with `python` in its code — 1 red, naming the file; the
+same in a comment — green, its control; the list naming a file the tree does not hold — 1 red; the floor job's step just before its tests, after
+its restore — 1 red, naming the step and `npm ci`; `real()` spreading another object's `python` — 1 red; and again after the changes: the unit's
+probe on `python`, `python` in both commands and in the constant, `real()` handing `python` — 1 red each, as above. A second probe of the same
+interpreter in one file is no red since (its control, green): the probes are read as a set. Not taken: a block scalar of the same command — the
+spec holds the step to the one plain command, as the Windows list does. Filed beside: INFRA-203 (the matrix job's own `continue-on-error` is
+asked by no spec). README and the CHANGELOG no longer say what CI does before a run has shown it.
+Gate on the final tree: `npm run check` 3684 tests in 56 files; `npx vsce ls` the six. The suite was not run again: no file it loads changed
+since the run above — the spec of the workflow is the unit suite's alone, and every mutant was restored. Size: raw 249 lines over 6 files for an
+`S` — BACKLOG.md 103, the spec 107, the workflow 26 —, said here for a human to weigh. `autonomy` (a81a51b) bumps the actions in this
+workflow, its hunks above each job's `npm ci` and these below: no overlap read from the two diffs, the merge the integrator's; its three new
+CHANGELOG bullets stand where this one does.
+**Blocked:** a human's read — unblocked when CI's run on a commit holding the step is read: each job green at the step, its log ending
+`sortedcontainers <version> from <path>`; `npm run check` green in the matrix jobs; the suite's spec with a check in them and in the floor job — the
+`passed` half, inferred from the proof's line (INFRA-202) —; and what the Windows job made of it. Then `[x]`, with the log's line and the run's
+number here. A step red on Ubuntu with `externally-managed-environment` is the risk above.
+**Attempts:** 0
+
+### [ ] INFRA-201 · A spec on the package that starts another interpreter — INFRA-185's `python` on Windows — leaves CI's step behind: a step by system, and each job's step read `M`
+**Why:** Found by the review of P2-200 [2026-12-03]. The step of the package (`.github/workflows/ci.yml`) is one command in the three jobs, and the
+spec of the coupling (`src/test/unit/ciWorkflow.test.ts`) reads the `ci` job's alone against the interpreter the two specs name. By design it goes
+red when INFRA-185 gives the Windows specs `python` by `process.platform`; nothing says then what the workflow is to become, and with a step by
+system the `windows` job's own would be read by nothing.
+**Done when:** taken with INFRA-185 or after it: the workflow's step names, in each job, the interpreter that job's specs start — one step, or
+a step by system —; the spec of the coupling reads each job's step against the specs' interpreter for that system, and a mutant of each is red.
+**Notes:** for the integrator to route: a tooling item — the workflow and its spec —, which waits on an infra one, INFRA-185.
+
+### [ ] INFRA-202 · The suite's spec on the package prints no line of the half it took: CI's log tells it by the step's proof alone `S`
+**Why:** Found by the review of P2-200 [2026-12-03]. `src/test/suite/runExamples.test.ts` has one title for both halves of its spec on
+`sortedcontainers` (P2-111), so a run's log says nowhere whether its `passed` half ran: on CI it is inferred from the line the step of the
+package prints (P2-200), on a machine with the package from nothing.
+**Done when:** the spec prints a line naming the half it took — or its title says it —, a spec holds the line to the half, and the record of P2-200
+names where the run's log shows it.
+**Notes:** the file is the features lane's; for the integrator to route.
+
+### [ ] INFRA-203 · The matrix job `ci` is asked by no spec whether it can fail the run: a `continue-on-error` of the job's own would leave a red gate, a red suite or a red probe green in the run `S`
+**Why:** Found by the second review of P2-200 [2026-12-03]. `src/test/unit/ciWorkflow.test.ts` asks of the `floor` job and of the `windows`
+job that they carry no `needs`, no `if` and no `continue-on-error` of their own, and of `ci` none of the three — of some of its steps alone. A
+`continue-on-error: true` on the job `ci` — the two matrix jobs that run the gate, the extension tests and the keybinding probe — would leave
+each of them red with the run's own status green, as GitHub's documentation is remembered, and no spec red.
+**Done when:** a spec asks of each of the three jobs that it carry no `continue-on-error` of its own — and no `if`, for `ci` —, and a mutant on
+`ci` is red naming the job.
+**Notes:** for the integrator to route: a tooling item, beside INFRA-201. That a run reads green under a job's `continue-on-error` is GitHub's
+documentation's, as remembered: read from the spec's lines, not run on GitHub.
 
 ### [x] P2-196 · A FAIL line cannot be written when what came back or what was expected holds a lone surrogate: the runner's thread raises, and the examples after it do not run `S`
 **Why:** Found while P2-87 was built [executed 2026-12-01, python3 3.10.20, macOS; a throwaway spec, not kept]. `as_text` in the runner's script (`src/text/runnerScript.ts`) writes a value with
