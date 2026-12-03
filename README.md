@@ -191,8 +191,9 @@ goes before any of the forms above: alone (`m:`), before a number (`h: 4`), a ti
 The list shows at most 10 problems, lowest number first. Of those, VS Code shows only the lines that match
 what you typed: as you type on, a row whose line no longer does is hidden at once, by VS Code's own filter, which waits for no
 search. Every row of a search that starts with `e:`, `m:` or `h:` is an exception, and stays whatever you type: no
-line of a problem contains the prefix. The row of a failed search is one too: labelled `Error — Enter shows it whole`, with the
-cause under it, and Enter on it shows the whole cause in an error notification (see "Troubleshooting").
+line of a problem contains the prefix. The row of a failed search is one too: labelled
+`Search error — press Enter to show the whole cause`, with the cause under it, and Enter on it shows the whole cause in an error
+notification (see "Troubleshooting").
 
 Each row says the problem's difficulty, and the row of a Premium-only problem says so beside it — `Difficulty: Medium (Premium)` —
 for LeetCode gives the description of such a problem to subscribers only. You know it before you pick it; picked all the same, the
@@ -764,13 +765,13 @@ dependencies; a maintainer reviews and merges them.
 <details>
 <summary><strong>A problem cannot be fetched, inserted or put into its own file, the problem list cannot be refreshed, a problem's link is not found, opened or copied, a problem's hints are not shown, its examples are not run or debugged, or a search fails</strong></summary>
 
-The error message names the cause. Of the last five rows, all but the one on `Error: ` and one of LeetCode's messages belong to `LeetCode: New Problem File` alone. A failed search reports it too, in the list itself: one row labelled `Error — Enter shows it whole`
+The error message names the cause. Of the last five rows, all but the one on `Error: ` and one of LeetCode's messages belong to `LeetCode: New Problem File` alone. A failed search reports it too, in the list itself: one row labelled `Search error — press Enter to show the whole cause`
 with the cause under it. It stays there while you type, until an empty input, the wait of a newer search for LeetCode's problem list
-(see "Search Examples") or the result of a newer search replaces it, and nothing pops up while you type. The cause's line is one line
-the width of the list: a long cause ends in `…` there. A pointer on that line shows it whole (VS Code's hover on recent versions, the
-line's tooltip on older ones; measured on macOS). The row is not a problem: pressing Enter on it fetches nothing, shows the whole
-cause in an error notification — not modal; it stays in VS Code's notification centre once the list is closed — and closes the
-list. Before, a failed search left the list empty, as if nothing matched:
+(see "Search Examples") or the result of a newer search replaces it, and nothing pops up while the list is open. The cause has one line
+of the row, which ends in `…` where it is longer than the row is wide; with the pointer on that line, the whole cause shows as a tooltip
+(measured on macOS alone: seen in VS Code 1.149.0; in 1.74.0 the line carries the whole cause as its `title`, whose tooltip was not seen).
+The row is not a problem: pressing Enter on it closes the list, fetches nothing, and shows the cause as an
+error notification, which stays in the notification centre. Before, a failed search left the list empty, as if nothing matched:
 
 | The message contains | Cause | What to do |
 |-------------------------|-------|------------|
@@ -846,8 +847,8 @@ list. Before, a failed search left the list empty, as if nothing matched:
 - Check your internet connection
 - LeetCode API may be temporarily unavailable
 - Try again in a few minutes
-- A search that fails reports the cause as a row in the list (`Error — Enter shows it whole`, with `Could not reach
-  LeetCode …` under it) instead of only showing no problems; Enter on the row shows the whole message in a notification
+- A search that fails reports the cause as a row in the list (`Search error — press Enter to show the whole cause`, with
+  `Could not reach LeetCode …` under it) instead of only showing no problems. Enter on the row shows the cause as an error notification
 
 </details>
 

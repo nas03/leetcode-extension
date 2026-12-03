@@ -79,8 +79,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 - **Enter on the row of a failed search shows the whole cause**: the row's second line is cut off with `…` past about 90 characters,
   and a long cause — LeetCode's own message among them — could not be read to its end. The row is now labelled
-  `Error — Enter shows it whole`, in place of `Search error`, and Enter on it shows the cause in an error notification, which stays in
-  VS Code's notification centre once the list is closed. Nothing pops up while you type, as before (BACKLOG P2-424).
+  `Search error — press Enter to show the whole cause`, in place of `Search error`, and Enter on it shows the cause in an error
+  notification, which stays in VS Code's notification centre once the list is closed. Nothing pops up while you type, as before
+  (BACKLOG P2-424).
 - **The list searches sooner after you stop typing**: a search starts 50 ms after the last keystroke, where it waited 300 ms — from when
   every search asked LeetCode. A search now runs over the problem list the extension keeps, in memory; only the first search of a day, and
   any typed while that list is still downloading, wait for LeetCode (BACKLOG P2-54).
@@ -96,6 +97,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   Python3 starter alone. A Pandas starter gets `from typing import *` above it and `pass` in its empty body, as a Python3 one does,
   and no main block: its `def` stands in no class, so none of its examples becomes a call. What the extension writes does not change —
   a Pandas starter is made runnable because, left as LeetCode wrote it, its empty body is one Python refuses (BACKLOG P2-72).
+- **Enter on the row of a failed search shows the cause whole**: the row shows the cause on one line, which VS Code ends with an ellipsis where
+  the cause is longer than the row is wide, and nothing of the failure was left once the list was closed. The row's label names Enter now,
+  `Search error — press Enter to show the whole cause`; Enter on the row closes the list, fetches nothing, and shows the cause as an error
+  notification, which stays in the notification centre (BACKLOG P2-424).
 
 ### Added
 

@@ -35,7 +35,11 @@ src/extension.ts        activate(): one crawler for every command; keepExamples(
 src/pickProblem.ts      pickProblem(crawler, deps): the list of "LeetCode: Fetch Problem", which New Problem File shows too — the rows of a search
                         typed with a difficulty prefix stay listed whatever is typed (`alwaysShow`, P1-3), until the next search answers
                         or the prefix is typed away, which leaves them to VS Code's filter at once (P2-295) —
-                        Enter before that fetches the focused row (P2-86, the loop's decision) —; before anything is typed the
+                        Enter before that fetches the focused row (P2-86, the loop's decision) —; a failed search leaves one row
+                        (`failureRow`), labelled `Search error — press Enter to show the whole cause` with the cause under it, that
+                        stays listed whatever is typed and is no problem: Enter on it closes the list and shows the cause through
+                        `showErrorMessage` — the list's own default, VS Code's error notification —, once the list is disposed
+                        (P2-424, a human's decision; CLAUDE.md, Gotchas); before anything is typed the
                         favourites are listed with the title, the difficulty and whether LeetCode makes the problem Premium-only that
                         the kept problem list holds for each slug (`favouritesAsListed`, `src/favourites.ts`; the crawler's
                         `keptProblemList()`, P2-122, P2-55), as they were kept where it does not hold it; a row's `description` says
@@ -50,7 +54,7 @@ src/pickProblem.ts      pickProblem(crawler, deps): the list of "LeetCode: Fetch
                         command sets them, and under typed text in the suite's seven readings: the label holds no word a search is likely to
                         type, and its first word begins with two letters — `aw` — that no captured title's word begins with, for letters typed
                         that match a label from its first letter put the row above a favourite whose word began with them (P2-368, a human's
-                        decision; P2-410); a failed search leaves one row, `Error — Enter shows it whole` (`FAILURE_LABEL`), the cause its
+                        decision; P2-410); a failed search leaves one row, `Search error — press Enter to show the whole cause`, the cause its
                         `detail`, cut with an ellipsis past about 90 characters (P2-22): Enter on it shows the whole cause through
                         `deps.showErrorMessage` (VS Code's, a notification, by default) and closes the list; nothing while typing (P2-424);
                         pickAndFetchProblem(crawler, deps): reads the editor first (none: the message, no list), then the language from the

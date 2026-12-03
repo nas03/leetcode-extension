@@ -19,6 +19,7 @@ import { fetchDailyProblem } from '../../daily';
 import { debugExamplesCommand } from '../../debugExamples';
 import { fetchAndInsert, noEditorMessage } from '../../fetchAndInsert';
 import type { LeetCodeProblem } from '../../leetcodeCrawler';
+import { LeetCodeError } from '../../leetcodeApi';
 import { newProblemFile, pickAndNewProblemFile } from '../../newFile';
 import { pickAndFetchProblem, PickCrawler, pickProblem } from '../../pickProblem';
 import { copyProblemLink, openProblemInBrowser } from '../../problemLink';
@@ -28,7 +29,6 @@ import { showHintsCommand } from '../../showHints';
 import { unsupportedLanguageMessage } from '../../text/languages';
 import { formatProblemContent } from '../../text/python';
 import { removeFolder } from './everyOS';
-import { FakeList } from './fakeList';
 import { openUntitled } from './untitled';
 
 /** A problem as the crawler resolves with it: "Pascal's Triangle", as src/test/suite/newFile.test.ts has it. */
@@ -61,13 +61,16 @@ suite("the commands' default messages", () => {
     const window = vscode.window as unknown as Record<Replaced, unknown>;
     const originals = { showErrorMessage: window.showErrorMessage, showInformationMessage: window.showInformationMessage };
     let shown: Shown[];
+    /** What each call gave its function after the message: the options — `{ modal: true }` makes a dialog of a notification — or the buttons. */
+    let after: unknown[][];
     let root: string;
 
     setup(async () => {
         shown = [];
+        after = [];
         root = await mkdtemp(path.join(os.tmpdir(), 'leetcode-default-messages-'));
-        window.showErrorMessage = (message: string) => { shown.push(['error', message]); return Promise.resolve(undefined); };
-        window.showInformationMessage = (message: string) => { shown.push(['information', message]); return Promise.resolve(undefined); };
+        window.showErrorMessage = (message: string, ...rest: unknown[]) => { shown.push(['error', message]); after.push(rest); return Promise.resolve(undefined); };
+        window.showInformationMessage = (message: string, ...rest: unknown[]) => { shown.push(['information', message]); after.push(rest); return Promise.resolve(undefined); };
         // The premise of every spec here: what the seams call is the recorder
         assert.notStrictEqual(vscode.window.showErrorMessage, originals.showErrorMessage, 'vscode.window.showErrorMessage was replaced');
         assert.notStrictEqual(vscode.window.showInformationMessage, originals.showInformationMessage, 'vscode.window.showInformationMessage was replaced');
@@ -88,9 +91,57 @@ suite("the commands' default messages", () => {
         return vscode.window.showTextDocument(await openUntitled('python', ''));
     }
 
+    /** What a search rejects with when LeetCode cannot be reached, as src/test/suite/pickProblem.test.ts names it. */
+    const unreachable = 'Could not reach LeetCode (Network Error). Check your internet connection, then try again.';
+
+    /** Resolves once `ready()` holds. Fails the test when it still does not 2 s later. */
+    async function until(ready: () => boolean, what: string): Promise<void> {
+        for (let i = 0; i < 400 && !ready(); i++) {
+            await new Promise((resolve) => setTimeout(resolve, 5));
+        }
+        assert.ok(ready(), `${what}: not within 2 s`);
+    }
+
+    /** BACKLOG P2-424. The list of "LeetCode: Fetch Problem" on a QuickPick of VS Code's own, for a search LeetCode cannot be reached for, and the workbench's
+     * Enter on the row of that failure: the list's seam then shows the cause, through the default that is its own. */
+    async function enterOnTheRowOfAFailedSearch(): Promise<void> {
+        const pick = vscode.window.createQuickPick();
+        // Kept open when the focus leaves it: VS Code hides a list that loses the desktop's focus, and it then takes no command
+        pick.ignoreFocusOut = true;
+        const crawler: PickCrawler = {
+            searchProblems: async () => { throw new LeetCodeError('network', unreachable); },
+            fetchProblem: async () => { throw new Error('a problem was picked: none is fetched here'); },
+        };
+        const run = pickProblem(crawler, { createQuickPick: () => pick, searchDelay: 0 });
+        // What the list held when it was accepted: read in the event, before the command disposes the list. `undefined` until then
+        let accepted: readonly vscode.QuickPickItem[] | undefined;
+        pick.onDidAccept(() => { accepted = pick.selectedItems; });
+        let returned = false;
+        run.then(() => { returned = true; }, () => { returned = true; });
+        try {
+            pick.value = 'pasc';
+            // Waited for: the row listed and focused. The workbench's Enter takes the list's focused row, and its tree is given the rows a moment after
+            // the command sets them — an Enter in that moment was seen accepted with no row, and no cause shown [2026-12-03, 1.149.0, once in four runs,
+            // the first form of this wait, `!pick.busy && pick.items.length === 1`: the assertion's detail was cut, and the cause is read, not seen]
+            await until(() => pick.activeItems.length === 1, 'the row of the failed search is listed and has the focus');
+            // The workbench's own Enter, as the list's own specs press it
+            await vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
+            await until(() => returned, 'the list is closed once the row is accepted');
+        } finally {
+            // Left open by a failure above: the workbench's own close ends the list
+            await vscode.commands.executeCommand('workbench.action.closeQuickOpen');
+        }
+        await run;
+        assert.deepStrictEqual(accepted?.map((row) => row.detail), [unreachable], 'the list was accepted on the row of the failure');
+    }
+
     // `runs` names the default of `deps` whose function shows the case's message — `<module under src/> <its top-level function> <the
-    // message function>` —, so that `src/test/unit/defaultMessages.test.ts` holds every default of the sources to a case here (BACKLOG P2-272)
-    const cases: readonly { command: string; runs: string; run: () => Promise<unknown>; expected: Shown[] }[] = [
+    // message function>` —, so that `src/test/unit/defaultMessages.test.ts` holds every default of the sources to a case here (BACKLOG P2-272).
+    // `alone` says that the message is the one argument of each call (BACKLOG P2-424): the Decision's is a notification, not a modal dialog —
+    // the options would be a second argument —, with no button. [executed 2026-12-03, VS Code 1.149.0] A default that passed `{ modal: true }`
+    // was green in the unit suite and in the extension suite, every recorder taking the message alone: each call's other arguments are
+    // recorded now (`after`), and a case with `alone` reads them
+    const cases: readonly { command: string; runs: string; run: () => Promise<unknown>; expected: Shown[]; alone?: boolean }[] = [
         // LeetCode: Fetch Problem — its error default is its own, its information default the seam's (`fetchAndInsert`)
         { command: 'LeetCode: Fetch Problem, with no editor', runs: 'pickProblem.ts pickAndFetchProblem showErrorMessage', run: () => pickAndFetchProblem(neverAsked as PickCrawler), expected: [['error', noEditorMessage]] },
         {
@@ -103,22 +154,12 @@ suite("the commands' default messages", () => {
             run: async () => fetchAndInsert(await pythonEditor(), pick, { fetchProblem: async () => { throw new Error('boom'); } }),
             expected: [['error', 'Error: boom']],
         },
-        // BACKLOG P2-424. Enter on the row of a failed search shows the whole cause through the list's own default — that of `pickProblem`,
-        // which "LeetCode: New Problem File" shows too —, on a list of the spec's own
+        // LeetCode: Fetch Problem, Enter on the row of a failed search — the list's error default is its own (`pickProblem`), and it is VS Code's error notification
         {
-            command: "LeetCode: Fetch Problem's list, Enter on the row of a failed search", runs: 'pickProblem.ts pickProblem showErrorMessage',
-            run: async () => {
-                const list = new FakeList();
-                const run = pickProblem({ searchProblems: async () => { throw new Error('boom'); }, fetchProblem: async () => { throw new Error('a problem was fetched'); } }, { createQuickPick: () => list, searchDelay: 0 });
-                list.type('two');
-                const deadline = Date.now() + 2000;
-                while (list.busy && Date.now() < deadline) {
-                    await new Promise((resolve) => setTimeout(resolve, 10));
-                }
-                list.pick(list.items[0]);
-                await run;
-            },
-            expected: [['error', 'boom']],
+            command: 'LeetCode: Fetch Problem, Enter on the row of a failed search', runs: 'pickProblem.ts pickProblem showErrorMessage',
+            run: enterOnTheRowOfAFailedSearch,
+            expected: [['error', unreachable]],
+            alone: true,
         },
         // LeetCode: Fetch Daily Problem — its error default is handed to the seam, its information default is the seam's
         { command: 'LeetCode: Fetch Daily Problem, with no editor', runs: 'daily.ts fetchDailyProblem showErrorMessage', run: () => fetchDailyProblem(neverAsked as never), expected: [['error', noEditorMessage]] },
@@ -241,10 +282,13 @@ suite("the commands' default messages", () => {
         assert.strictEqual(editor.document.languageId, 'python');
     }
 
-    for (const { command, run, expected } of cases) {
+    for (const { command, run, expected, alone } of cases) {
         test(`${command}: shown through VS Code's own message function of its kind`, async () => {
             await run();
             assert.deepStrictEqual(shown, expected);
+            if (alone) {
+                assert.deepStrictEqual(after, expected.map(() => []), 'the message is the one argument of each call: no options, so no modal dialog, and no button');
+            }
         });
     }
 });
