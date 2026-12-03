@@ -236,20 +236,20 @@ describe('workflow files (.github/workflows)', () => {
 });
 
 describe('which jobs are named as starting without a checkout', () => {
-	const checkout: Step = { uses: 'actions/checkout@v4' };
-	const setup: Step = { uses: 'actions/setup-node@v4' };
+	const checkout: Step = { uses: 'actions/checkout@v7' };
+	const setup: Step = { uses: 'actions/setup-node@v7' };
 	// The jobs of a workflow file as js-yaml gives them, and what is named of them.
 	const cases: [string, Record<string, AnyJob>, string[]][] = [
 		['a job that starts with the checkout is not named', { ci: { steps: [checkout, setup] } }, []],
 		[
 			'a job that starts with a checkout at another version is not named',
-			{ ci: { steps: [{ uses: 'actions/checkout@v6' }] } },
+			{ ci: { steps: [{ uses: 'actions/checkout@v4' }] } },
 			[],
 		],
 		['a job whose checkout comes second is named', { ci: { steps: [setup, checkout] } }, ['ci.yml: ci']],
 		[
 			'a job with a checkout of another owner in the first place is named',
-			{ ci: { steps: [{ uses: 'someone/checkout@v4' }] } },
+			{ ci: { steps: [{ uses: 'someone/checkout@v7' }] } },
 			['ci.yml: ci'],
 		],
 		['a job without a checkout is named', { ci: { steps: [setup, { run: 'npm ci' }] } }, ['ci.yml: ci']],
@@ -271,7 +271,7 @@ describe('which jobs are named as starting without a checkout', () => {
 });
 
 describe('which steps are named as run by another shell or from another folder', () => {
-	const checkout: Step = { uses: 'actions/checkout@v4' };
+	const checkout: Step = { uses: 'actions/checkout@v7' };
 	const gate: Step = { run: 'npm run check' };
 	// The jobs of a workflow file as js-yaml gives them, and what is named of them.
 	const cases: [string, Record<string, AnyJob>, string[]][] = [

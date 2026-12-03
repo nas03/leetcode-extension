@@ -125,6 +125,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- CI's workflow runs on the actions' current majors: `actions/checkout@v7`, `actions/setup-node@v7`, `actions/cache/restore@v6` and
+  `actions/cache/save@v6`, in each of its three jobs, where it ran on v4 of each — the majors Dependabot's three pull requests asked for,
+  setup-node past its 6. Their release notes name nothing the workflow passes; the first run on them is read after a human's push. No
+  change to the extension's behaviour (BACKLOG INFRA-200).
 - A spec file of the extension suite that `src/test/suite/index.ts` does not list was never loaded, and the run stayed green with nothing
   saying so. A unit spec now reads the entry as TypeScript and holds it to the folder each way — every spec file of `src/test/suite/` is
   listed under its own name, and every file listed is a spec file of the folder —, so `npm run check` is red on a line lost in a merge, on

@@ -12667,7 +12667,7 @@ lane works from the log's titles, and the integrator reads the next run.
 **Notes:** the user has no Windows machine (2026-12-03): no human run is asked; CI is the only Windows evidence.
 **Attempts:** 0
 
-### [ ] INFRA-200 · Dependabot's three pull requests for the actions' majors: `checkout` 4 → 7, `setup-node` 4 → 6, `cache` 4 → 6 `S`
+### [x] INFRA-200 · Dependabot's three pull requests for the actions' majors: `checkout` 4 → 7, `setup-node` 4 → 6, `cache` 4 → 6 `S`
 **Why:** with the config on `main` (INFRA-147), Dependabot holds three pull requests open: #1 `actions/cache` 4 → 6, #2 `actions/checkout`
 4 → 7 and #5 `actions/setup-node` 4 → 6 [read 2026-12-03, `gh pr list`]. A human merges no pull request of the loop's, and each changes
 `.github/workflows/ci.yml` alone, which `src/test/unit/ciWorkflow.test.ts` reads — its specs name `actions/checkout@v4` and
@@ -12686,7 +12686,13 @@ refuses to check out a fork's pull request under `pull_request_target` or `workf
 "Limit automatic caching to npm" — the workflow names `cache: npm` already. setup-node is at v7.2.0 (2026-12-02, not a prerelease), past
 Dependabot's 6: take v7, and Dependabot's #5 closes with it as its range is passed. So: `actions/checkout@v7`, `actions/setup-node@v7`,
 `actions/cache/restore@v6` and `actions/cache/save@v6`.
-**Attempts:** 0
+**Attempts:** 1
+**Built (2026-12-03):** `.github/workflows/ci.yml`, the only workflow file, runs `actions/checkout@v7`, `actions/setup-node@v7`,
+`actions/cache/restore@v6` and `actions/cache/save@v6` in each of its three jobs (12 lines; no input changed). No spec of
+`ciWorkflow.test.ts` names a version of `ci.yml` — they match by prefix —; its fixtures follow (`@v7`, the "another version" row `@v4`).
+`.github/dependabot.yml` pins no action. `npm run check` exit 0, 57 files, 3699 tests; no extension run: nothing it loads changed.
+The CI run after a human's push is the integrator's to read (all four jobs past checkout, setup and the cache steps); Dependabot
+closes #1, #2 and #5 itself once `main` has the versions.
 
 ### [x] INFRA-172 · INFRA-12c's cache on GitHub: whether a run restores its build and saves it once, read from its log alone `S`
 **Why:** INFRA-12c was built offline. What `actions/cache/restore` and `actions/cache/save` do in the three jobs of
