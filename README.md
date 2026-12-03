@@ -195,6 +195,10 @@ line of a problem contains the prefix. The row of a failed search is one too: la
 `Search error — press Enter to show the whole cause`, with the cause under it, and Enter on it shows the whole cause in an error
 notification (see "Troubleshooting").
 
+Text from LeetCode or from the network in a row — the cause under the row of a failed search, a problem's title, difficulty or slug —
+is shown as it came. Where it holds `$(`, which VS Code would draw as an icon in a row, an invisible zero-width space stands between
+the `$` and the `(`.
+
 Each row says the problem's difficulty, and the row of a Premium-only problem says so beside it — `Difficulty: Medium (Premium)` —
 for LeetCode gives the description of such a problem to subscribers only. You know it before you pick it; picked all the same, the
 problem shows the message in "Troubleshooting" and nothing goes into your file.
@@ -665,6 +669,7 @@ leetcode-extension/
 │   ├── text/exampleCases.ts    # Each example as the runner of Run Examples takes it: the arguments by the types of metaData, the expected output
 │   ├── text/runnerScript.ts    # The Python script of Run Examples: it imports your file, calls Solution's method on each example — or the methods a design problem's example names — and reports PASS or FAIL
 │   ├── text/debugConfiguration.ts # The debug configuration of Debug Examples, and the debugger type it names: debugpy, or python of an older Python extension
+│   ├── text/icons.ts         # noIcons: the text for a row of a list, with every `$(name)` VS Code would draw as an icon made harmless — a zero-width space between the `$` and the `(`
 │   ├── leetcodeApi.ts          # The HTTP request, the response types and LeetCodeError
 │   ├── test/unit/              # Unit tests (Vitest); responses/ holds captured LeetCode answers
 │   ├── test/suite/             # Extension tests (Mocha), run inside VS Code

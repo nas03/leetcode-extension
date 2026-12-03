@@ -5,6 +5,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ## [Unreleased]
 
 ### Fixed
+- **A row of the list shows text from LeetCode or from the network as it came, where it holds `$(`**: VS Code draws `$(name)` in the rows of a list —
+  the label, the description, the detail — as an icon, and drops the name from the text. So a cause under the row of a failed search such as
+  `Could not reach LeetCode ($(error) x)` showed without its `$(error)`, and so did a problem whose title, difficulty or slug held `$(`. An
+  invisible zero-width space now stands between the `$` and the `(`, and the text reads as it came. LeetCode has not been seen to send `$(`
+  in a title, a difficulty or a slug (BACKLOG P2-23a).
 - **`LeetCode: Run Examples` keeps 100000 characters of what a solution prints on Windows too**: Python ends a printed line with `\r\n`
   there, and the line break was counted as two characters, so fewer were shown than the line under them said. A line break now counts as
   one on every system (BACKLOG INFRA-211).

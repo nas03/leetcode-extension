@@ -205,6 +205,9 @@ src/text/runnable.ts    runnableCode(code, calls): the text below the docstring 
                         (pure; P1-5a); exampleInputs(text): the input of each example, from the description as htmlToText writes it
                         with its examples kept; sampleCalls(code, inputs): each as a call of the starter's method —
                         `print(Solution().twoSum(nums=[2,7,11,15], target=9))` — or none (P1-5b; an input between the single quotes `htmlToText` writes around inline code is read without them — LeetCode states Two Sum's so —, as `src/test/unit/text/capturedInputs.test.ts` holds on the `Input:` lines of nineteen captured descriptions: P2-62); run by the crawler's fetchProblem when `leetcode.makeRunnable` is on — the setting is P1-5c
+src/text/icons.ts       noIcons(text): a text for a row of a list with every `$(` made harmless — VS Code reads `$(name)` in a row's label, description and detail as a
+                        theme icon (CLAUDE.md, Gotchas) — by a zero-width space between the `$` and the `(`; text without `$(` as it came. `src/pickProblem.ts` puts through it, since P2-23a,
+                        the cause under the row of a failed search and the label, description and detail of a problem row; a notification and a list's title read no icon (pure)
 src/text/hints.ts        hintRows(hint): the rows a hint becomes for a list — at most 50 characters, wrapped at its spaces —;
                         hintList(hints, shown): the rows of the hints shown so far, the newest on top, the first row of each
                         tagged with its number; problemSlug(url): the slug in the address of a problem's page — the text after the last `problems/` of the
