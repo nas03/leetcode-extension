@@ -67,6 +67,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Changed
 
+- **Enter on the row of a failed search shows the whole cause**: the row's second line is cut off with `…` past about 90 characters,
+  and a long cause — LeetCode's own message among them — could not be read to its end. The row is now labelled
+  `Error — Enter shows it whole`, in place of `Search error`, and Enter on it shows the cause in an error notification, which stays in
+  VS Code's notification centre once the list is closed. Nothing pops up while you type, as before (BACKLOG P2-424).
 - **The list searches sooner after you stop typing**: a search starts 50 ms after the last keystroke, where it waited 300 ms — from when
   every search asked LeetCode. A search now runs over the problem list the extension keeps, in memory; only the first search of a day, and
   any typed while that list is still downloading, wait for LeetCode (BACKLOG P2-54).

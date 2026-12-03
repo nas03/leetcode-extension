@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FAVOURITES_STORE_KEY, FavouritesStore } from '../../favourites';
 import { LeetCodeError, Transport } from '../../leetcodeApi';
 import { LeetCodeCrawler } from '../../leetcodeCrawler';
-import { PickCrawler, pickProblem, ProblemList } from '../../pickProblem';
+import { FAILURE_LABEL, PickCrawler, pickProblem, ProblemList } from '../../pickProblem';
 import { ListedProblem } from '../../search/local';
 import { capturedDifficulties, capturedPaidOnly, capturedTitles } from './capturedList';
 
@@ -264,7 +264,7 @@ describe("the row that says a search waits for LeetCode's problem list (BACKLOG 
         expect(labels(list)).toEqual(['0001. Two Sum', downloadingRow.label]);
         asked[0].reject(new LeetCodeError('network', unreachable));
         await settled();
-        expect(list.items).toEqual([{ label: 'Search error', detail: unreachable, alwaysShow: true }]);
+        expect(list.items).toEqual([{ label: FAILURE_LABEL, detail: unreachable, alwaysShow: true }]);
         expect(list.busy).toBe(false);
 
         // Typed on: the next search waits for the list, and the row that told of the failure gives way — to the row alone: the favourites
@@ -510,6 +510,119 @@ describe("the row that says a search waits for LeetCode's problem list (BACKLOG 
         expect(titleWords.has('list')).toBe(true);
         expect(titleWords.has('sum')).toBe(true);
         expect([...titleWords].filter((word) => word.startsWith('fe'))).toContain('fee');
+    });
+});
+
+/**
+ * The row of a failed search (BACKLOG P2-424, a human's decision under it): its line ends in an ellipsis past about 90 characters (BACKLOG
+ * P2-22's record), so Enter on it shows the whole cause as an error notification — `showErrorMessage`, which the command is given here —,
+ * not modal, and the list closes with nothing picked. Nothing is shown while typing (BACKLOG P0-9b). The same on VS Code's own list, read
+ * through the recorder of the messages, is src/test/suite/pickProblem.test.ts's.
+ */
+describe('the row of a failed search: Enter shows the whole cause (BACKLOG P2-424)', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    // The longest cause of P2-22's record: 262 characters over three lines, of which a window as wide as the list gets shows 87
+    const rejected = 'LeetCode rejected the query (HTTP 400) — the extension may need an update.\n'
+        + 'LeetCode said: Cannot query field "frontendQuestionId" on type "QuestionNode".\n'
+        + 'Did you mean "frontendPreviews", "canSeeQuestion", "questionId", "randomQuestionUrl" or "challengeQuestion"?';
+
+    /** `pickProblem` on `list` with `crawler`, the messages it shows kept in `shown`. */
+    function openedShowing(list: ProblemList & Use, crawler: PickCrawler, shown: string[]): Promise<unknown> {
+        return pickProblem(crawler, { createQuickPick: () => list, showErrorMessage: (message) => { shown.push(message); } });
+    }
+
+    it('shows nothing while typing; Enter on the row shows its whole cause once, and the list closes with nothing picked', async () => {
+        const list = ownList();
+        const asked: Asked[] = [];
+        const shown: string[] = [];
+        const run = openedShowing(list, crawlerAskedBy(asked), shown);
+
+        await typed(list, 'two');
+        asked[0].reject(new LeetCodeError('blocked', rejected));
+        await settled();
+        expect(list.items).toEqual([{ label: FAILURE_LABEL, detail: rejected, alwaysShow: true }]);
+        // Typed on, the next search failing too: still no message
+        await typed(list, 'two s');
+        asked[1].reject(new LeetCodeError('blocked', rejected));
+        await settled();
+        expect(shown).toEqual([]);
+
+        list.pick(list.items[0]);
+        await expect(run).resolves.toBeUndefined();
+        expect(shown).toEqual([rejected]);
+    });
+
+    it('shows a rejection that is no Error by its text, as the row says it', async () => {
+        const list = ownList();
+        const asked: Asked[] = [];
+        const shown: string[] = [];
+        const run = openedShowing(list, crawlerAskedBy(asked), shown);
+
+        await typed(list, 'two');
+        asked[0].reject('a plain string');
+        await settled();
+        list.pick(list.items[0]);
+        await expect(run).resolves.toBeUndefined();
+        expect(shown).toEqual(['a plain string']);
+    });
+
+    // The controls: Escape on the failed row, and Enter on any other row, show nothing
+    it('shows nothing on Escape from the row, nor on Enter on a problem or on the row that says the search waits', async () => {
+        const shown: string[] = [];
+
+        const escaped = ownList();
+        const asked: Asked[] = [];
+        const escapedRun = openedShowing(escaped, crawlerAskedBy(asked), shown);
+        await typed(escaped, 'two');
+        asked[0].reject(new LeetCodeError('blocked', rejected));
+        await settled();
+        expect(escaped.items[0].label).toBe(FAILURE_LABEL);
+        escaped.escape();
+        await expect(escapedRun).resolves.toBeUndefined();
+
+        const waiting = ownList();
+        const waited: Asked[] = [];
+        const waitingRun = openedShowing(waiting, crawlerAskedBy(waited, () => false), shown);
+        await typed(waiting, 'two');
+        expect(waiting.items).toEqual([downloadingRow]);
+        waiting.pick(waiting.items[0]);
+        await expect(waitingRun).resolves.toBeUndefined();
+
+        const answered = ownList();
+        const answers: Asked[] = [];
+        const answeredRun = openedShowing(answered, crawlerAskedBy(answers), shown);
+        await typed(answered, 'two');
+        answers[0].resolve([twoSum]);
+        await settled();
+        answered.pick(answered.items[0]);
+        await expect(answeredRun).resolves.toEqual({ problemNumber: 1, problemName: 'Two Sum', titleSlug: 'two-sum' });
+
+        expect(shown).toEqual([]);
+    });
+
+    // As the row that says a search waits (BACKLOG P2-368): a search types a number or a title's words, so the label holds no digit, no word of
+    // a captured title, and its first word's two first letters begin none; and it names Enter, which shows the cause
+    it("names Enter, and holds no word a search is likely to type: not `search`, no digit, and no word or word's start of a captured title", () => {
+        const label = FAILURE_LABEL.toLowerCase();
+        expect(label.split(' ')).toContain('enter');
+        expect(label.includes('search'), '"search" in the label: Binary Search, Word Search').toBe(false);
+        expect(label, 'the label holds no digit').not.toMatch(/[0-9]/);
+
+        const titleWords = new Set(capturedTitles.flatMap((title) => title.toLowerCase().split(/[^a-z0-9']+/)));
+        for (const word of label.split(' ')) {
+            expect(titleWords.has(word), `"${word}" of the label is a word of a captured title`).toBe(false);
+        }
+        const start = label.split(' ')[0].slice(0, 2);
+        expect([...titleWords].filter((word) => word.startsWith(start)), `a word of a captured title begins with "${start}"`).toEqual([]);
+        // The control: `search` is a word of a captured title, as the label of before held it
+        expect(titleWords.has('search')).toBe(true);
     });
 });
 

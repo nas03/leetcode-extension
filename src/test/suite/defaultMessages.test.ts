@@ -20,13 +20,14 @@ import { debugExamplesCommand } from '../../debugExamples';
 import { fetchAndInsert, noEditorMessage } from '../../fetchAndInsert';
 import type { LeetCodeProblem } from '../../leetcodeCrawler';
 import { newProblemFile, pickAndNewProblemFile } from '../../newFile';
-import { pickAndFetchProblem, PickCrawler } from '../../pickProblem';
+import { pickAndFetchProblem, PickCrawler, pickProblem } from '../../pickProblem';
 import { copyProblemLink, openProblemInBrowser } from '../../problemLink';
 import { refreshProblemList } from '../../refreshList';
 import { runExamplesCommand } from '../../runExamples';
 import { showHintsCommand } from '../../showHints';
 import { unsupportedLanguageMessage } from '../../text/languages';
 import { formatProblemContent } from '../../text/python';
+import { FakeList } from './fakeList';
 import { openUntitled } from './untitled';
 
 /** A problem as the crawler resolves with it: "Pascal's Triangle", as src/test/suite/newFile.test.ts has it. */
@@ -100,6 +101,23 @@ suite("the commands' default messages", () => {
             command: 'LeetCode: Fetch Problem, its seam when LeetCode fails', runs: 'fetchAndInsert.ts fetchAndInsert showErrorMessage',
             run: async () => fetchAndInsert(await pythonEditor(), pick, { fetchProblem: async () => { throw new Error('boom'); } }),
             expected: [['error', 'Error: boom']],
+        },
+        // BACKLOG P2-424. Enter on the row of a failed search shows the whole cause through the list's own default — that of `pickProblem`,
+        // which "LeetCode: New Problem File" shows too —, on a list of the spec's own
+        {
+            command: "LeetCode: Fetch Problem's list, Enter on the row of a failed search", runs: 'pickProblem.ts pickProblem showErrorMessage',
+            run: async () => {
+                const list = new FakeList();
+                const run = pickProblem({ searchProblems: async () => { throw new Error('boom'); }, fetchProblem: async () => { throw new Error('a problem was fetched'); } }, { createQuickPick: () => list, searchDelay: 0 });
+                list.type('two');
+                const deadline = Date.now() + 2000;
+                while (list.busy && Date.now() < deadline) {
+                    await new Promise((resolve) => setTimeout(resolve, 10));
+                }
+                list.pick(list.items[0]);
+                await run;
+            },
+            expected: [['error', 'boom']],
         },
         // LeetCode: Fetch Daily Problem — its error default is handed to the seam, its information default is the seam's
         { command: 'LeetCode: Fetch Daily Problem, with no editor', runs: 'daily.ts fetchDailyProblem showErrorMessage', run: () => fetchDailyProblem(neverAsked as never), expected: [['error', noEditorMessage]] },

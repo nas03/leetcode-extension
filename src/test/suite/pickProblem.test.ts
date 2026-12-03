@@ -12,7 +12,7 @@ import { FAVOURITES_STORE_KEY, FavouritesStore, SyncedStore, syncFavourites } fr
 import { LeetCodeError, Transport } from '../../leetcodeApi';
 import { LeetCodeCrawler, LeetCodeProblem, ProblemListStore } from '../../leetcodeCrawler';
 import { pickAndNewProblemFile } from '../../newFile';
-import { PickCrawler, PickProblemDeps, pickAndFetchProblem, ProblemList } from '../../pickProblem';
+import { FAILURE_LABEL, PickCrawler, PickProblemDeps, pickAndFetchProblem, ProblemList } from '../../pickProblem';
 import { FakeList } from './fakeList';
 import { ListedProblem, searchProblemList } from '../../search/local';
 import { formatProblemContent } from '../../text/python';
@@ -38,7 +38,7 @@ const pascalsTriangleRow = { label: "0118. Pascal's Triangle", description: 'Dif
 
 /** What a search rejects with when LeetCode cannot be reached: the message, and the row the command makes of it. */
 const unreachable = 'Could not reach LeetCode (Network Error). Check your internet connection, then try again.';
-const unreachableRow = { label: 'Search error', detail: unreachable, alwaysShow: true };
+const unreachableRow = { label: FAILURE_LABEL, detail: unreachable, alwaysShow: true };
 
 // BACKLOG P2-49. The row the command makes to say a search waits for LeetCode's problem list — the crawler keeps none: the first search
 // of a day downloads it before it can answer, and a refresh with nothing kept on its way, or a list gone stale, has the search wait too
@@ -621,7 +621,7 @@ suite('LeetCode: Fetch Problem', () => {
             asked[1].reject(rejection);
             await until(() => !list.busy, 'the list stops waiting');
 
-            assert.deepStrictEqual(list.items, [{ label: 'Search error', detail: cause, alwaysShow: true }]);
+            assert.deepStrictEqual(list.items, [{ label: FAILURE_LABEL, detail: cause, alwaysShow: true }]);
             assert.deepStrictEqual(shown, []);
             list.escape();
             await run;
@@ -669,7 +669,7 @@ suite('LeetCode: Fetch Problem', () => {
         asked[1].reject(new LeetCodeError('rate-limited', rateLimited));
         await until(() => !list.busy, 'the list stops waiting');
 
-        assert.deepStrictEqual(list.items, [{ label: 'Search error', detail: rateLimited, alwaysShow: true }]);
+        assert.deepStrictEqual(list.items, [{ label: FAILURE_LABEL, detail: rateLimited, alwaysShow: true }]);
         assert.deepStrictEqual(shown, []);
         list.escape();
         await run;
@@ -688,15 +688,17 @@ suite('LeetCode: Fetch Problem', () => {
         await run;
     });
 
-    test('the row is never picked: Enter on it fetches nothing and closes the list', async () => {
+    // BACKLOG P2-424: Enter on the row shows its whole cause, which the row's line cuts off past about 90 characters (BACKLOG P2-22)
+    test('the row is never picked: Enter on it fetches nothing, shows the whole cause and closes the list', async () => {
         const fetched: Fetched[] = [];
         const { list, shown, run } = await failedSearchOnList(fetched);
+        assert.deepStrictEqual(shown, [], 'nothing is shown before Enter');
 
         list.pick(list.items[0]);
         await run;
 
         assert.deepStrictEqual(fetched, []);
-        assert.deepStrictEqual(shown, []);
+        assert.deepStrictEqual(shown, [unreachable]);
         assert.strictEqual(list.disposed, 1);
     });
 
@@ -1154,9 +1156,13 @@ suite("LeetCode: Fetch Problem, on VS Code's own QuickPick", () => {
 
         pick.hide();
         await run;
+        // Closed without Enter, nothing either (BACKLOG P2-424)
+        assert.deepStrictEqual(shown, []);
     });
 
-    test('Enter on the row fetches nothing and closes the list', async () => {
+    // BACKLOG P2-424: and shows the whole cause, through the message the seam is given. VS Code's own default, `showErrorMessage`, is
+    // src/test/suite/defaultMessages.test.ts's to read
+    test('Enter on the row fetches nothing, shows the whole cause and closes the list', async () => {
         const fetched: Fetched[] = [];
         const { pick, shown, run } = await failedSearchOnQuickPick(fetched);
         // What the list was accepted with: read in the event, before the command disposes the list
@@ -1174,7 +1180,7 @@ suite("LeetCode: Fetch Problem, on VS Code's own QuickPick", () => {
         assert.deepStrictEqual(accepted, [unreachableRow], 'the list was accepted on the row, not closed');
         assert.strictEqual(rejected, false, 'the command did not reject');
         assert.deepStrictEqual(fetched, []);
-        assert.deepStrictEqual(shown, []);
+        assert.deepStrictEqual(shown, [unreachable]);
     });
 
     // BACKLOG P2-49. The first search of a day downloads LeetCode's problem list before it can answer, and until then the list was busy with
