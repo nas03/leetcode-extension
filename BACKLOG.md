@@ -4024,6 +4024,18 @@ pending).
 reach, and a key that VS Code itself drops after a re-show — the pending of P2-180's spec on the floor may be that — would be red there. The four specs' file,
 the suite's; P2-197c is the human's road to the same readings.
 
+### [ ] P2-430 · The cursor is on the line after a problem that went in, and the view does not follow it: out of sight in a long file `S`
+**Why:** Found while building P2-90. The seam sets the cursor on the line after the problem through `editor.selection`, and a cursor set through
+the API does not scroll the editor to it (GOTCHAS.md, its last bullet; [executed 2026-12-03, VS Code 1.149.0]). In a file long enough that
+the view is away from the problem the cursor now stands out of sight, where before P2-90 it stayed in view on its line; the first keystroke goes
+to the problem all the same, and VS Code scrolls there then. [read, not run] A reveal of that line as little as VS Code need scroll would
+leave the problem's tail in view and its title scrolled out of a new file, the cursor being after the problem: whether that, the problem's
+first line at the top (`TextEditorRevealType.AtTop`), or nothing is wanted, the suite's window cannot say — what a user sees of a scroll is
+a human's reading.
+**Done when:** decided — nothing; `revealRange` of the line after the problem, as little as VS Code scrolls; the problem's first line at the
+top —, and where something is: the seam reveals it on the editor that took the problem, a suite spec reads `editor.visibleRanges` after the
+insert with the view scrolled away beforehand, README's paragraph on `leetcode.insertPosition` says so, and P2-90's record names the change.
+
 ### [ ] P2-427 · A diff in front of the file's own group, its side the active editor, of no column: the file shown again takes no focus `S`
 **Why:** From the review of P2-191's record, by reading; not run. `editorShowing` (`src/fetchAndInsert.ts`) asks for the focus when VS Code's
 `activeTextEditor` has the file's `viewColumn`. The side of a diff editor has none [executed 2026-12-01, VS Code 1.74.0 and 1.148.0; GOTCHAS.md,
@@ -6294,13 +6306,50 @@ at the start of a line, further in a line, on the last line of a file that ends 
 records here: that the problem stands where README's paragraph says it does, and where the cursor and the view are after each. A cursor that reads
 wrong is P2-90's decision; text that stands elsewhere corrects the row of the suite's table that says so.
 
-### [ ] P2-90 · After a problem goes in at the cursor, the cursor stays on its line, away from the problem: kept, or moved? `S`
+### [x] P2-90 · After a problem goes in at the cursor, the cursor stays on its line, away from the problem: kept, or moved? `S`
 **Decision (human, 2026-11-30):** the cursor moves to the line after the inserted problem (at `top` and at `cursor`), ready to write the solution; a suite spec reads `editor.selection` and README says so.
 **Why:** Found while building P1-4a. The seam inserts through `editor.edit` and sets no selection afterwards, so VS Code keeps the cursor where it was:
 at `cursor`, on the line the problem went above or below — not at the problem. A user who puts the cursor on an empty line to have the problem
 there must move up to the description afterwards. [read, not executed: no spec reads the selection after the insert]
 **Done when:** decided — the cursor goes to the line after the problem, to the problem's first line, or stays —, a suite spec in
 `src/test/suite/fetchAndInsert.test.ts` reads `editor.selection` after the insert and states it for `top` and for `cursor`, and README says so if it moves.
+**Done:** this commit (lane core) — the cursor follows the problem. Once a problem is in whole, at `top` and at `cursor`, the seam sets the cursor
+of the editor that took it on the line after the problem, at the line's start, wherever the cursor was: one cursor afterwards — a selection is
+collapsed, several cursors are made one. Which line is `lineAfter(place, text)`'s (src/insertPosition.ts, pure: the line after the problem's
+text, which ends in a line break). A replaced description moves no cursor (the loop's reading of the decision, below). README (the row and the
+paragraph of `leetcode.insertPosition`, its project tree), CHANGELOG (Changed), CLAUDE.md (Layout), GOTCHAS.md (where VS Code left the cursor,
+and that the view does not follow a cursor set through the API) (2026-12-03).
+**Read before the change** [executed 2026-12-03, macOS arm64, VS Code 1.149.0; a throwaway spec of the suite since removed]: the seam set no
+selection, and VS Code left the cursor on the line it was on, moved by the lines put in above it — 1:1 to 13:1 in `a\nb\nc\n`, twelve lines of
+the problem above the first —; where the text went in exactly at the cursor, after it: at the document's start 12:0, at the start of a line 13:0,
+at the end of a last line with no line break 14:0. A selection from 2:0 back to 1:1 came out 14:0 to 1:1, across the problem; several cursors
+stayed several; of a replaced description the cursor at 10:8 came out 14:8 (GOTCHAS.md, the last bullet).
+**Specs.** The suite (`src/test/suite/fetchAndInsert.test.ts`): the table of the setting reads `editor.selection` after the insert in its seven
+rows and in the specs of a selection and of several cursors, and a spec of the suite of a replaced description states that no cursor is moved
+there. [executed, the same day, the seam changed by hand] Red by a seam that sets no cursor: six — four of the seven rows (the default, the value
+not offered, `cursor` below the cursor's line and the CRLF one; the three where VS Code's own rule leaves the cursor on that line already stay
+green), the selection and the several cursors —; red by one that moves the cursor on a replaced description as well: the replace suite's, alone —
+it reads the cursor by the text of its line, not by where VS Code counts that line once the description has grown (14:8, as VS Code left it
+before P2-90: GOTCHAS.md, the last bullet).
+Unit: five rows of `lineAfter` and README's two sentences (`src/test/unit/insertPosition.test.ts`), and with `vscode` mocked five specs of the
+seam (`src/test/unit/fetchAndInsert.test.ts`: at `top`; at `cursor` below the cursor's line; through the editor that shows the file again; a
+replaced description, no cursor set; an edit refused twice, none). [executed] Red by: no cursor set (the first three); the cursor set on the
+editor the command read (the third); set on a replaced description as well (the fourth); a plain object set for the cursor — which the fake's
+setter refuses, taking the mocked `Selection` alone — (eighteen specs of the file, every one whose insert is applied); `lineAfter` a line too
+far (the five rows and the first three); the line break before the text ignored (the row below a last line with no line break).
+**Not built — the view.** A cursor set through the API does not scroll the editor to it [executed, the same day: a document of 400 lines scrolled
+to its end, 367 to 400, kept it with the cursor set to line 200, and kept it after a fetch put the problem above the first line and set the
+cursor to line 12]. In a long file whose view is away from the problem the cursor now stands out of sight, where before it stayed in view on its
+line; what is typed next goes to the problem all the same, and VS Code scrolls there on the first keystroke [read, not run]. Whether the seam
+reveals the line — as little as VS Code need scroll, or with the problem's first line at the top — is a human's call (P2-430, the inbox).
+**Decision (the loop's, to be overturned):** the decision names the inserted problem and its Done when the insert: a replaced description moves
+no cursor. The user's solution is under a replaced description, and the cursor is where they write it; moved to the line after the new
+description, it would leave the solution for the top of the file at every fetch of the same problem. Ruled otherwise, the change is small: one
+condition in the seam names the outcome (the mutant the replace suite's spec was red by), and `lineAfter` — which today reads the problem's
+text alone, ending in a line break — would read the comments' too, which end in none: a line more.
+**Kept as decided:** the cursor stands below the starter, on the line after the problem. In a class-based Python starter the solution is written
+inside the method, a line or more above (P2-90's review). The decision's words are kept; whether the method's empty body was meant is a human's.
+**Not measured:** the floor (1.74.0) — CI's job of its own runs the suite there —, a window with the desktop's focus, Linux, Windows.
 
 ### [x] P2-84 · No one has seen the list with a difficulty prefix typed, nor the new placeholder, in a real VS Code `S`
 **Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** with `m:` typed the rows are Medium problems, `Difficulty: Medium` beside each; the placeholder was not cut in a narrow window, so it stays as it is.

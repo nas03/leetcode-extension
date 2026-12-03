@@ -6,7 +6,7 @@
 // and reads what it would have shown, without reaching LeetCode.
 import * as vscode from 'vscode';
 import type { LeetCodeProblem } from './leetcodeCrawler';
-import { documentLines, insertion, insertPosition } from './insertPosition';
+import { documentLines, insertion, insertPosition, lineAfter } from './insertPosition';
 import { otherLanguageNote } from './text/languages';
 import { formatProblemComments, formatProblemContent, problemComments } from './text/python';
 
@@ -203,7 +203,9 @@ async function editorShowing(editor: vscode.TextEditor): Promise<vscode.TextEdit
  * BACKLOG P2-41, P2-180, P2-185, P2-191). An edit VS Code refuses — the document changed between the seam's read and it, by a keystroke —
  * is tried once more on the document as it is then, the place read anew (BACKLOG P2-188) — unless the first would have replaced the comments
  * and the second would not, when nothing is written (BACKLOG P2-203). A failed fetch is reported as an error message,
- * and so is a document closed meanwhile and an edit refused twice or not tried again; nothing is inserted then.
+ * and so is a document closed meanwhile and an edit refused twice or not tried again; nothing is inserted then. Once the problem is
+ * in, the cursor stands on the line after it, at the line's start, wherever it was (BACKLOG P2-90, a human's decision; `lineAfter`,
+ * src/insertPosition.ts); of a replaced description the cursor is left where VS Code puts it.
  */
 export async function fetchAndInsert<TProblem>(
   editor: vscode.TextEditor | undefined,
@@ -294,6 +296,14 @@ export async function fetchAndInsert<TProblem>(
         }).then((applied) => applied, () => false);
         if (inserted) {
             outcome = replacement === undefined ? 'inserted' : 'replaced';
+            // The cursor follows the problem (BACKLOG P2-90, a human's decision): once the problem is in, the cursor stands on the line after it, at
+            // the line's start, on the editor that took it — wherever the cursor was. Left to VS Code it stays on the line it was on: above the
+            // problem, at `cursor`, when the problem went below that line [executed 2026-12-03, VS Code 1.149.0]. Of a replaced description the
+            // cursor is left where VS Code puts it: the user's solution is under it, and the cursor is where they write it
+            if (replacement === undefined) {
+                const after = lineAfter(place, text);
+                target.selection = new vscode.Selection(after, 0, after, 0);
+            }
         }
       }
       if (outcome === 'refused') {

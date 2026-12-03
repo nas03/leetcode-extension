@@ -17,7 +17,8 @@ import { formatProblemContent } from '../../text/python';
 // specs of keys state only in a window keys reach.
 // Since BACKLOG P2-301 the describe before the last holds the seam to saying, in each of its two messages, when the problem came in another language
 // than the one asked for: what only the extension suite held before.
-// Since BACKLOG P2-197 the last describe states which focus the seam asks for when it shows a diff editor again: with the diff's group standing for the file's.
+// Since BACKLOG P2-197 the describe before the last states which focus the seam asks for when it shows a diff editor again: with the diff's group standing for the file's.
+// Since BACKLOG P2-90 the last describe states where the cursor stands once the problem is in: the line after it, on the editor that took it.
 
 /** VS Code's state, as the mocked module reads it: what a spec sets, and what the seam asked of `showTextDocument`. */
 const state = vi.hoisted(() => ({
@@ -40,6 +41,16 @@ const state = vi.hoisted(() => ({
     /** Each call of `vscode.commands.executeCommand`: the command and what it was asked with. */
     commands: [] as { id: string; args: unknown[] }[],
 }));
+
+/**
+ * `vscode.Selection` as the seam makes one for the cursor it sets once the problem is in (BACKLOG P2-90): an anchor and an active end, each by a line
+ * and a character. Hoisted as the mocked module's state is: the mock hands it out, and the fake editor's setter reads the class.
+ */
+const MockSelection = vi.hoisted(() => class Selection {
+    constructor(readonly anchorLine: number, readonly anchorCharacter: number, readonly activeLine: number, readonly activeCharacter: number) {}
+    get anchor(): { line: number; character: number } { return { line: this.anchorLine, character: this.anchorCharacter }; }
+    get active(): { line: number; character: number } { return { line: this.activeLine, character: this.activeCharacter }; }
+});
 
 vi.mock('vscode', () => {
     class Position {
@@ -118,7 +129,7 @@ vi.mock('vscode', () => {
             .map((document) => new FakeEditor(document));
         state.visible = [...state.visible.filter((visible) => visible.viewColumn !== viewColumn), ...sides];
     }
-    return { Position, Range, TabInputText, TabInputTextDiff, window, workspace, commands };
+    return { Position, Range, Selection: MockSelection, TabInputText, TabInputTextDiff, window, workspace, commands };
 });
 
 /** What the seam's step asked to have happen lands: as an edit's answer is made (`FakeEditor.edit`). */
@@ -202,7 +213,24 @@ class FakeEditBuilder {
 
 /** An editor as the seam uses it: in the first group unless it is given another, its cursor at the start of the document. */
 class FakeEditor {
-    readonly selection = { active: { line: 0, character: 0 } };
+    /** The cursor, at the start of the document unless a spec moves it. */
+    private cursor: { active: { line: number; character: number } } = { active: { line: 0, character: 0 } };
+    /** The cursor: what the seam reads the place by, and what it sets once the problem is in (BACKLOG P2-90). */
+    get selection(): { active: { line: number; character: number } } { return this.cursor; }
+    /**
+     * Takes the mocked `Selection` alone, as a real editor is given one: the seam makes a `Selection`, and anything else it might set is refused here
+     * — the seam's catch would then report it. [Whether VS Code refuses another object was not read.]
+     */
+    set selection(value: { active: { line: number; character: number } }) {
+        if (!(value instanceof MockSelection)) {
+            throw new Error('Illegal argument: selection');
+        }
+        this.cursor = value;
+    }
+    /** Puts the cursor at line `line`, character `character`, as a spec sets a `Selection` on a real editor. */
+    moveCursorTo(line: number, character: number): void {
+        this.cursor = { active: { line, character } };
+    }
     /** How many times `edit` was asked. */
     edits = 0;
     /** What the edits that were applied were asked to insert, in order. */
@@ -683,5 +711,127 @@ describe('fetchAndInsert, a diff shown again: which focus it asks for (vscode mo
         const shown = await insertWith(editor, () => undefined);
 
         expectDiffShownAgainWith({ viewColumn: 1, preserveFocus: false }, [document.uri.toString(), before.uri.toString(), 'the file'], document, editor, shown);
+    });
+});
+
+// BACKLOG P2-90 (a human's decision, 2026-11-30). Once the problem is in, the cursor stands on the line after it, at the line's start, on the editor
+// that took it — wherever the cursor was. Left to VS Code, the cursor stays on the line it was on: above the problem, at `cursor`, when the problem
+// went below that line [executed 2026-12-03, VS Code 1.149.0]. Of a replaced description the cursor is left where VS Code puts it: the decision names
+// the inserted problem, and the user's solution is under a replaced description. Which line it is, is `lineAfter`'s (src/test/unit/insertPosition.test.ts);
+// here that the seam sets the cursor there, and where it sets none. The suite reads the same on a real editor (src/test/suite/fetchAndInsert.test.ts).
+// [executed 2026-12-03, this file alone run] Red by a seam that sets no cursor (the first three); by one that sets it on the editor the command read
+// (the third); by one that sets it on a replaced description as well (the fourth); by one that sets a plain object for the cursor — which the fake's
+// setter refuses, it taking the mocked `Selection` alone, and the seam's catch reports: eighteen specs of this file, every one whose insert is
+// applied.
+describe('fetchAndInsert, where the cursor is once the problem is in (vscode mocked)', () => {
+    beforeEach(() => {
+        state.visible = [];
+        state.active = undefined;
+        state.activeGroup = 1;
+        state.documents = [];
+        state.tabbed = [];
+        state.shown = [];
+        state.landing = undefined;
+        state.diffTabs = [];
+        state.commands = [];
+    });
+
+    /** The cursor the seam sets: at the start of `line`, its anchor and its active end. */
+    const cursorAt = (line: number) => ({ anchor: { line, character: 0 }, active: { line, character: 0 } });
+
+    /** Runs the seam on `editor` with the setting `setting`, the fetch resolving with `fetched` and `beforeEdit` as the seam's step; gives what it asked to show. */
+    async function run(editor: FakeEditor, setting: unknown, fetched: LeetCodeProblem, beforeEdit: () => void = () => undefined) {
+        const shown = { information: [] as string[], errors: [] as string[] };
+        await fetchAndInsert(editor as unknown as vscode.TextEditor, selection, {
+            fetchProblem: async () => fetched,
+            withProgress: (task) => task({ report: () => undefined }),
+            insertPositionSetting: () => setting,
+            showErrorMessage: (message) => { shown.errors.push(message); },
+            showInformationMessage: (message) => { shown.information.push(message); },
+            beforeEdit,
+        });
+        return shown;
+    }
+
+    it('at top: on the line after the problem, at its start', async () => {
+        const editor = new FakeEditor(new FakeDocument('a\nb\nc\n'));
+        state.visible = [editor];
+
+        const shown = await run(editor, 'top', problem);
+
+        expect(editor.applied).toHaveLength(1);
+        expect(editor.selection).toMatchObject(cursorAt(problemLines.length));
+        expect(shown.errors).toEqual([]);
+    });
+
+    // The case the item was filed for: the cursor further in a line, the problem below that line — and the cursor was left on that line, above the problem
+    it('at cursor, the cursor further in a line — the problem goes below it: on the line after the problem, not on the line the cursor was on', async () => {
+        const editor = new FakeEditor(new FakeDocument('a\nb\nc\n'));
+        editor.moveCursorTo(1, 1);
+        state.visible = [editor];
+
+        const shown = await run(editor, 'cursor', problem);
+
+        expect(editor.applied).toEqual([{ line: 2, character: 0, text: inserted }]);
+        expect(editor.selection).toMatchObject(cursorAt(2 + problemLines.length));
+        expect(shown.errors).toEqual([]);
+    });
+
+    // The problem goes in through the editor that shows the file again (BACKLOG P2-204's spec above): the cursor is that editor's
+    it('through the editor that shows the file again: that editor\'s cursor, and not the one the command read', async () => {
+        const document = new FakeDocument('x = 1\n');
+        const editor = new FakeEditor(document);
+        const other = new FakeEditor(new FakeDocument('other\n'));
+        const before = editor.selection;
+        state.visible = [editor];
+        state.documents = [document, other.document];
+        state.tabbed = [document.uri.toString()];
+        // Something typed and another file shown in the file's group before the first attempt alone, as in the spec above: the first edit is refused
+        // and the file is shown again for the second
+        let steps = 0;
+
+        const shown = await run(editor, 'top', problem, () => {
+            steps += 1;
+            if (steps === 1) {
+                document.type('typed meanwhile\n');
+                state.landing = () => {
+                    state.visible = [other];
+                    state.active = other;
+                };
+            }
+        });
+
+        expect(steps).toBe(2);
+        expect(state.shown).toHaveLength(1);
+        expect(state.shown[0].editor.applied).toHaveLength(1);
+        expect(state.shown[0].editor.selection).toMatchObject(cursorAt(problemLines.length));
+        expect(editor.applied).toEqual([]);
+        expect(editor.selection).toBe(before);
+        expect(shown.errors).toEqual([]);
+    });
+
+    it('a replaced description: no cursor is set', async () => {
+        const editor = new FakeEditor(new FakeDocument(formatProblemContent(problem) + 'x = 1\n'));
+        const before = editor.selection;
+        state.visible = [editor];
+
+        const shown = await run(editor, 'top', problem);
+
+        expect(editor.applied).toEqual([]);
+        expect(editor.selection).toBe(before);
+        expect(shown.errors).toEqual([]);
+    });
+
+    it('an edit refused twice: no cursor is set, and the refusal is reported', async () => {
+        const document = new FakeDocument('x = 1\n');
+        const editor = new FakeEditor(document);
+        const before = editor.selection;
+        state.visible = [editor];
+
+        const shown = await run(editor, 'top', problem, () => { document.type('typed meanwhile\n'); });
+
+        expect(editor.applied).toEqual([]);
+        expect(editor.selection).toBe(before);
+        expect(shown.errors).toEqual(['Could not insert the problem: the file that was active when you ran the command did not take it. Open that file and run the command again.']);
     });
 });

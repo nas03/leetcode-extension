@@ -70,10 +70,14 @@ src/insertPosition.ts    insertPosition(setting): the position the setting `leet
                         the cursor in whole lines: above the cursor's line when the cursor is at its start, otherwise below that line, on
                         a new line when no line follows it (pure; P1-4a); given `replacing` — the lines of the description of the same
                         problem at the start of the document (`problemComments`, `src/text/python.ts`) —, the text takes their place
-                        instead: at `top` whatever the cursor, at `cursor` when the cursor is in them or above them (`replacesThrough`; P1-4b)
+                        instead: at `top` whatever the cursor, at `cursor` when the cursor is in them or above them (`replacesThrough`; P1-4b);
+                        lineAfter(place, text): the line the cursor stands on once the problem's text is in at that place — the line
+                        after it (pure; P2-90, a human's decision)
 src/fetchAndInsert.ts   fetchAndInsert(editor, problem, deps): the UI seam — fetch, format, insert where the setting
                         `leetcode.insertPosition` says (`insertion`; `insertPositionSetting` reads the setting and `deps.insertPositionSetting`
-                        replaces the reader; it and the cursor are read once LeetCode has answered; P1-4a).
+                        replaces the reader; it and the cursor are read once LeetCode has answered; P1-4a). Once a problem is in whole, the cursor
+                        stands on the line after it, at its start, on the editor that took it — one cursor, wherever it was; of a replaced description
+                        no cursor is moved (P2-90, a human's decision; the view does not follow it: BACKLOG P2-430).
                         Where the rule says so, the lines of the description the extension wrote for that problem are replaced by the
                         new comments (`formatProblemComments`): the code under them stays, the starter is not written again, and the
                         message says so (P1-4b). Of a problem that came in another language than the one asked for (`askedLanguage` beside `language`, P2-301)
