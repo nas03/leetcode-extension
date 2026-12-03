@@ -8312,6 +8312,22 @@ with `vscode` mocked; no assertion changes. An orphan beside P2-309, as the text
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [!] INFRA-197 · INFRA-121's reading says "in the five states" where the count of its checks says six: a human's to read the run `S`
+**Why:** INFRA-121's record of CI run 47051737807 (2026-12-03) says, without the extension, `ctrl+alt+j` "bound to nothing in an
+editor, in the five states, in the Explorer, the Output panel, the Command Palette and the Problems view, and in a terminal"; with the
+extension the same record names six states, a notebook's edit mode among them, as that item's Done when asks. At `6f56aed` `CONTEXTS`
+has six states, and without the extension the probe makes a check for each of the nine commands in each state and place [read
+2026-12-03, `main` of `scripts/test/keybinding.test.js`; the file at `2e5df61` differs from that at `6f56aed` by INFRA-20c's download
+alone]: three controls, nine in a plain editor, nine in each of the ten, one in a terminal — 103, the run's 137 less its 34 with the
+extension; with five states, 94. So INFRA-121 wrote six into README's "Keyboard Shortcut" and the row of the probe in CLAUDE.md, the
+count the line's source where the record's word is not. The run itself is a human's to read (rule 1).
+**Done when:** a human has read the lines of that run's pass without the extension for the states — that each of the six is there, a
+notebook's edit mode among them, and each `PASS` — and has written a line under INFRA-121's record; where the count is wrong, README's
+"Keyboard Shortcut" and the row of the probe in CLAUDE.md are corrected with it.
+**Blocked:** the reading is a human's — the loop cannot read a run —; unblocked when the states' lines of run 47051737807, or what it
+holds, are in INFRA-121's record.
+**Attempts:** 0 — nothing to build.
+
 ### [ ] INFRA-194 · Two readings of the library's module say not what a red after a bump means: `stableReleases.test.ts`, `ciWorkflow.test.ts` `S`
 **Why:** INFRA-116 wrote `@vscode/test-electron`'s exception into `.github/dependabot.yml`'s comment: a bump that recompiles the library's
 `out/` folder turns `npm run check` red for the reading's sake alone, and that red is the signal to read the library again. Of the five
@@ -8857,7 +8873,7 @@ the `BASH_ENV` caveat in the Notes with a run, two rows of the defaults —, and
 in words — INFRA-174's scope and the result not understood, INFRA-175's reusable workflow, two labels of this record. Its one reading not
 taken: `job?.steps` for a job that is `null`, which throws here as the two older readings do (2026-12-03)
 
-### [ ] INFRA-121 · README's and CLAUDE.md's lines on Linux wait for a run of the probe that gets past the terminal and is read: the terminal, the six states with the extension, six chords `S`
+### [x] INFRA-121 · README's and CLAUDE.md's lines on Linux wait for a run of the probe that gets past the terminal and is read: the terminal, the six states with the extension, six chords `S`
 **Why:** INFRA-63. On Linux the records hold three runs of the keybinding probe: two of 2026-11-30 (INFRA-9b's record), taken before the notebook, the Explorer and the
 Output panel were pressed — the first with one chord; the second with seven, each of which the first pair started and three of which ran their commands —; and one of
 2026-12-02 (INFRA-130's record) that passed every check without the extension up to the Output panel and ended in an error at the terminal. So README's "Keyboard
@@ -8884,7 +8900,44 @@ as the Done when says, or INFRA-131's, where the last one is. The human sets the
 then makes README's "Keyboard Shortcut" and the row of the probe in CLAUDE.md say what it showed, each line the record's, and the two
 records in the Why's last sentence are reconciled with the same reading. The loop's reading, to ratify: the integrator's reading of a
 run stands for the human's, as INFRA-128's block has it. **Attempts:** 0 — nothing was built: the blocker is a human's reading.
-**Read (integrator, 2026-12-03, CI run 47051737807, `ubuntu-latest`, VS Code 1.149.0 — the user's push of `autonomy` @ `6f56aed`; the reading the Done when asked of a human, taken by the integrator at the user's request):** the probe got past the terminal on Linux for the first time, on Node 22 and on Node 24 alike: 137 PASS, 2 SKIP, no FAIL or DISTURBED, ending `all checks passed; 2 chord(s) not pressed to the end`. Without the extension: `ctrl+alt+j` bound to nothing in an editor, in the five states, in the Explorer, the Output panel, the Command Palette and the Problems view, and in a terminal — read from the soft dispatch the terminal asks of VS Code's keybinding service (INFRA-130). With the extension (34 PASS): `ctrl+d` still Add Selection To Next Find Match; the first key starts a chord with the suggest widget, the find widget, snippet mode, a Python file, a notebook in command mode and in edit mode; each of the nine chords starts, and seven run their commands as the probe sees them — `fetchProblem` and `newProblemFile` by their QuickPick, `fetchDailyProblem`, `openProblemInBrowser`, `copyProblemLink`, `showHints` and `refreshProblemList` by their messages —, Run Examples and Debug Examples pressed to their first key alone (SKIP); the first key starts a chord in the Explorer, the Output panel, the Command Palette and the Problems view; and starts no chord in a terminal. Ready: README and CLAUDE.md now say of Linux what this holds, each line from this record, as INFRA-63 wrote the Windows lines; INFRA-114's "Linux is still unmeasured" and INFRA-130's Why are reconciled to it.
+**Read (integrator, 2026-12-03, CI run 47051737807, `ubuntu-latest`, VS Code 1.149.0 — the user's push of `autonomy` @ `6f56aed`; the reading the Done when asked of a human, taken by the integrator at the user's request):** the probe got past the terminal on Linux — the first run past it there is INFRA-131's, 46783402820; this is the first with every state and place of today [corrected by the loop as it closed the item, 2026-12-03: the line said "for the first time"] —, on Node 22 and on Node 24 alike: 137 PASS, 2 SKIP, no FAIL or DISTURBED, ending `all checks passed; 2 chord(s) not pressed to the end`. Without the extension: `ctrl+alt+j` bound to nothing in an editor, in the five states, in the Explorer, the Output panel, the Command Palette and the Problems view, and in a terminal — read from the soft dispatch the terminal asks of VS Code's keybinding service (INFRA-130). With the extension (34 PASS): `ctrl+d` still Add Selection To Next Find Match; the first key starts a chord with the suggest widget, the find widget, snippet mode, a Python file, a notebook in command mode and in edit mode; each of the nine chords starts, and seven run their commands as the probe sees them — `fetchProblem` and `newProblemFile` by their QuickPick, `fetchDailyProblem`, `openProblemInBrowser`, `copyProblemLink`, `showHints` and `refreshProblemList` by their messages —, Run Examples and Debug Examples pressed to their first key alone (SKIP); the first key starts a chord in the Explorer, the Output panel, the Command Palette and the Problems view; and starts no chord in a terminal. Ready: README and CLAUDE.md now say of Linux what this holds, each line from this record, as INFRA-63 wrote the Windows lines; INFRA-114's "Linux is still unmeasured" and INFRA-130's Why are reconciled to it.
+**Done:** this commit (2026-12-03) — docs alone: README's "Keyboard Shortcut", the row of the probe in CLAUDE.md, CHANGELOG.md, each line
+of Linux from the reading above. No CI run was read here: a run's reading is a human's, or the integrator's at the user's request.
+**README:** the first pair starts each chord with 1.148.0 on each platform and 1.149.0 on Linux; there every check of the probe passed with
+1.149.0, the nine chords started and the seven above running their commands; the runs of 1.148.0 kept as earlier ones, with fewer states
+and places — and fewer chords in the two runs of 2026-11-30; edit mode, the palette and the Problems view measured on macOS and in CI on
+Linux, on Windows not yet; without the extension `Ctrl+Alt+J` bound to nothing in every place and state of the paragraph, a terminal
+included, read there from the soft dispatch; with it a chord started in an editor, in the six states and in the four places, none in a
+terminal. **CLAUDE.md's row of the probe:** the Problems view run on Linux in both passes (run 47051737807), not on Windows; the terminal's
+soft dispatch read in runs 46783402820 and 47051737807, where the row said the next run would be the first to read it; Linux on 1.149.0
+with every check passed, the run of INFRA-131's record (104 PASS, its pass with the extension whole) and the older runs of 1.148.0 kept
+before it. **One word of the reading is not written as it stands:** it says of the pass without the extension "in the five states", and
+the Done when says six. Counted [read 2026-12-03, `main` of `scripts/test/keybinding.test.js` at `6f56aed`, which this branch's file
+differs from by INFRA-20c's download alone; the reviewer counted it again]: without the extension a check for each of the three controls,
+for each of the nine commands in a plain editor and in each of `CONTEXTS`'s six states and `VIEWS`'s four places, and one in a terminal
+— 3 + 9 + 9 × 10 + 1 = 103, the run's 137 less its 34 with the extension; with five states, 94 + 33 = 127, which no other count of the
+script's checks gives. So six is written, as INFRA-63 wrote the rest of Windows by its count of 104: the count is the line's source where
+the record's word is not, and the run's own lines are a human's (INFRA-197, filed `[!]` in this inbox). **The two records:** reconciled
+by a dated paragraph under each, their text as written (P2-78): INFRA-114's "Linux is still unmeasured" stood for one push;
+INFRA-130's "first run on Linux past the controls" against INFRA-9b's "all checks passed": the probe of that day had no terminal among
+its checks (INFRA-63's record, read at `e165ef6`). **One line of this record corrected in place, marked so:** the reading said the probe
+got past the terminal on Linux "for the first time", against INFRA-131's record of run 46783402820. **The loop's readings, to ratify:**
+that the reading stands in this record and not in INFRA-130's, as the Blocked line allowed of INFRA-131's; the two reconciliations; the
+correction above. **Verified:** the baseline on the clean tree green (`npm run check` 3682 tests in 56 files; `npm run test:ext` exit 0);
+after the change `npm run check` exit 0 (56 files, 3682 tests) and `npm run test:ext` green on 1.149.0 (357 passing, 5 pending, exit 0;
+the folder run 1 passing); the same after the review's fixes. No source changed; the floor and the probe were not run.
+**Review (loop-reviewer): CHANGES_REQUIRED, three must-fix — all taken.** The CHANGELOG's bullet said the first key "starts each chord" in
+the six states and the four places, where the record says "starts a chord" (INFRA-63's review's one must-fix, the same over-claim);
+README gave the seven-chord result of 2026-11-30 to every run of 1.148.0, where INFRA-131's record holds run 46783402820 passed whole
+with 104 PASS — nine chords there by the count at `c3e6492`, the reviewer's reading, not re-counted here; and README's "with VS Code
+1.148.0 on each" stood over nine chords started on Linux, which no record holds for 1.148.0. Its five should-fix, all taken: "since
+INFRA-125" read as continuity across runs (the one run is named now); the reading's "for the first time" (corrected in place, above);
+the row's older runs left out INFRA-131's (a clause added, its lines that record's); the two reconciliations not marked as the loop's;
+a clause of INFRA-197 without an antecedent. It confirmed the count (103 and 34; 127 with five states), that the stale lines are gone
+from README and the row, and that GOTCHAS.md's two "not run on Linux or Windows" are of other things. The reviewer ran `npm run check`
+(exit 0) and the README's spec (59 of 59).
+Follow-ups: INFRA-197 (a human reads the state lines of run 47051737807's pass without the extension); a human ratifies the three readings
+above. Size: 108 raw lines — BACKLOG.md 68, CHANGELOG.md 5, CLAUDE.md one row, README.md 33: `S` was the estimate.
 
 ### [x] INFRA-119 · CLAUDE.md's "What this is" names the extension "v1.0.4": `package.json` has said 1.0.5 since the release, and nothing holds the line to the manifest `S`
 **Why:** The review of INFRA-69. CLAUDE.md's first paragraph names "v1.0.4", as it did through the loop; the release of 1.0.5 (`27cf6ed`, 2026-12-02)
@@ -12981,6 +13034,12 @@ call of `reread`, and the `inTerminal(focus)` beside it, run inside `launch`, wh
 passed; 2 chord(s) not pressed to the end" — the terminal's lines read from the dispatch, as before. Linux was not run here: the next CI
 push reads it (INFRA-131). With the extension a key no line names passes "starts no chord in a terminal" on the status bar and the page
 alone — the keybinding service never saw it —, which its detail says (review, should-fix, kept). (2026-12-02)
+**Reconciled (INFRA-121, 2026-12-03):** the Why's "its first run on Linux past the controls (INFRA-51, INFRA-9b)" and INFRA-9b's
+"all checks passed" of run 46397000907 disagree in words alone. The probe of that run, at `e165ef6`, had four states, no `VIEWS` and
+no terminal — INFRA-63's record, read with the probe at that commit —, so every check it made passed and the terminal was not among
+them; run 46779746558 is the first in the records whose probe reached the terminal, where it ended in `resolve`'s error, as the Why
+says. INFRA-131's record reads the first run past it, 46783402820, and INFRA-121's the first with every state and place of today,
+47051737807. The Why stays as written (P2-78); this reconciliation is the loop's, to ratify.
 
 ### [x] INFRA-131 · Read the first Linux CI run after INFRA-130: the terminal's lines and the pass with the extension `S`
 **Why:** INFRA-130's Done when: "The next CI run on Linux gets past the terminal; its lines for the terminal and for the pass with the
@@ -13017,6 +13076,11 @@ notebookEditorFocused`, and the chords' first key bound to nothing there — and
 a human to push and read CI.
 **CI, read 2026-12-02 (run 46778249713, `autonomy` @ 712a901, the human's push):** Windows measured. The job "Keybinding probe on Windows" (VS Code 1.148.0 on win32) passed: 104 PASS, "all checks passed; 2 chord(s) not pressed to the end". Of them, `ctrl+alt+j` is bound to nothing with a notebook open and its list of cells focused, for each of the nine chords, and with the extension it starts a chord there; the controls `ctrl+d`, `ctrl+k` and `alt+y` read as INFRA-61 expected. Linux is still unmeasured: the matrix jobs failed `npm run check` before their probe step, on the Python 3.12 hint fixed in `5bc1c11`. The next push reads it.
 **Done:** this commit — read by the integrator from CI run 46783402820 (`autonomy` @ c3e6492, 2026-12-02, the human's push), all five jobs green. Linux: in the same run, 10 PASS lines name the notebook state (Node 22's job) — `ctrl+alt+j` bound to nothing with a notebook's list of cells focused, and with the extension starting a chord there. Windows was read from run 46778249713. Both platforms measured.
+**Reconciled (INFRA-121, 2026-12-03):** the CI paragraph above, read on 2026-12-02, ends "Linux is still unmeasured", and so it stood
+for one push: the Done above reads the notebook state on Linux from run 46783402820, and INFRA-121's record reads it again from run
+47051737807 — in command mode and, since INFRA-126, in edit mode —, where `ctrl+alt+j` starts a chord with the extension and is
+bound to nothing without it, by the count of that run's checks (INFRA-197). The paragraph stays as written (P2-78); this
+reconciliation is the loop's, to ratify.
 
 ### INFRA-113 · A key from the desktop between two calls of `resolve`, and a real one from another app, are not measured
 **Why:** Review of INFRA-30. `resolve` reads the log from its own start; a key that lands after one key's lines were read and before the next

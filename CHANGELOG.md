@@ -125,6 +125,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- The README's "Keyboard Shortcut" section and the row of the keybinding probe in `CLAUDE.md` said of Linux that a terminal, the six states
+  of an editor with the extension installed, and six of the nine chords were not measured there. CI has measured them since, on Linux with
+  VS Code 1.149.0: every check of the probe passed there too — the first key starts a chord in the six states and in the four places
+  outside an editor, seven chords run their commands, and no chord starts in a terminal. No change to the extension's behaviour (BACKLOG
+  INFRA-121).
 - `.github/dependabot.yml`'s comment names the one exception to its rule — that a dependency the gate refuses to move is ignored —, by a
   maintainer's decision: `@vscode/test-electron` stays in the weekly groups and gets no rule. The test files whose code names a file of the
   library by a path read its transpiled `out/` folder, to hold the repository's tooling to what the library does, so a bump that recompiles
