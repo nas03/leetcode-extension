@@ -15628,7 +15628,7 @@ comment or of the Gotchas, with its length; each is read under a page that reads
 wait is lengthened or the spec skips itself naming the state — no spec weakened; a spec that reads the list holds it to the suite's waits, so a
 wait added later without its row is red; `npm run check` and `npm run test:ext` exit 0.
 
-### [ ] P2-423 · A file with content, open with unsaved edits through another spelling of its folder: the command opens a second, clean document `S`
+### [x] P2-423 · A file with content, open with unsaved edits through another spelling of its folder: the command opens a second, clean document `S`
 **Why:** Found by P2-331. For an empty file the command finds the document open with unsaved edits by the file's real path and shows that
 document. A file with content — `whatIsAt` answering `file` — is shown by the command's own path still, no document remembered: opened by
 its real path and looked for through a link to its folder, it is, as P2-331 measured for the empty file with the showing alone, a second
@@ -15640,6 +15640,53 @@ and states what is shown; a human decides whether the open document is the one s
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** show the open document with its unsaved edits, as for the
 empty file (P2-331), not a second clean document of the file: a suite spec opens a file with content and unsaved edits through one spelling of its
 folder, runs the command through the other, and states what is shown.
+**Done:** this commit — as decided: the document open with unsaved edits is the one shown, for a file with content as for an empty one. The
+`whatIsAt` that `newProblemFile` (`src/newFile.ts`) hands the seam looks for it by the file's real path (`dirtyDocumentAt`) where the disk answers
+`file` as where it answers `empty`, and `openFile` shows that document by its own URI; nothing else changes — the message is that of an existing
+file, and LeetCode is asked for nothing. The suite's loop of P2-331 (`src/test/suite/newFile.test.ts`) runs over the file's two kinds now, empty and
+with content, each by the two spellings: four specs; the two empty ones keep their titles, the edit is made at the document's end, and the first
+reading of each says which documents of the file are open, by their URIs. Since the review another file is shown in front before the command, as
+the spec of P2-271 has it, and the premise that no editor shows the file is asserted: before, the document was left in front from its own
+opening, and the two readings of its showing could not fail under a command that showed nothing. [executed 2026-12-05, macOS arm64, VS Code
+1.149.0] Read first, on the tree before the change: the two rows of a file with content red there — two documents of the file, the one with the
+edits and a second by the command's spelling, one expected —, each way round; by a throwaway of that run, since removed, the second clean and
+holding what is on the disk, the one visible and the active editor, and the first in no visible editor. Mutants of `src/newFile.ts`, each
+restored, on the committed specs: the lookup for the empty file alone — the tree before the change —, 2 red; the file shown by the command's
+path alone whatever was found, 4 red; nothing shown where a document with edits was found, 5 red — the four rows and the spec of P2-271. Held by
+the suite alone, as P2-331's rows are: no unit spec reads the command's `whatIsAt` (P2-465). On the final tree `npm run check` exit 0 (4230) and
+`npm run test:ext` exit 0 (371 passing, 8 pending, then 1 passing). Not run: the floor, Windows, Linux; nor the other letter case of the folder,
+which README and the CHANGELOG name by the precedent of P2-331 and `realPath`'s unit spec alone — no suite spec opens a document by it. README:
+one sentence under "New Problem File"; GOTCHAS.md: the bullet on a document of each spelling; CLAUDE.md: the `realPath` entry of the Layout.
+Review (loop-reviewer, foreground: 9.1 min / 169.1k tokens / 35 tool uses; it ran check, no extension run, no mutant): APPROVE, no must-fix; six
+should-fix taken — the rows' two readings of the showing, which could not fail (the other file in front); the floor's run was P2-331's two rows
+alone; the clean file read one way, not "the same way"; the line endings of a file with content, which it keeps; the letter case, marked; the
+count and the checkbox, at the commit. Its follow-ups: P2-464, two clean documents — `[!]`, a human's decision, with the corner of two dirty
+ones —; P2-465, a unit spec with `vscode` mocked, for the lane. 178 raw lines in 7 files for an `S`: the source and the spec 99, the documents 79.
+
+### [!] P2-464 · A file with content open with no unsaved edits through another spelling of its folder: the command opens a second document `S`
+**Needs human:** a decision — whether a document open in VS Code with no unsaved edit is the one shown, whatever the spelling of its folder.
+**Why:** Found by P2-423, whose decision names a file "open with unsaved edits": that document is the one shown since, as for the empty file
+(P2-331). A file with content open with no unsaved edit through the folder itself — the command's path spelled through the link to it — is
+still opened a second time: two documents of the file are open, both clean, the one by the command's spelling visible and the active editor
+[executed 2026-12-05, macOS arm64, VS Code 1.149.0; a throwaway spec of the suite, since removed, one way alone]. Nothing unsaved is at stake.
+Not measured: what VS Code does with the first document once the second is saved. A corner of the same state, by reading and not run: two
+documents of one file, both with unsaved edits, by the two spellings — `dirtyDocumentAt` answers the first of `textDocuments`, where before
+P2-423 the command's spelling's own was shown for a file with content.
+**Done when:** a human decides whether the document open in VS Code — clean or with unsaved edits, and which of two — is the one shown, whatever
+the spelling of its folder, or a clean one is left to open a second time; if the first, a suite spec opens a file with content through one
+spelling of its folder, makes no edit, runs the command through the other and states what is shown, red first; `npm run check` and
+`npm run test:ext` exit 0.
+**Blocked:** a human's decision. Unblocked when a `**Decision (human, …)**` line is recorded here.
+
+### [ ] P2-465 · The command's lookup of the document open with unsaved edits (`whatIsAt`, `src/newFile.ts`) is held by the suite alone `S`
+**Why:** Found by the review of P2-423. The wiring — `whatIsAt` answers `file` and keeps the document's URI for `openFile` where the disk
+answers `empty` or `file` and a dirty document of the file's real path is open (P2-271, P2-331, P2-423) — is read by the suite's specs alone
+(`src/test/suite/newFile.test.ts`), which `npm run check` does not run: a mutant of that condition is red only in an extension run.
+`src/test/unit/newFile.test.ts` holds the registration alone.
+**Done when:** a unit spec with `vscode` mocked — as `src/test/unit/fetchAndInsert.test.ts` holds the seam (P2-204) — runs `newProblemFile`
+on a folder of a temporary one and a link to it (`problemFileDisk.test.ts` makes one): a file with content and an empty file, each with a
+dirty document of its real path among the fake's `textDocuments`, are shown by that document's URI, with the message of an existing file and
+no request; with no dirty document the command's own URI is shown; red first under the two mutants of P2-423's record; `npm run check` exits 0.
 
 ### [!] P2-411 · No captured lookup names a problem whose title gives not its slug `S`
 **Needs human:** a capture, which the loop cannot make (rule 9).

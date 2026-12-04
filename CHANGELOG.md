@@ -5,6 +5,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ## [Unreleased]
 
 ### Fixed
+- **`LeetCode: New Problem File` no longer opens a second copy of a problem file that is open with unsaved edits when its folder is spelled
+  another way**: a file that held the problem already and was open in VS Code with unsaved edits was opened a second time — clean, in front
+  of the one with the edits — when the command's path spelled its folder through a symbolic link to it or in another letter case on a disk
+  that ignores case. The file open in VS Code is found by its real path and is shown with its edits, as an empty one is (BACKLOG P2-423).
 - **Offline the day after, every search waited for LeetCode to fail before the saved list answered**: a search typed once the kept
   problem list is a day old asks LeetCode for a new one, and while LeetCode cannot be reached each one waited for that download to fail —
   seconds where the connection is refused, the best part of a minute where LeetCode never answers — before it ran over the list saved
