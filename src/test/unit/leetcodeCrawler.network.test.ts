@@ -1109,7 +1109,8 @@ describe('fetchProblemList', () => {
   // entries, and 4128 entries in all. So LeetCode's pages do not come back short in the middle: a page the table above refuses would be
   // one of a list that changed while it was asked for. Two of its pages are kept, byte for byte, and read here — a full one and
   // the one past the end. What the capture does not show, a page longer than `total` leaves and a `total` that changes between pages,
-  // is pinned below as the rule the crawler keeps today, for a human to ratify
+  // is pinned below as the rule the crawler keeps today, for a human to ratify — save a `total` shrunk to the `skip` in hand or below
+  // it, refused since BACKLOG P2-446
   const capturedList = capturedFullPage.data.problemsetQuestionList;
   /** An entry of the captured page as the crawler lists its problem: the five fields the query asks for, and `questionId` for LeetCode's id. */
   const problemOf = ({ frontendQuestionId, title, titleSlug, difficulty, paidOnly }: RawQuestion) => ({ questionId: frontendQuestionId, title, titleSlug, difficulty, paidOnly });
@@ -1186,14 +1187,12 @@ describe('fetchProblemList', () => {
   }
 
   // The rule the crawler keeps: a page needs at least what `total` leaves it — never exactly that —, and each page's own `total` is
-  // what ends the requests. The last row is a corner of it, against "whole or none": where `total` has shrunk below the `skip` in hand,
-  // `total - skip` is negative and the check refuses no page that holds entries. LeetCode's page past the end is empty, as captured, and
-  // refused; one with entries there was never seen
+  // what ends the requests. Where `total` has shrunk to the `skip` in hand or below it, the page in hand is at or past the list's end
+  // and has nothing left to hold: refused, by the spec after this table (BACKLOG P2-446)
   it.each([
     ['the last page holds more than `total` leaves: taken', { 0: [150, 100], 1: [150, 60] }, 160, [0, 100]],
     ['a `total` that grows is followed to the new count', { 0: [150, 100], 1: [260, 100], 2: [260, 60] }, 260, [0, 100, 200]],
     ['a `total` that shrinks ends the list at the new count', { 0: [300, 100], 1: [120, 20] }, 120, [0, 100]],
-    ['a `total` that shrinks below the page in hand, which yet holds entries: the page is taken — KNOWN QUIRK (pinned, not endorsed), BACKLOG P2-446', { 0: [300, 100], 1: [50, 20] }, 120, [0, 100]],
   ] as const)('a list LeetCode counts differently from page to page: %s', async (_, pages, count, skips) => {
     const transport = vi.fn<Transport>(listingCountedPerPage(pages));
 
@@ -1202,6 +1201,31 @@ describe('fetchProblemList', () => {
     expect(skipsOf(transport)).toEqual(skips);
     // Numbered from 1 to the count: none left out and none taken twice
     expect(problems.map(problem => Number(problem.questionId))).toEqual(Array.from({ length: count }, (_, index) => index + 1));
+  });
+
+  // A page at or past its own `total` is refused, "whole or none" (BACKLOG P0-10c; P2-446, a human's decision of 2026-12-04): with entries
+  // or without them, by the message of a page that comes back short, and nothing is kept. Up to that decision a page that held entries
+  // past a smaller `total` was taken, since `total - skip` is negative there and the check of a short page refuses no page that holds
+  // entries: 120 problems kept for a day as LeetCode's list where its last page counted 50. The third row is the page past the end as
+  // LeetCode captures it, empty, answered where a page is due: refused as it was before the decision
+  it.each([
+    ['a `total` that shrunk below the page in hand, which yet holds entries', { 0: [300, 100], 1: [50, 20] }],
+    ['a `total` that shrunk to where the page in hand begins, which yet holds entries', { 0: [300, 100], 1: [100, 20] }],
+    ['a `total` that shrunk below the page in hand, which is empty', { 0: [300, 100], 1: [50, 0] }],
+  ] as const)('refuses a page at or past its own `total`, where a page is due: %s, and keeps nothing', async (_, pages) => {
+    const transport = vi.fn<Transport>(listingCountedPerPage(pages));
+    const { store, values } = fakeStore();
+    const crawler = new LeetCodeCrawler({ transport, listStore: store });
+
+    const error = await rejectionOf(crawler.fetchProblemList());
+
+    expect(error).toMatchObject({
+      kind: 'blocked',
+      message: "LeetCode's answer to the problem list has an unexpected shape — the extension may need an update.",
+    });
+    expect(skipsOf(transport)).toEqual([0, 100]);
+    expect(values.size).toBe(0);
+    expect(crawler.keptProblemList()).toBeUndefined();
   });
 
   // A count that is no true count would be paged through, 100 entries a request. 100 pages — 10,000 problems — is

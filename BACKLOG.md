@@ -3982,7 +3982,20 @@ the heading said `S`.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
-### [ ] P2-446 · A page of the list that holds entries past a `total` smaller than its `skip` is taken, against "whole or none" `S`
+### [ ] P2-456 · P2-47's two rules of the download are pinned by its table, and no item asks for the ratification its comment names `S`
+**Why:** The review of P2-446, by reading; not run. P2-47's record pinned "to ratify" two rules the crawler has kept since P0-10c's second
+review, as three rows of the table in `fetchProblemList` (`src/test/unit/leetcodeCrawler.network.test.ts`): a page needs at least what
+`total` leaves it and never exactly that, so a last page that holds more is taken (160 listed where 150 are counted); and each page's own
+`total` ends the requests — one that grows is followed to the new count, one that shrinks ends the list at the new count. The table's
+fourth row, the corner, had P2-446 for its decision, now built. The three rows left have no item that asks for one, and the comment above
+the table says "for a human to ratify".
+**Done when:** a human decides each rule — kept as it is, or changed: a page that holds more than `total` leaves refused or cut to the
+count; a `total` that changes between pages ending the download as `blocked` — and the decision is built with its row turned, or the
+comment above the table and the record say the rules stand; `npm run check` and `npm run test:ext` exit 0 after either.
+**Notes:** needs human, the decisions alone. The lane core's files, the crawler's and the spec's. Neither case was ever captured (P2-47's
+record): `total` was 4128 on every page of the capture of 2026-11-30.
+
+### [x] P2-446 · A page of the list that holds entries past a `total` smaller than its `skip` is taken, against "whole or none" `S`
 **Why:** The review of P2-47, by reading; not run. The download of the problem list is whole or none (P0-10c): a page that comes back short
 before `total` is refused and nothing is kept. The check reads each page's `total` — `questions.length < Math.min(PROBLEM_LIST_PAGE, total -
 skip)`, `downloadProblemList` (`src/leetcodeCrawler.ts`) —, and where LeetCode's `total` has shrunk below the `skip` in hand, `total - skip`
@@ -3998,6 +4011,22 @@ saying why; `npm run check` and `npm run test:ext` exit 0 after either.
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** refuse the page: one clause at the check in
 `downloadProblemList` — `total <= skip` with entries present is `blocked`, the "unexpected shape" message, nothing kept — and P2-47's fourth row
 turned from a KNOWN QUIRK into a spec; "whole or none" (P0-10c) holds.
+**Done:** this commit — `downloadProblemList` (`src/leetcodeCrawler.ts`) refuses a page at or past its own `total` first: `total <= skip`
+is `blocked` with the "unexpected shape" message, entries or none, and nothing kept. P2-47's fourth row is turned: out of the table that
+resolves and into a spec of its own with three rows (`src/test/unit/leetcodeCrawler.network.test.ts`) — a `total` shrunk below the page in
+hand with entries (the row as it was, now refused), one shrunk to where the page in hand begins with entries (the clause's edge), and the
+page past the end, empty, answered where a page is due (refused as before the decision). [executed 2026-12-04, vitest 5.1.2] Before the
+clause the two rows with entries were red, `expected the promise to reject, but it resolved`; the clause taken out, the same two red;
+`total < skip` for `<=`, the edge's row alone red. Each row asks for the pages 0 and 100 alone and keeps nothing in the store or in memory.
+The JSDoc of `fetchProblemList` and the comment on `UNEXPECTED_LIST_SHAPE` name the refusal. `npm run check` 3955 tests in 62 files —
+3953 on the clean tree —; `npm run test:ext` on 1.149.0 369 passing, 8 pending, then 1 passing, exit 0, as on the clean tree (2026-12-04).
+Not run: the floor (1.74.0), Linux, Windows.
+**Review (loop-reviewer): APPROVE, no must-fix; its three should-fix are taken.** CHANGELOG's bullet of P2-47, in the same
+`## [Unreleased]`, said such a page "is taken today"; the JSDoc of `fetchProblemList` and the comment on `UNEXPECTED_LIST_SHAPE` stated
+the rule without the refusal; the comment above P2-47's table named all its rows "for a human to ratify". The reviewer ran `npm run check`
+(exit 0, 3955) and the two tables under `-t`, and read the clause against lists of 100, 200, 4200 and 10,000 problems, the captured pages
+and every fake of the list under `src/test`. Its follow-up is P2-456: the three rows left ask for a ratification no item names. Size: 86
+raw lines in 4 files, `S` — the clause is one line of them.
 
 ### [ ] P2-450 · Offline the day after, every search waits for the refresh to fail before the saved list answers `S`
 **Why:** Found while building P2-48, by reading the code against the decision; not run. The decision has the refresh tried again at the next

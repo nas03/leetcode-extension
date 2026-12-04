@@ -5,6 +5,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ## [Unreleased]
 
 ### Fixed
+- **A problem list LeetCode counts shorter than the pages already read is not kept**: the list is downloaded in pages of 100 and kept
+  whole or not at all. A page whose `total` had shrunk below the page in hand was taken with its entries, so 120 problems could be kept
+  for 24 hours as LeetCode's list where its last page counted 50. The download now fails as one of an unexpected shape does: nothing is
+  kept, `LeetCode: Refresh Problem List` reports the cause, and a search is answered from the list kept from before, as after any other
+  failed download. Never seen live — LeetCode's page past the end is empty, as captured on 2026-11-30 (BACKLOG P2-446).
 - **With the Output panel focused, `LeetCode: Fetch Problem` and `LeetCode: Fetch Daily Problem` said the problem was fetched, and nothing was
   there**: VS Code's active editor is then the channel's, and it takes no text: the edit went through as far as VS Code reported, and the
   success message named a problem that was in no file. Both commands now say that the Output panel cannot hold the problem — the first opens
@@ -196,8 +201,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   one past the end, which answers `total` and no entry: 4128 problems in 42 pages, no page past the end asked for, and
   that page refused where a page is due. What the capture does not show — a last page that holds more than `total`
   leaves, a `total` that changes between pages — is pinned as the rule the crawler keeps, for a human to ratify. No
-  change to the extension's behaviour (BACKLOG P2-47, which files P2-446: a page that holds entries past a smaller
-  `total` is taken today, against "whole or none").
+  change to the extension's behaviour (BACKLOG P2-47, which filed P2-446: a page that holds entries past a smaller
+  `total` was taken until P2-446 — the first bullet of this section).
 - The list of `LeetCode: Fetch Problem` reads the crawler's word on LeetCode's problem list — asked as a search is, for the row that says the
   search waits for the list's download — in a `try` of its own. A crawler whose `keepsProblemList()` threw showed the thrown message as the row
   of a failed search, and left the search's answer awaited by nothing, so a rejection of it was one nothing handled. Such a crawler now gets

@@ -206,7 +206,7 @@ const PROBLEM_LIST_QUERY = `
 /** The most entries LeetCode answers one request of the problem list with, whatever `limit` asks for. */
 const PROBLEM_LIST_PAGE = 100;
 
-/** The error message for an answer to `PROBLEM_LIST_QUERY` that does not hold the whole list: no list of entries, or fewer problems than LeetCode counts. */
+/** The error message for an answer to `PROBLEM_LIST_QUERY` that does not hold the whole list: no list of entries, fewer problems than LeetCode counts, or a page at or past its own `total`. */
 const UNEXPECTED_LIST_SHAPE = `LeetCode's answer to the problem list has an unexpected shape — the extension may need an update.`;
 
 /** The error message for an answer to `PROBLEM_LIST_QUERY` without a problem list — or with one LeetCode counts as empty. */
@@ -813,8 +813,9 @@ export class LeetCodeCrawler {
    * list of its own: changing it changes nothing the crawler keeps. `clearCache()` forgets the list in memory alone.
    *
    * The list is whole or there is none: an empty one is refused like one LeetCode did not return, no page comes back
-   * empty or short of what `total` leaves it, and a `total` above `PROBLEM_LIST_MAX` is refused at the first page. A
-   * fetched list is kept for a day, and one that silently lacked problems would hide them for that long.
+   * empty, short of what `total` leaves it, or at or past its own `total` (BACKLOG P2-446), and a `total` above
+   * `PROBLEM_LIST_MAX` is refused at the first page. A fetched list is kept for a day, and one that silently lacked
+   * problems would hide them for that long.
    * @throws LeetCodeError For every failure: a failed request (network, timeout, rate-limited, blocked, graphql), an
    *   answer without a list, with an empty one or in another shape, and one that lists fewer problems than it counts
    *   (blocked) — unless a list fetched before is kept, which is served then (BACKLOG P2-48)
@@ -1069,7 +1070,10 @@ export class LeetCodeCrawler {
       // but fewer on the last page. One that holds more is taken: LeetCode's list grew while it was being asked for.
       // A page that comes back short was never captured: LeetCode's came back full to the last on 2026-11-30 (BACKLOG P2-47). A last
       // page that holds more, and a `total` that changes between pages, were not captured either: the specs hold the rule
-      if (questions.length === 0 || questions.length < Math.min(PROBLEM_LIST_PAGE, total - skip)) {
+      // A page at or past its own `total` is refused first, whatever it holds (BACKLOG P2-446, a human's decision of 2026-12-04): where
+      // `total` has shrunk to the `skip` in hand or below it, `total - skip` is 0 or negative and the check below refuses no page
+      // that holds entries. LeetCode's page past the end is empty, as captured; one with entries there was never seen
+      if (total <= skip || questions.length === 0 || questions.length < Math.min(PROBLEM_LIST_PAGE, total - skip)) {
         throw new LeetCodeError('blocked', UNEXPECTED_LIST_SHAPE);
       }
       for (const { frontendQuestionId, title, titleSlug, difficulty, paidOnly } of questions) {
