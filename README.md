@@ -157,6 +157,13 @@ line that is a comment, so a comment of yours right under it goes with it. With 
 the problem goes in as described above, beside what the file has. With `leetcode.insertPosition` set to `cursor`, the description is replaced
 when the cursor is in it or above it; below it, the problem goes in where the cursor is, as a second copy.
 
+**A file that is read-only on disk** takes the problem as it takes text you type into it: nothing is refused, the problem goes in and the file
+is shown as unsaved; saving it fails while the file is read-only. Make the file writable first, or save the problem into another file.
+
+**The Output panel is no file.** With the Output panel focused — whichever channel it shows, Tasks among them — there is no file for the problem to
+go into: `LeetCode: Fetch Problem` then opens no list and `LeetCode: Fetch Daily Problem` asks for nothing, and each says so. Click into the
+file of your solution and run the command again — or run `LeetCode: New Problem File`, which needs no file.
+
 ### Search Examples
 
 | Input | Results |
@@ -270,7 +277,9 @@ Command Palette to download the list again then and there (about 42 requests) an
 holds. When LeetCode does not deliver it, the command reports the cause (see "Troubleshooting") and the list the
 extension had is left as it was. A search asks LeetCode for the list again once the list is a day old, and when LeetCode
 does not deliver it then, the search runs over the list kept from before, however old it is: offline, you still find
-every problem that list held, and the next search asks LeetCode again.
+every problem that list held. For a minute after such a failure the searches that follow run over that saved list at
+once, asking LeetCode for nothing, so that no keystroke waits for LeetCode to fail again; a minute on, a search asks
+LeetCode again. `LeetCode: Refresh Problem List` asks LeetCode as soon as it is run, whatever failed before.
 Every window is meant to take the refreshed list: when another VS Code window searches
 next, it takes the list this command stored, which is newer than the one it kept in memory. Whether one window sees what
 another stored has not been measured, the extension's tests opening one window, so that is a check to run by hand; until it
@@ -812,6 +821,7 @@ error notification, which stays in the notification centre. Before, a failed sea
 | `LeetCode rejected the query` or `has an unexpected shape` | LeetCode's API changed in a way this version does not know | Update the extension |
 | `LeetCode says it lists` | LeetCode counts more problems than this version of the extension reads (10000). No list was kept | Update the extension |
 | `No active editor found` | No file was active when you ran `LeetCode: Fetch Problem` or `LeetCode: Fetch Daily Problem`. The first then opens no list, and neither asks LeetCode. `LeetCode: New Problem File` needs no file | Open a file and run the command again |
+| `The Output panel cannot hold the problem` | `LeetCode: Fetch Problem` or `LeetCode: Fetch Daily Problem` was run while an Output channel was the active editor: the Output panel had the focus. Such an editor takes no text — before, the message said the problem was fetched and nothing was there. The first command now opens no list, and neither asks LeetCode | Click into the file of your solution and run the command again |
 | `Could not insert the problem` | The file that was active when you ran the command did not take it: it was closed while LeetCode answered, or the file changed at that moment and once more as the problem was put in again — something typed into the file as the problem goes in is no obstacle by itself: the problem is put in once more, by the file as it is by then — save where it would have replaced its description and would no longer by the file as it is then (a line typed above the description, say): nothing is written then, rather than a second description and starter. A file that is still open takes the problem all the same — one open in a diff editor alone too, whose diff is shown again —, even when another file was shown in front of it meanwhile: shown nowhere, it is shown again in front of its group, with the focus when the file in front there had it, and without it when the focus is in another group | Nothing was inserted. Open that file and run the command again |
 | `No problem link found` | `LeetCode: Open Problem in Browser` or `LeetCode: Copy Problem Link` found no address: no open file starts with the comments of a problem with its `URL:` line — `leetcode.showHeader` is off, or the comments stand under imports or other code —, and the extension has fetched no problem since VS Code loaded it. Nothing was asked of LeetCode | Fetch a problem first, or open a file that starts with such comments |
 | `Problem link copied to the clipboard` | `LeetCode: Copy Problem Link` wrote to the clipboard the address that follows in the message | Nothing to fix |
@@ -853,9 +863,10 @@ error notification, which stays in the notification centre. Before, a failed sea
 <summary><strong>Autocomplete is slow</strong></summary>
 
 - A search starts 50 ms after you stop typing, then runs over LeetCode's problem list in memory and asks LeetCode for nothing. The
-  exception is the first search of a day, and any typed while it is still on its way: they wait for the list to download first
-  (about 42 requests in a row), and the list says so in one row, `Awaiting LeetCode's catalogue`, until they answer (see
-  "Search Examples")
+  exceptions are the first search of a day; any typed while that download is still on its way; and, once the list is a day old, a search
+  typed a minute or more after LeetCode last failed to deliver a new one (see "Refresh Problem List"): they wait for the list to
+  download first (about 42 requests in a row), and the list says so in one row, `Awaiting LeetCode's catalogue`, until they answer
+  (see "Search Examples")
 - The problem list is kept for 24 hours, in the window and in VS Code's storage for the extension. A problem you fetched is kept for
   5 minutes, so fetching it again asks LeetCode for nothing
 - An earlier search's answer that arrives after a newer one is dropped: the list keeps the rows of what you typed last

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as vscode from 'vscode';
-import { FetchAndInsertDeps, fetchAndInsert, ProblemSelection } from '../../fetchAndInsert';
+import { FetchAndInsertDeps, fetchAndInsert, isOutputChannel, ProblemSelection } from '../../fetchAndInsert';
 import { LeetCodeProblem } from '../../leetcodeCrawler';
 import { formatProblemContent } from '../../text/python';
 
@@ -955,5 +955,78 @@ describe('fetchAndInsert, where the cursor is once the problem is in (vscode moc
         expect(editor.applied).toEqual([]);
         expect(editor.selection).toBe(before);
         expect(shown.errors).toEqual(['Could not insert the problem: the file that was active when you ran the command did not take it. Open that file and run the command again.']);
+    });
+});
+
+// BACKLOG P2-42. An Output channel shown — the Output panel focused — is VS Code's active editor, and it cannot
+// hold the problem: an edit of it resolves `true` and leaves its text as it was, so up to this item the seam reported a problem inserted that was not there
+// [executed 2026-12-04, VS Code 1.74.0 and 1.149.0]. It is told by the scheme of its document (`isOutputChannel`), and the seam reports it before anything is
+// fetched, as it reports no editor. The suite states it on a real Output channel (`src/test/suite/fetchAndInsert.test.ts`); here the editor is the spec's to
+// make, and what was asked of it is read. [executed 2026-12-04, macOS arm64] Red by a seam that goes on to the edit — its condition made `false`: the spec
+// reads one fetch where it asks for none; the fake would then take the edit, as VS Code resolves `true` —; and by `isOutputChannel` answering `true` for
+// every scheme: the spec of the scheme, the control below — an unsaved file refused — and every other spec of the file that goes on to an insert, 29 of 30
+describe('fetchAndInsert, an Output channel as the editor (vscode mocked)', () => {
+    beforeEach(() => {
+        state.visible = [];
+        state.active = undefined;
+        state.activeGroup = 1;
+        state.documents = [];
+        state.tabbed = [];
+        state.shown = [];
+        state.landing = undefined;
+    });
+
+    /** An Output channel's editor as the command reads it: among the visible editors, of no column, its document with the URI of the scheme `output`. */
+    function outputEditor(): FakeEditor {
+        const document = new FakeDocument('output line 1\n');
+        Object.assign(document, { uri: { toString: () => 'output:extension-output-nas03.leetcode-problem-fetcher-%231-probe', scheme: 'output' } });
+        const editor = new FakeEditor(document, noColumn);
+        state.visible = [editor];
+        state.documents = [document];
+        return editor;
+    }
+
+    it('is told by the scheme of its document: `output`, and no other', () => {
+        expect(isOutputChannel({ uri: { scheme: 'output' } })).toBe(true);
+        // A file on disk, an unsaved file, a file of a remote workspace, a notebook cell's, the accessible view of a terminal, a file as Git shows it: not read
+        // as one, and left alone — whether every such editor holds the problem was not measured
+        for (const scheme of ['file', 'untitled', 'vscode-remote', 'vscode-notebook-cell', 'accessible-view', 'git']) {
+            expect(isOutputChannel({ uri: { scheme } })).toBe(false);
+        }
+    });
+
+    it('shown as the editor the command read, it is reported before anything is fetched: nothing is fetched or inserted, and no success message is shown', async () => {
+        const editor = outputEditor();
+        let fetched = 0;
+        const shown = { information: [] as string[], errors: [] as string[] };
+
+        await fetchAndInsert(editor as unknown as vscode.TextEditor, selection, {
+            fetchProblem: async () => {
+                fetched += 1;
+                return problem;
+            },
+            withProgress: (task) => task({ report: () => undefined }),
+            showErrorMessage: (message) => { shown.errors.push(message); },
+            showInformationMessage: (message) => { shown.information.push(message); },
+        });
+
+        expect(fetched).toBe(0);
+        // Never asked for the edit: VS Code would resolve `true` and change nothing (CLAUDE.md, Gotchas)
+        expect(editor.edits).toBe(0);
+        expect(editor.document.text).toBe('output line 1\n');
+        expect(shown.errors).toEqual(['The Output panel cannot hold the problem. Click into a file, then run the command again.']);
+        expect(shown.information).toEqual([]);
+    });
+
+    // The control of the spec above: an editor whose document is no Output channel's — an unsaved file — goes on to the edit and takes the problem
+    it('the control, an unsaved file as the editor: the problem goes in, and the success message is shown', async () => {
+        const editor = new FakeEditor(new FakeDocument('x = 1\n'));
+        state.visible = [editor];
+
+        const shown = await insertWith(editor, () => undefined);
+
+        expect(editor.edits).toBe(1);
+        expect(shown.errors).toEqual([]);
+        expect(shown.information).toEqual([insertedMessage]);
     });
 });

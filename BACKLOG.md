@@ -3982,7 +3982,46 @@ the heading said `S`.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
-### [ ] P2-446 · A page of the list that holds entries past a `total` smaller than its `skip` is taken, against "whole or none" `S`
+### [ ] P2-461 · P2-450's pause is built on four readings of its decision that nobody has ratified `S`
+**Why:** The review of P2-450, by reading; not run. The decision — "no download starts within a minute of the last failed refresh, and in that
+minute the saved list answers at once" — did not say four things, and the loop read it so: (1) `refreshProblemList()` is never held back — the
+command asks LeetCode whenever it is run, being the user's way to make the extension try —, and its failure starts the minute for the searches
+after it; (2) with no list saved the pause holds nothing back, there being nothing to answer with: a first-time user offline still pays 1.5 to 48
+seconds at every keystroke for the row of a failed search — the other road keeps the failure's error for the minute and rejects at once with it;
+(3) a failure dated in the future — the clock put back — holds nothing back; (4) the time of the failure is the crawler's own: one window's, gone
+at a reload, so the first search of every window and of every session waits for a download to fail once. Each is pinned by a spec of
+`src/test/unit/leetcodeCrawler.network.test.ts`, (1) and (2) by README's "Refresh Problem List" too.
+**Done when:** a human ratifies each reading or decides another way for it; one changed is built with its row turned, and README with it; `npm run
+check` and `npm run test:ext` exit 0 after either.
+**Notes:** needs human, the decisions alone. The lane core's files, the crawler's; (2) is the command's too if its row of a failed search is to
+come at once. Not one of the four, since it follows from "at once": a search typed within the minute while a refresh is on its way is answered
+from the saved list at once and not joined to that download — by the order of the two checks, pinned by no spec.
+
+### [ ] P2-462 · Within P2-450's pause the row `Awaiting LeetCode's catalogue` is made and replaced a microtask later, at every keystroke `S`
+**Why:** The review of P2-450, by reading; not run. Within the minute after a failed download a search is answered from the saved list at once,
+but `keepsProblemList()` reads false — as P2-451's decision keeps it —, so `pickProblem` (`src/pickProblem.ts`) puts the waiting row on the list
+as each search is asked, and the answer replaces it a microtask later. Whether VS Code paints a row that lives a microtask was not measured: by
+reading, no macrotask lies between the two assignments to `items`.
+**Done when:** read on a real QuickPick — the suite's, `src/test/suite/pickProblem.test.ts` — whether the row shows within the pause; then a
+decision: the row left out for a search the crawler answers at once — the crawler saying so before the search is asked —, or kept as it is; built
+with a spec of the command's seam and one of the suite; `npm run check` and `npm run test:ext` exit 0.
+**Notes:** To read with P2-452, whose row under the results — the list is the one kept from before — is the one that stays within the pause. The
+lane core's files, the command's.
+
+### [ ] P2-456 · P2-47's two rules of the download are pinned by its table, and no item asks for the ratification its comment names `S`
+**Why:** The review of P2-446, by reading; not run. P2-47's record pinned "to ratify" two rules the crawler has kept since P0-10c's second
+review, as three rows of the table in `fetchProblemList` (`src/test/unit/leetcodeCrawler.network.test.ts`): a page needs at least what
+`total` leaves it and never exactly that, so a last page that holds more is taken (160 listed where 150 are counted); and each page's own
+`total` ends the requests — one that grows is followed to the new count, one that shrinks ends the list at the new count. The table's
+fourth row, the corner, had P2-446 for its decision, now built. The three rows left have no item that asks for one, and the comment above
+the table says "for a human to ratify".
+**Done when:** a human decides each rule — kept as it is, or changed: a page that holds more than `total` leaves refused or cut to the
+count; a `total` that changes between pages ending the download as `blocked` — and the decision is built with its row turned, or the
+comment above the table and the record say the rules stand; `npm run check` and `npm run test:ext` exit 0 after either.
+**Notes:** needs human, the decisions alone. The lane core's files, the crawler's and the spec's. Neither case was ever captured (P2-47's
+record): `total` was 4128 on every page of the capture of 2026-11-30.
+
+### [x] P2-446 · A page of the list that holds entries past a `total` smaller than its `skip` is taken, against "whole or none" `S`
 **Why:** The review of P2-47, by reading; not run. The download of the problem list is whole or none (P0-10c): a page that comes back short
 before `total` is refused and nothing is kept. The check reads each page's `total` — `questions.length < Math.min(PROBLEM_LIST_PAGE, total -
 skip)`, `downloadProblemList` (`src/leetcodeCrawler.ts`) —, and where LeetCode's `total` has shrunk below the `skip` in hand, `total - skip`
@@ -3998,8 +4037,24 @@ saying why; `npm run check` and `npm run test:ext` exit 0 after either.
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** refuse the page: one clause at the check in
 `downloadProblemList` — `total <= skip` with entries present is `blocked`, the "unexpected shape" message, nothing kept — and P2-47's fourth row
 turned from a KNOWN QUIRK into a spec; "whole or none" (P0-10c) holds.
+**Done:** this commit — `downloadProblemList` (`src/leetcodeCrawler.ts`) refuses a page at or past its own `total` first: `total <= skip`
+is `blocked` with the "unexpected shape" message, entries or none, and nothing kept. P2-47's fourth row is turned: out of the table that
+resolves and into a spec of its own with three rows (`src/test/unit/leetcodeCrawler.network.test.ts`) — a `total` shrunk below the page in
+hand with entries (the row as it was, now refused), one shrunk to where the page in hand begins with entries (the clause's edge), and the
+page past the end, empty, answered where a page is due (refused as before the decision). [executed 2026-12-04, vitest 5.1.2] Before the
+clause the two rows with entries were red, `expected the promise to reject, but it resolved`; the clause taken out, the same two red;
+`total < skip` for `<=`, the edge's row alone red. Each row asks for the pages 0 and 100 alone and keeps nothing in the store or in memory.
+The JSDoc of `fetchProblemList` and the comment on `UNEXPECTED_LIST_SHAPE` name the refusal. `npm run check` 3955 tests in 62 files —
+3953 on the clean tree —; `npm run test:ext` on 1.149.0 369 passing, 8 pending, then 1 passing, exit 0, as on the clean tree (2026-12-04).
+Not run: the floor (1.74.0), Linux, Windows.
+**Review (loop-reviewer): APPROVE, no must-fix; its three should-fix are taken.** CHANGELOG's bullet of P2-47, in the same
+`## [Unreleased]`, said such a page "is taken today"; the JSDoc of `fetchProblemList` and the comment on `UNEXPECTED_LIST_SHAPE` stated
+the rule without the refusal; the comment above P2-47's table named all its rows "for a human to ratify". The reviewer ran `npm run check`
+(exit 0, 3955) and the two tables under `-t`, and read the clause against lists of 100, 200, 4200 and 10,000 problems, the captured pages
+and every fake of the list under `src/test`. Its follow-up is P2-456: the three rows left ask for a ratification no item names. Size: 86
+raw lines in 4 files, `S` — the clause is one line of them.
 
-### [ ] P2-450 · Offline the day after, every search waits for the refresh to fail before the saved list answers `S`
+### [x] P2-450 · Offline the day after, every search waits for the refresh to fail before the saved list answers `S`
 **Why:** Found while building P2-48, by reading the code against the decision; not run. The decision has the refresh tried again at the next
 search, and a network failure is sent again twice (BACKLOG P1-7): a search whose LeetCode refuses the connection waits 1.5 to 3 seconds for
 it, its three requests apart, before the saved list answers; one whose LeetCode never answers waits for three timeouts of a request —
@@ -4013,6 +4068,35 @@ the rows; the decision built with a spec, whichever it is.
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** wait before the next try: no download starts within a minute
 of the last failed refresh, and in that minute the saved list answers at once; a unit spec on the crawler. A refresh in the background is rejected
 as more complex.
+**Done:** this commit — `LIST_RETRY_PAUSE_MS` (`src/leetcodeCrawler.ts`), a minute. A download of the problem list that fails with a LeetCodeError
+is dated in the crawler's memory (`listFailedAt`, by `noteListFailure`) — never one cancelled, never a rejection that is no LeetCodeError —, and for
+a minute from then `currentProblemList` answers a search from the list saved at once, starting no download (`listDownloadHeld`); at the minute the
+next search downloads again, and each new failure starts the minute again. `refreshProblemList()` is untouched: run on purpose, it asks LeetCode
+whenever it is run, and its failure starts the minute for the searches after it. A failure dated in the future — the clock put back — holds nothing
+back. [executed 2026-12-05, vitest 5.1.2] The specs (`src/test/unit/leetcodeCrawler.network.test.ts`): a table over P2-48's two failures, at the
+minute's last millisecond and at the minute, by `searchProblems` and `fetchProblemList` alike, the minute begun again by the failure at the minute;
+the refresh run on purpose; a download cancelled, which is no failure; the clock put back; the list in memory alone; a list another window stored in
+the minute, served as any fresh one is; the cap's timeout, on fake timers; and the reading below of a search with no list saved. P2-48's "tries the
+refresh first, and again at the next search" is turned — again a minute after the failure, to the millisecond — and so is the command's spec of it
+(`src/test/unit/pickProblem.test.ts`: the next search asks LeetCode for nothing, 4 calls; a minute on, 7). A rejection that is no LeetCodeError is
+noted neither: the search after it gets the defect again (two assertions more in P2-48's row). README's "Refresh Problem List" says the minute, and
+"Autocomplete is slow" names the day-after retry among its exceptions — a gap since P2-48 —; the reader `listRetryPause`
+(`src/test/unit/readme.test.ts`) holds the minute to the code by a search's requests at the millisecond. The cap spec's title lost
+"and the next search asks again", which its body never read and which is false within the minute. [executed, the same day] Red before the change:
+the table's two rows, the turned spec, the cap's row (a timeout at 5 s), the command's spec (7 calls expected, 4 made). Mutants, each red and
+its file restored from the index: the pause never applied (9 specs); `since >= 0` dropped (1); `kind !== 'cancelled'` dropped (1 — once the spec
+was given a turn of the loop after the call's rejection, the download's own end coming later); `since <` as `<=` (6); a plain `Error` noted (1).
+`npm run check` 3965 tests in 62 files — 3955 on the clean tree —; `npm run test:ext` on 1.149.0 369 passing, 8 pending, then 1 passing, exit 0,
+as on the clean tree (2026-12-05). Not run: the floor (1.74.0), Linux, Windows.
+**Readings of the decision, built and pinned — a human's to ratify (P2-461):** the pause holds back searches alone, the command of the refresh
+never; with no list saved it holds nothing back, each search downloading and failing as before; a failure dated in the future holds nothing back;
+the time of the failure is the crawler's own, one window's and gone at a reload. By the order of the two checks and pinned by none: a search typed
+within the minute while a refresh is on its way is answered from the saved list at once, not joined to that download.
+**Review (loop-reviewer): APPROVE, no must-fix; its should-fix are taken.** The cap spec's title; three JSDoc the change had left false ("nothing is
+kept of the failure"; "with none kept, `searchProblems` downloads the list first"; the constant's "each search") and four sentences of comments;
+the comment of `src/pickProblem.ts` on the row that says a search waits. Its follow-ups are P2-461 and P2-462. Size: 471 raw lines in 9 files — `L`
+by the table, where the heading said `S`: the specs 281, the crawler 101, over half of them JSDoc, the record 57, the rest documents; one change,
+reviewed whole.
 
 ### [ ] P2-451 · The favourites are listed as kept, without the list's difficulty and Premium mark, once the list is a day old `S`
 **Why:** Found while building P2-48, by reading; not run. Since P2-48 a search is answered from the list saved the day before once LeetCode
@@ -4042,6 +4126,32 @@ have to say that the list it answered with was the saved one — `searchProblems
 before, LeetCode not reached: `searchProblems` reports that it answered from the saved list; a spec through the command's seam and one README
 sentence. Built after P2-450, in the same lane.
 
+### [ ] P2-454 · The terminal's accessible buffer or a notebook cell as the active editor — the Debug Console too: does it hold the problem? `S`
+**Why:** Found while finishing P2-42, by reading; not run. P2-42 reports an Output channel as the active editor before anything is fetched, told
+by the scheme of its document (`isOutputChannel`, `src/fetchAndInsert.ts`). The other editors of VS Code that are no file's are left alone: the
+accessible buffer of a terminal — the active editor once focused, where it stays (CLAUDE.md, Gotchas; BACKLOG P2-70b) — and a notebook cell's,
+which `activeTextEditor` names with a notebook open (BACKLOG P2-191's record). What `TextEditor.edit` does in each was not measured: the Output
+channel's resolved `true` and changed nothing, the defect P2-42 closed, and the seam cannot tell a document that takes no text from one that does.
+The Debug Console focused is one more view that is no file's (the second look of P2-42's review): whether `activeTextEditor` then names a file's
+editor, `undefined`, or an editor of no file's was not read either.
+**Done when:** each measured on both VS Code versions — `edit` on a focused terminal's accessible buffer and on a notebook cell's editor: what
+it resolves and what the text holds after —, and what `activeTextEditor` names with the Debug Console focused; then a decision per case as
+P2-42's, report before the fetch or leave it, and README says so.
+**Notes:** The lane core's files, the seam's and the two commands'. The suite has a helper for the buffer (`focusTerminalBuffer`,
+`src/test/suite/terminalBuffer.ts`, whose specs `index.ts` lists last); a notebook is opened by Quick Open in the probe (INFRA-26). P2-42's two
+decisions are a human's to ratify with it.
+
+### [ ] P2-455 · `withOutputChannel`'s failure paths are held by no spec: a unit spec with `vscode` mocked, as `openUntitled`'s has `S`
+**Why:** The review of P2-42 and its third session's repairs, by reading and by one throwaway. The suite's helper (`src/test/suite/outputPanel.ts`)
+shows an Output channel, runs a spec's body and closes by the panel first. Its four specs hold the road where all goes well; none holds where
+something fails — the body's error kept where the closing fails too, the closing's error where the body passes, and the channel closed, the first
+error thrown, where the showing as a text editor is refused. [executed 2026-12-04, vitest 5.1.2, `vscode` mocked, by a throwaway spec at the end of
+`src/test/unit/untitled.test.ts`, since removed] each of the three as the helper's comments say.
+**Done when:** a unit spec of a file of its own — as `src/test/unit/untitled.test.ts` is `openUntitled`'s (P2-201a), with a mocked `vscode` of its
+own — holds the three paths, and is red under a helper that throws the closing's error over the body's, one that leaves the channel undisposed
+where the showing is refused, and one that swallows the closing's error where the body passes.
+**Notes:** The lane core's files. Left out of P2-42 for its size. The throwaway's refusal came from `vscode.ViewColumn`, undefined on that file's
+mock — the helper reads it off the module, not off `window` —; the path of a refusal all the same, and a spec of its own defines it.
 ### [x] P2-433 · A side of a diff still open but hidden, its file also in a hidden text tab: the text tab is shown again, not the diff `S`
 **Why:** The review of P2-415, by reading; not run. Since P2-415 an editor of no column is shown again in the group of the file's text tab
 (`textTabColumn`, `src/fetchAndInsert.ts`), and `diffShownAgain` is reached only where no text tab holds the file. So a command run in a
@@ -4997,6 +5107,13 @@ ended `270 passing, 4 pending, 3 failing`, `Exit code: 1`, in a minute where the
 runs around it in BACKLOG.md alone. Its four pending say the window was unfocused, so these three failed for no reason of the focus's. None
 of the three titles was read — the pipe kept the summary's lines alone —, and the two runs after it ended `273 passing, 4 pending`. Whether
 another lane's suite was running at the same moment was not looked at.
+**Seen again (lane core, 2026-12-04, on 1.74.0, the window with the desktop's focus for two of the three; a run of P2-42's third session, two
+throwaway specs of the suite at the head of `fetchAndInsert.test.ts`, since removed):** one `npm run test:ext:floor` ended `375 passing, 1 pending,
+3 failing`, `Exit code: 1`. Two are the throwaways', their facts read from their assertions; the third title was not kept — the run's filter was
+written around the throwaways' titles. By its counts two of the three self-skipping specs ran, one passed and one failed. The two floor runs after,
+the throwaways still in, ended `374 passing, 3 pending, 2 failing`, the throwaways alone; the two runs of the tree without them, before and after
+that item's review, ended `374 passing, 3 pending` and failed none. Whether a person was at the desktop, and whether the throwaway that called
+`document.save()` on a read-only file had a part, was not read.
 
 ### [x] P2-206 · On the floor, a `showTextDocument` started in the turn of an edit to the editor in front does not settle, and at times its file is not shown within 2 s — not read; not reproduced 2026-12-01, the promise settles as its editor is shown `S`
 **Why:** Seen by the probe of P2-204 on VS Code 1.74.0, and on 1.148.0 not. In the last form of the probe the promise of a
@@ -8217,7 +8334,7 @@ README (Quick Start step 6, Troubleshooting) says so. From the review: a closed 
 show the document too (`hasTab`) — without it the file was opened again (spec "a file on disk closed …"); specs for the focus in another
 group (shown again in its own group) and for `cursor` on a file shown again; `npm run test:ext:floor` passes (2026-11-30)
 
-### [ ] P2-42 · An editor that cannot hold the problem: a read-only file takes the insert, an output panel drops it `S`
+### [x] P2-42 · An editor that cannot hold the problem: a read-only file takes the insert, an output panel drops it `S`
 **Why:** [executed 2026-11-29] A file whose mode is 0o444, opened in VS Code 1.74.0 and 1.148.0: `TextEditor.edit` resolves `true` and
 the document is dirty — the extension reports success, and saving fails later. An output channel shown as the active editor (measured
 once, on 1.148.0 only): `edit` resolved `true` and its text did not change — success is reported and nothing is there. Both predate
@@ -8227,6 +8344,62 @@ says so.
 **Notes:** How a spec could know: the file's mode is not in the floor's `@types/vscode` (`workspace.fs.stat` is newer), a panel's
 `languageId`/`uri.scheme` is. Also seen in the probe: `workbench.action.closeAllEditors` left the editor of a disposed output channel
 open — a spec that shows one must not rely on a teardown. Not measured: a diff editor, a webview, the Settings UI.
+**Done:** this commit — (2026-12-04; three sessions: the first was cut off after its measurements, its build and most of its specs, the second
+after its gate runs and its first writing of this record, before any review, and the third reviewed, repaired and commits). Measured on VS Code
+1.149.0 and on 1.74.0 [macOS arm64; the first session's throwaway spec of the suite, since removed, and the two specs it left in
+`src/test/suite/fetchAndInsert.test.ts`, which the suite's runs hold on both versions; read again by the third on both versions, by two throwaway
+specs since removed]. (1) An Output channel shown by `channel.show()` is the active editor where the focus is — a document of the scheme
+`output`, in the language `Log` —, and it takes no text: `TextEditor.edit` resolves `true` and its text stays [read again: `output line 1\n` still,
+the document not dirty, the editor of no column], so up to here the seam said `Successfully fetched problem` of a problem that was in no file; the
+channel's document shown as a text editor (`showTextDocument` of its URI) likewise [executed 2026-12-04, 1.74.0]. (2) A file of mode 0o444 takes
+the problem as it takes typed text: `edit` resolves `true`, the document is dirty, and `document.save()` resolves `false`, the document staying
+dirty with its text [read again: `save()` `false`, dirty still, its 14 lines kept]. Decisions, one per case, a human's to ratify: the Output
+channel is reported before anything is fetched; the read-only file is left as VS Code has it — the problem is in the editor, so the success
+message is true, and the save is VS Code's to refuse —, for the file's mode does not say that a save will fail (`workspace.fs.stat` reports no
+permission for it). What VS Code shows for the save that fails was not read, so README and CHANGELOG say that the save fails and no more. Built:
+`isOutputChannel` (the scheme alone) and `outputPanelMessage` (`src/fetchAndInsert.ts`); the seam, `pickAndFetchProblem` — before its list opens —
+and `fetchDailyProblem` — before it reads the setting — report it; `LeetCode: New Problem File` reads no editor and goes on. Specs: three of the
+unit seam's with `vscode` mocked (`src/test/unit/fetchAndInsert.test.ts`); in the suite the seam's on a real channel, the pick command's and two
+of the daily command's (`pickProblem.test.ts`, `daily.test.ts`), and one of the read-only file — the four of the panel through `withOutputChannel`
+(`src/test/suite/outputPanel.ts`, new), which shows the channel, runs the spec's body and closes by the panel first: a channel disposed of with the
+panel open has the Tasks output shown in its place, as the active editor (CLAUDE.md, Gotchas). The daily command's first spec passes under a
+command without its check too — the seam reports the same message before the fetch is asked for —; its spec of the order against the setting is
+what holds the command's own check. Red under mutants [the second session, on 1.74.0; the third ran each again on 1.149.0 — the two unit ones by
+vitest, on the tree as the second left it; the two commands' by `npm run test:ext`, once on that tree and once more on the final one —]: the seam
+going on to the edit — one fetch: `1 failed | 29 passed (30)` —; `isOutputChannel` answering `true` for every scheme — `29 failed | 1 passed
+(30)` —; the pick command's check off — its spec alone, its list opened: `373 passing, 3 pending, 1 failing`, and on the final tree `368 passing,
+8 pending, 1 failing` —; the daily command's check off — its spec of the setting's order alone, the setting's message shown: `373 passing, 3
+pending, 1 failing`, and on the final tree `368 passing, 8 pending, 1 failing`, the same run's first line `Extension tests on VS Code 1.149.0`.
+The pending of a 1.149.0 run were 2, 3 or 8, by the window's focus at each spec that skips itself.
+What the first session left, the second repaired: a lost space in CLAUDE.md's Layout, an orphaned doc comment and a closing never seen
+needed in the helper, and its premise failing on 1.74.0 in two floor runs — two of its three specs —: in a window without the desktop's focus
+`channel.show()` does not make every channel the active editor, so where none is a second on, the helper shows the channel's document as a text
+editor, which makes an editor of it the active one by the API (CLAUDE.md, Gotchas). What the second left, the third: this record's runs were one
+session's, written as the item's; the helper's showing as a text editor was unguarded — a refusal left the channel undisposed and the panel open
+—, and a spec's body that failed lost its error to its cleanup's; the read-only spec wrote its file outside its `try`; a Layout entry's spacing
+was changed; "VS Code reports the error when you save it" told of a notification nobody had read; and the inbox item sat under an id `autonomy`
+had taken meanwhile (P2-453; now P2-454). The helper's own failure paths — the body's error kept where the closing fails too, the closing's error
+where the body passes, the channel closed where the showing as a text editor throws — were read by a throwaway unit spec with `vscode` mocked,
+since removed, and are held by none (P2-455). Gate [the third session, windows mostly without the desktop's focus]: `npm run check` 3915 passed,
+before its repairs, after them, and last on the final tree; `npm run test:ext` on 1.149.0 375 passing, 2 pending, then 1 passing — the tree as
+the second left it —, and 369 passing, 8 pending, then 1 passing on the final tree, exit 0; `npm run test:ext:floor` on 1.74.0 374 passing, 3
+pending, then 1 passing — the tree as the second left it, and the final one —, exit 0; the pending are the specs that skip themselves when keys
+reach no window (P2-377). The second session's lines said 377 passing and none pending on
+both — by its counts, a window with the desktop's focus at each of the three's start —; those runs the third did not see. One floor run of the
+third's, two throwaway specs in it, ended `375 passing, 1 pending, 3 failing`: the two throwaways, and a third spec whose title the run's filter
+did not keep — P2-289's symptom, written under its record. Review (loop-reviewer, foreground, read-only: 12.2 min, 51 tool uses): CHANGES
+REQUIRED — one must-fix, this record's runs and sessions, taken; seven should-fix, all seven taken (the helper's guard and `withOutputChannel`,
+the read-only spec's `try`, the Layout entry, the hedges of README, CHANGELOG and GOTCHAS, the daily spec's comment).
+Second look (the same agent's definition, a context of its own: 14.3 min, 40 tool uses): CHANGES REQUIRED — one
+must-fix, the mutants' versions and counts, taken: both commands' mutants run again on the final tree, their lines above; four should-fix, all
+four taken (the gate's lines on the final tree, the size, the closing's message naming what stays shown, `isOutputChannel`'s comment pointing at
+P2-454); its three follow-ups — the channel disposed where the panel's closing is refused, built into the helper and so in the final gate; the
+Windows job's reading of the read-only spec, with README's sentence of it, left for the human; the Debug Console, a case more in P2-454 —.
+Size: 547 raw lines in 14
+files for an `S` — past the 400 of the rule; 465 of them stood when the third session began. Not run: Linux, Windows — the read-only spec's
+premise by the file's mode, for CI's jobs to read, and with it README's "nothing is refused", if VS Code there does not take the edit —, a
+window with the desktop's focus on 1.74.0 — whether there `channel.show()` makes every channel the active editor —, the Tasks output edited, a
+notebook cell's editor, a terminal's accessible buffer and the Debug Console (P2-454).
 
 ### [x] P2-22 · The row of a failed search: can the whole cause be read? `S`
 **Why:** Since P0-9b a failed search leaves one row, label `Search error` with the cause as its `detail`, that stays whatever

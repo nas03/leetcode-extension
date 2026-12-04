@@ -206,7 +206,7 @@ const PROBLEM_LIST_QUERY = `
 /** The most entries LeetCode answers one request of the problem list with, whatever `limit` asks for. */
 const PROBLEM_LIST_PAGE = 100;
 
-/** The error message for an answer to `PROBLEM_LIST_QUERY` that does not hold the whole list: no list of entries, or fewer problems than LeetCode counts. */
+/** The error message for an answer to `PROBLEM_LIST_QUERY` that does not hold the whole list: no list of entries, fewer problems than LeetCode counts, or a page at or past its own `total`. */
 const UNEXPECTED_LIST_SHAPE = `LeetCode's answer to the problem list has an unexpected shape — the extension may need an update.`;
 
 /** The error message for an answer to `PROBLEM_LIST_QUERY` without a problem list — or with one LeetCode counts as empty. */
@@ -228,6 +228,14 @@ export const PROBLEM_LIST_DEADLINE_MS = 2 * 60 * 1000;
 
 /** The error message for a download of the problem list that has not ended by `PROBLEM_LIST_DEADLINE_MS`. */
 const LIST_TIMED_OUT = 'The problem list could not be downloaded in time: LeetCode did not deliver all its pages within 2 minutes. Try again.';
+
+/**
+ * How long no download of the problem list is started for a search after one failed (BACKLOG P2-450, a human's decision of 2026-12-04):
+ * each search that has a list saved is answered from it meanwhile, at once. A failure costs three tries of a page — seconds where LeetCode
+ * refuses the connection, the request's deadline three times where it never answers —, and a search is asked at every keystroke. A refresh run
+ * on purpose (`refreshProblemList()`) asks LeetCode whenever it is run.
+ */
+export const LIST_RETRY_PAUSE_MS = 60 * 1000;
 
 /** The message of the `cancelled` error a call rejects with once its caller cancelled it. Nothing shows it. */
 const LIST_CANCELLED = 'The download of the problem list was cancelled.';
@@ -488,6 +496,13 @@ export class LeetCodeCrawler {
   private keptList?: StoredProblemList;
   /** The fetch of the problem list that is on its way, while one is: every call until it arrives shares it. */
   private listFetch?: ListDownload;
+  /**
+   * When the last download of the problem list failed, in milliseconds since the epoch (BACKLOG P2-450) — a failure of LeetCode's, never a
+   * download cancelled. For `LIST_RETRY_PAUSE_MS` from then a search that has a list saved is answered from it at once, and no download
+   * starts (`currentProblemList`). In memory alone, as long as the crawler lives; a download that ends well leaves it, no search reading
+   * it again before the list it kept is a day old.
+   */
+  private listFailedAt?: number;
   private readonly listStore?: ProblemListStore;
 
   /**
@@ -789,7 +804,8 @@ export class LeetCodeCrawler {
    * So a search makes no request of its own and keeps no results: another one runs over the same list. The matches whose slug is
    * among `first` (the favourites, BACKLOG P2-120) come first, before the limit. When the list cannot be fetched, the search
    * rejects with that LeetCodeError — unless a list fetched before is kept, however old: then the search runs over that one
-   * (BACKLOG P2-48; `fetchProblemList`).
+   * (BACKLOG P2-48; `fetchProblemList`), and for a minute after that failure every search runs over it at once, with no
+   * download started (BACKLOG P2-450).
    * @throws LeetCodeError For every failure (network, timeout, rate-limited, blocked, graphql): a failed
    *   search rejects instead of resolving without matches, and nothing is kept — with the error of the list that
    *   could not be fetched, unless a list fetched before is kept, which is served then (BACKLOG P2-48)
@@ -807,14 +823,18 @@ export class LeetCodeCrawler {
    * it from one activation to the next (P0-10c) — the store's when it was fetched later than the one in memory, as
    * another window's refresh is (BACKLOG P2-57). None, an older one or one of another shape is fetched again and
    * stored, and calls made while that fetch is on its way share it, its failure included. Nothing of a failed fetch
-   * is kept. When the fetch fails and a list fetched before is kept — in memory or in the store, however old —, the
-   * call resolves with that one instead, and the next call fetches again (BACKLOG P2-48, a human's decision of
-   * 2026-11-30); with none kept it rejects, and `refreshProblemList()` rejects as before. Each call resolves with a
-   * list of its own: changing it changes nothing the crawler keeps. `clearCache()` forgets the list in memory alone.
+   * is kept but the time it failed, which holds the searches after it back for a minute (BACKLOG P2-450). When the
+   * fetch fails and a list fetched before is kept — in memory or in the store, however old —, the call resolves with
+   * that one instead, and the next call fetches again (BACKLOG P2-48, a human's decision of 2026-11-30) — unless it
+   * comes within `LIST_RETRY_PAUSE_MS` of the failure, a minute: then no download starts, and the saved list answers
+   * at once (BACKLOG P2-450, a human's decision of 2026-12-04). With none kept it rejects, at each call, and
+   * `refreshProblemList()` rejects as before. Each call resolves with a list of its own: changing it changes nothing
+   * the crawler keeps. `clearCache()` forgets the list in memory alone.
    *
    * The list is whole or there is none: an empty one is refused like one LeetCode did not return, no page comes back
-   * empty or short of what `total` leaves it, and a `total` above `PROBLEM_LIST_MAX` is refused at the first page. A
-   * fetched list is kept for a day, and one that silently lacked problems would hide them for that long.
+   * empty, short of what `total` leaves it, or at or past its own `total` (BACKLOG P2-446), and a `total` above
+   * `PROBLEM_LIST_MAX` is refused at the first page. A fetched list is kept for a day, and one that silently lacked
+   * problems would hide them for that long.
    * @throws LeetCodeError For every failure: a failed request (network, timeout, rate-limited, blocked, graphql), an
    *   answer without a list, with an empty one or in another shape, and one that lists fewer problems than it counts
    *   (blocked) — unless a list fetched before is kept, which is served then (BACKLOG P2-48)
@@ -836,6 +856,9 @@ export class LeetCodeCrawler {
    * `cancellation` cancels this call (BACKLOG P2-98): it rejects at once with a `cancelled` LeetCodeError, which is no failure
    * to report. The download itself stops — no page and no retry is asked for any more, and nothing of it is kept — unless
    * another call still waits for it; a call made after it starts a download of its own.
+   *
+   * Run on purpose, it asks LeetCode whenever it is run: the pause after a failed download (BACKLOG P2-450) holds back searches
+   * alone, and this command is the user's way to make the extension try. Its failure starts that pause for the searches after it.
    * @throws LeetCodeError For every failure, those of `fetchProblemList` when it fetches: a failed request (network,
    *   timeout, rate-limited, blocked, graphql), an answer without the list, with an empty one or in another shape,
    *   and one that lists fewer problems than it counts (blocked); `cancelled` once `cancellation` is
@@ -860,10 +883,11 @@ export class LeetCodeCrawler {
   /**
    * Whether the crawler keeps LeetCode's problem list — what `keptProblemList()` hands out, asked without copying it. A search
    * answers from a kept list at once; with none kept, `searchProblems` downloads the list first, as the first search of a day
-   * does. So the list of "LeetCode: Fetch Problem" asks this as a search is asked, and says that it waits for the download while
-   * this is false (BACKLOG P2-49). False while nothing is kept, a download on its way or not; true while a list fetched less than a
-   * day ago is kept, from memory or from the store (`keptListToServe`), a refresh on its way or not. LeetCode is asked for
-   * nothing, and no download starts.
+   * does — unless a failed download's pause is on and a list is saved (BACKLOG P2-450): this reads false then, and the search
+   * answers from that list at once all the same. So the list of "LeetCode: Fetch Problem" asks this as a search is asked, and
+   * says that it waits for the download while this is false (BACKLOG P2-49). False while nothing is kept, a download on its
+   * way or not; true while a list fetched less than a day ago is kept, from memory or from the store (`keptListToServe`), a
+   * refresh on its way or not. LeetCode is asked for nothing, and no download starts.
    */
   keepsProblemList(): boolean {
     return this.keptListToServe() !== undefined;
@@ -873,7 +897,10 @@ export class LeetCodeCrawler {
    * The kept problem list itself, for `fetchProblemList` alone to copy: the one fetched less than a day ago — from
    * memory, or from the store —, else the one every call fetches until it has arrived. When that fetch fails and a list
    * fetched before is kept, however old, that one is served instead (BACKLOG P2-48, a human's decision of 2026-11-30):
-   * nothing is kept of the failure, and the next call fetches again. With no list kept, the failure is the call's.
+   * nothing of the failure is kept but the time it failed, and the next call fetches again — from `LIST_RETRY_PAUSE_MS`
+   * after it on. Before that, with a list saved, the search is answered from it at once and no download starts (BACKLOG
+   * P2-450, a human's decision of 2026-12-04). With no list kept, the failure is the call's, at each call: the pause is for a
+   * search that has a list to answer from.
    *
    * LeetCode's failures alone are answered so: a rejection that is no `LeetCodeError` is a defect of the crawler's own —
    * only an injected transport or wait can make one —, and is thrown on as it was, for a saved list must not hide it. A
@@ -883,6 +910,13 @@ export class LeetCodeCrawler {
     const kept = this.keptListToServe();
     if (kept !== undefined) {
       return kept.problems;
+    }
+    // Within the pause after a failed download, the list saved answers at once and no download starts (BACKLOG P2-450)
+    if (this.listDownloadHeld()) {
+      const saved = this.savedList();
+      if (saved !== undefined) {
+        return saved.problems;
+      }
     }
     // Nothing younger than a day: the list as a fetch downloads it now
     try {
@@ -915,17 +949,48 @@ export class LeetCodeCrawler {
       const download: ListDownload = {
         waiters: 0,
         cancel: () => fire(new LeetCodeError('cancelled', LIST_CANCELLED)),
-        promise: this.fetchAndKeepProblemList(stop).finally(() => {
-          clearTimeout(deadline);
-          // A download stopped by its last caller was let go of already: the one a later call started is not this one
-          if (this.listFetch === download) {
-            this.listFetch = undefined;
-          }
-        }),
+        // Noted before any call waiting for the download is told, so that a search asked right after it is answered from the list saved
+        promise: this.fetchAndKeepProblemList(stop)
+          .catch((error: unknown) => {
+            this.noteListFailure(error);
+            throw error;
+          })
+          .finally(() => {
+            clearTimeout(deadline);
+            // A download stopped by its last caller was let go of already: the one a later call started is not this one
+            if (this.listFetch === download) {
+              this.listFetch = undefined;
+            }
+          }),
       };
       this.listFetch = download;
     }
     return this.waitForDownload(this.listFetch, cancellation);
+  }
+
+  /**
+   * Notes a failed download of the problem list, for the pause before the next one a search starts (BACKLOG P2-450): LeetCode's failures
+   * alone, dated as of now. A download that was cancelled is no failure of LeetCode's, and a rejection that is no LeetCodeError is a defect
+   * of the crawler's own (BACKLOG P2-48), which a saved list must not hide by waiting either.
+   */
+  private noteListFailure(error: unknown): void {
+    if (error instanceof LeetCodeError && error.kind !== 'cancelled') {
+      this.listFailedAt = Date.now();
+    }
+  }
+
+  /**
+   * Whether no download of the problem list is to start for a search now: less than `LIST_RETRY_PAUSE_MS` since the last one failed (BACKLOG
+   * P2-450). False while none failed, and from the moment the pause is over. False too when the failure is dated in the future — the clock
+   * was put back since —, as a list dated in the future is no young one (`isFresh`): the pause ends with the clock, and does not last
+   * until the clock has caught up with the failure.
+   */
+  private listDownloadHeld(): boolean {
+    if (this.listFailedAt === undefined) {
+      return false;
+    }
+    const since = Date.now() - this.listFailedAt;
+    return since >= 0 && since < LIST_RETRY_PAUSE_MS;
   }
 
   /** What `download` settles with, for one call — or the `cancelled` error as soon as `cancellation` is (BACKLOG P2-98). */
@@ -986,7 +1051,8 @@ export class LeetCodeCrawler {
    * memory or in the store, whichever LeetCode answered later, as `keptListToServe` takes it — and of any age. One older
    * than a day is saved, and one dated in the future, which a clock put back: it is the list LeetCode answered last.
    * `undefined` when neither holds one of the list's shape. It is served by `currentProblemList` once the fetch of a list
-   * failed, and dated as it was: the next call fetches again.
+   * failed, and for `LIST_RETRY_PAUSE_MS` after that with no fetch tried (BACKLOG P2-450), and dated as it was: the call after
+   * the pause fetches again.
    */
   private savedList(): StoredProblemList | undefined {
     return this.listTakenFrom(() => true);
@@ -1069,7 +1135,10 @@ export class LeetCodeCrawler {
       // but fewer on the last page. One that holds more is taken: LeetCode's list grew while it was being asked for.
       // A page that comes back short was never captured: LeetCode's came back full to the last on 2026-11-30 (BACKLOG P2-47). A last
       // page that holds more, and a `total` that changes between pages, were not captured either: the specs hold the rule
-      if (questions.length === 0 || questions.length < Math.min(PROBLEM_LIST_PAGE, total - skip)) {
+      // A page at or past its own `total` is refused first, whatever it holds (BACKLOG P2-446, a human's decision of 2026-12-04): where
+      // `total` has shrunk to the `skip` in hand or below it, `total - skip` is 0 or negative and the check below refuses no page
+      // that holds entries. LeetCode's page past the end is empty, as captured; one with entries there was never seen
+      if (total <= skip || questions.length === 0 || questions.length < Math.min(PROBLEM_LIST_PAGE, total - skip)) {
         throw new LeetCodeError('blocked', UNEXPECTED_LIST_SHAPE);
       }
       for (const { frontendQuestionId, title, titleSlug, difficulty, paidOnly } of questions) {

@@ -4,15 +4,16 @@
  * (CLAUDE.md, "UI seam"), and the messages the seam asks to show are recorded, not shown.
  */
 import * as assert from 'assert';
-import { mkdtemp, readFile, writeFile } from 'fs/promises';
+import { chmod, mkdtemp, readFile, stat, writeFile } from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { FetchAndInsertDeps, fetchAndInsert, ProblemSelection } from '../../fetchAndInsert';
+import { FetchAndInsertDeps, fetchAndInsert, outputPanelMessage, ProblemSelection } from '../../fetchAndInsert';
 import { LeetCodeError } from '../../leetcodeApi';
 import { LeetCodeProblem } from '../../leetcodeCrawler';
 import { formatProblemContent } from '../../text/python';
 import { asVSCodeWritesIt, removeFolder } from './everyOS';
+import { withOutputChannel } from './outputPanel';
 import { openUntitled } from './untitled';
 
 // BACKLOG P1-4a. The first suite gives no reader of `leetcode.insertPosition` in its specs, so the seam's own reads VS Code, where the
@@ -343,6 +344,53 @@ suite('fetchAndInsert', () => {
         assert.deepStrictEqual(shown.progress, []);
         assert.deepStrictEqual(shown.errors, ['No active editor found. Please open a file first.']);
         assert.deepStrictEqual(shown.information, []);
+    });
+
+    // BACKLOG P2-42. [executed 2026-12-04, VS Code 1.74.0 and 1.149.0] With the Output panel focused, VS Code's active editor is the channel's, and an edit of it
+    // resolves `true` and leaves its text as it was: up to this item the seam reported a problem fetched that was not there. It is now reported before
+    // anything is fetched. That the channel's editor is the active one is `showOutputChannel`'s to hold (`./outputPanel.ts`)
+    test('an Output channel shown as the active editor cannot hold the problem: that is reported before anything is fetched, and no success message is shown', async () => {
+        await withOutputChannel(async (output) => {
+            const shown = nothingShown();
+            await fetchAndInsert(output.editor, selection, fakeDeps(shown));
+
+            assert.deepStrictEqual(shown.fetched, []);
+            assert.deepStrictEqual(shown.progress, []);
+            assert.deepStrictEqual(shown.errors, [outputPanelMessage]);
+            assert.deepStrictEqual(shown.information, []);
+            assert.strictEqual(output.editor.document.getText(), 'output line 1\n');
+        });
+    });
+
+    // BACKLOG P2-42, the decision to leave this as VS Code has it. [executed 2026-12-04, VS Code 1.74.0 and 1.149.0] A file whose mode is 0o444 takes the problem as it takes
+    // typed text: VS Code does not call it read-only — typed text goes in, and `workspace.fs.stat` reports no read-only permission for it —, the document is
+    // dirty afterwards, and `document.save()` resolves `false`, the document staying dirty with what it holds. The seam cannot see it before the fetch but
+    // through the file's mode, which does not say that a save will fail, so nothing is refused, and the success message is true: the problem is in the editor.
+    // Saving is not asked for here: what VS Code shows for a save that fails was not read, and no spec reads a notification
+    test('a file that is read-only on disk takes the problem, as it takes typed text: nothing is refused before the fetch', async () => {
+        const folder = await mkdtemp(path.join(os.tmpdir(), 'leetcode-readonly-'));
+        const file = path.join(folder, 'solution.py');
+        try {
+            await writeFile(file, 'x = 1\n');
+            await chmod(file, 0o444);
+            const document = await vscode.workspace.openTextDocument(vscode.Uri.file(file));
+            const editor = await vscode.window.showTextDocument(document);
+            const shown = nothingShown();
+            // The premise: nobody may write the file — on Windows its read-only attribute is its mode here
+            assert.strictEqual((await stat(file)).mode & 0o222, 0, 'the file is read-only');
+            await fetchAndInsert(editor, selection, fakeDeps(shown));
+
+            assert.deepStrictEqual(shown.fetched, [selection]);
+            assert.deepStrictEqual(shown.errors, []);
+            assert.deepStrictEqual(shown.information, ['Successfully fetched problem: Binary Tree Inorder Traversal (Easy)']);
+            assert.strictEqual(document.getText(), formatProblemContent(problem) + 'x = 1\n');
+            assert.strictEqual(document.isDirty, true);
+        } finally {
+            await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+            // Writable again, or the folder cannot go on Windows; where the file was never written there is nothing to make writable
+            await chmod(file, 0o644).catch(() => undefined);
+            await removeFolder(folder);
+        }
     });
 
     // BACKLOG P2-188 (decided by a human, 2026-12-01). Up to it this spec said the opposite — the refusal is reported, with no second

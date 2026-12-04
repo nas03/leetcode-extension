@@ -59,7 +59,8 @@ src/pickProblem.ts      pickProblem(crawler, deps): the list of "LeetCode: Fetch
                         `deps.showErrorMessage` (VS Code's, a notification, by default) and closes the list; nothing while typing (P2-424);
                         pickAndFetchProblem(crawler, deps): reads the editor first (none: the message, no list), then the language from the
                         setting `leetcode.language` and that document (a value naming none: the message, no list), then fetchAndInsert,
-                        which asks for the problem in that language (P1-1d)
+                        which asks for the problem in that language (P1-1d); an editor showing an Output channel, which cannot hold the problem, is
+                        as none — another message, no list (P2-42)
 src/languageSetting.ts   languageSetting(): the value VS Code holds for `leetcode.language` — the reader a command falls back to
                         (`deps.languageSetting`); the crawler reads no setting of the language: a command chooses and asks (P1-1d)
 src/pickedProblem.ts    pickedProblem(entry): what the list hands over on a pick — LeetCode's number, the title and
@@ -91,13 +92,16 @@ src/fetchAndInsert.ts   fetchAndInsert(editor, problem, deps): the UI seam — f
                         read of the document and the edit, before each of the seam's two attempts, for the suite alone: nothing awaits from it to the edit (P2-181, P2-188) —
                         read from the source by a unit spec, which fails on an `await` between the two calls — a `for await` statement too, by its `await` modifier (P2-205) —
                         (`src/test/unit/fetchAndInsert.source.test.ts`, P2-189).
-                        The editor is given up front: none is reported before anything is fetched, and an
+                        The editor is given up front: none is reported before anything is fetched, and so is one showing an Output channel — which
+                        cannot hold the problem: VS Code resolves an edit of it `true` and writes nothing; `isOutputChannel`, `outputPanelMessage`;
+                        a file that is read-only on disk is left as VS Code has it (P2-42, Gotchas) —, and an
                         edit the editor does not take is an error (P0-9c) — an edit VS Code refuses because the document changed between the read and
                         it is tried once more on the document as it is then, the file looked for again and the place read anew; a second refusal is that error (P2-188), and so is a second attempt that would no longer replace the comments the first would have replaced (P2-203);
                         the file looked for again on the second attempt is held by a unit spec with `vscode` mocked alone (P2-204)
 src/daily.ts            fetchDailyProblem(crawler, deps) and its registration: the "Fetch Daily Problem"
                         command — today's challenge through the seam, no QuickPick, in the language the setting
-                        `leetcode.language` and the active document choose (`deps.languageSetting`; P1-1e)
+                        `leetcode.language` and the active document choose (`deps.languageSetting`; P1-1e); with no editor, or an Output channel as
+                        the active one, the message before anything is fetched (P2-42)
 src/statusBar.ts        createFetchStatusBarItem(): the status-bar item `$(code) LeetCode` that runs `leetcode.fetchProblem`; `activate`
                         disposes of it with the extension and keeps it for the suite (`statusBarItem()`); shown from start-up, as the
                         extension activates on `onStartupFinished` (P1-8b, a human's decision)
@@ -164,7 +168,10 @@ src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem, fetchH
                         — while `refreshProblemList` asks for the list again on purpose, whatever memory and the store hold (P0-10f);
                         a list older than a day is downloaded again by the search that finds it so, and when that download fails the search is answered from
                         the list kept from before, in memory or in the store, whichever LeetCode answered later, however old — the failure is told to nobody,
-                        the list stays dated as it was, and the next search asks LeetCode again; with none kept the search rejects as before, and the
+                        the list stays dated as it was, and the next search asks LeetCode again — from a minute after the failure on: within it
+                        no download starts, a search with a list saved being answered from it at once (`LIST_RETRY_PAUSE_MS`, kept in the
+                        crawler's memory alone; a cancelled download no failure; the command of the refresh never held back; P2-450, a
+                        human's decision of 2026-12-04) —; with none kept the search rejects as before, at each search, and the
                         command of the refresh reports its failure (P2-48, a human's decision of 2026-11-30);
                         `keptProblemList()`: that list while it is younger than a day, from memory or the store, else `undefined` —
                         LeetCode asked for nothing, no download started (P2-122);
@@ -272,7 +279,9 @@ src/test/suite/         mocha 10 (tdd) specs run inside VS Code; index.ts prints
                         twice (P2-44) —: `fakeList.ts`, `untitled.ts` and `captured.ts`, the one reader of LeetCode's captured answers
                         (`captured(file)`, and `capturedCrawler(slug)` on `live-examples-<slug>.json`; P2-195), and `terminalBuffer.ts`
                         (`focusTerminalBuffer(text)`: a terminal of the suite's own, its accessible buffer focused; the specs that call it
-                        are in `terminalBuffer.test.js`, which `index.ts` lists last; P2-70b, Gotchas), and the entry lists every spec
+                        are in `terminalBuffer.test.js`, which `index.ts` lists last; P2-70b, Gotchas), and `outputPanel.ts`
+                        (`withOutputChannel`: an Output channel shown as the active editor for a spec's body, and closed by the panel
+                        first once the body is done — Gotchas; P2-42), and the entry lists every spec
                         file of the folder and no other file, held each way by `src/test/unit/suiteListing.test.ts` (INFRA-118); no file of the
                         folder but `captured.ts` names the folder of the captures (`unit/responses`) in a string — a literal or a piece of a
                         template, never a comment —, and the files that ask the helper, as those that take `../unit/capturedList`, are exactly
@@ -370,7 +379,8 @@ the document is shown there — either side of a diff editor among them, in that
 front of its own group — for a side of a diff closed meanwhile, which has no column, the group of the file's text tab (P2-415) —: with the focus when that group is VS Code's active one (`tabGroups.activeTabGroup`) — so from the terminal, a QuickPick,
 a view that is no text editor and a notebook too, then (P2-190, P2-191) —, otherwise without taking it (P2-41, P2-180, P2-185); a closed one is reported (P2-41).
 With no editor both show `noEditorMessage` before anything else runs — the pick command before its list opens, the daily command before its
-fetch —, and with a setting that names no language both show `unsupportedLanguageMessage` there, the missing file first; LeetCode is asked
+fetch —, with an Output channel as the active editor, which cannot hold the problem, both show `outputPanelMessage` there (`isOutputChannel`;
+P2-42), and with a setting that names no language both show `unsupportedLanguageMessage` there, the missing file and the Output panel first; LeetCode is asked
 for nothing.
 `LeetCode: New Problem File` (`src/newFile.ts`): `pickProblem` → `newProblemFile` → `createProblemFile` → the folder of
 `leetcode.workspaceFolder` (`solutionFolderOfSetting`, `src/problemFile.ts`) → `whatIsAt` / `writeNewFile` (an empty file: `fillEmptyFile`; a folder at the path: a message, P2-33) → `showTextDocument`;
