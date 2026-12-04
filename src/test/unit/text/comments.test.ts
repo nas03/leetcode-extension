@@ -449,24 +449,105 @@ describe('formatProblemContent in the comment syntax of the problem\'s language'
       expect(problemComments(fetched, text.split(/\r?\n/))).toEqual({ start: 0, end: expected.length - UNDER_COMMENTS.length - 1 });
     });
 
-    // Not so with a line feed or a carriage return in the title: those make two lines of the document, as LeetCode wrote them, and the
-    // number line is no longer right under the title's first. KNOWN QUIRK (pinned, not endorsed; BACKLOG P2-386): `problemComments` does
-    // not find those comments, and a fetch again puts them in a second time — as before this change, which leaves these kinds alone. In a
-    // line comment the title keeps its line (`EDGES`)
-    it.each(NOT_LINE.flatMap(language => [['a line feed', '\n'], ['a carriage return', '\r']].map(([what, lineBreak]) => ({ name: language.name, language, what, lineBreak }))))(
-      '$name: KNOWN QUIRK: a title holding $what is written on the lines LeetCode gave, and its comments are not found again', ({ language, lineBreak }) => {
-      const opener = language.comments.kind === 'docstring' ? 'r"""' : '/*';
-      const closer = language.comments.kind === 'docstring' ? '"""' : '*/';
-      const fetched = written(language.slug, { title: `Two${lineBreak}Sum` });
-      const text = formatProblemContent(fetched);
-      const document = documentLines(text);
+    // Not so with a line feed or a carriage return: those end a line of the document, as `documentLines` counts them. Up to BACKLOG P2-386 a
+    // KNOWN QUIRK row stood here for each of the two and of these languages — a title holding one was written on the lines LeetCode gave,
+    // and its comments were not found again —; the describe below holds what is built instead
+    describe('a field of the header keeps its line in a docstring and a block comment (BACKLOG P2-386)', () => {
+      /** A line break that ends a line of the document, as `documentLines` counts them. */
+      const ENDS_A_LINE = [['a line feed', '\n'], ['a carriage return', '\r']] as const;
 
-      // Written as LeetCode wrote it, the line break kept: the title is two lines of the document, and the line under its first is its second
-      expect(text).toContain(`Two${lineBreak}Sum`);
-      expect(document).toEqual([opener, 'Two', 'Sum', ...HEADER.slice(1), '', ...DESCRIPTION, closer, ...UNDER_COMMENTS]);
-      expect(problemComments(fetched, document)).toBeUndefined();
-    },
-    );
+      /** The lines `lines` as the comments of `language` hold them: between the line that opens them and the line that closes them. */
+      const framed = (language: (typeof NOT_LINE)[number], lines: readonly string[]): string[] => {
+        const docstring = language.comments.kind === 'docstring';
+        return [docstring ? 'r"""' : '/*', ...lines, docstring ? '"""' : '*/'];
+      };
+
+      /** A field of the header with `lineBreak` in it, and the lines the header is then written on: its ordinary ones but the field's, which keeps its line. */
+      const KEPT = (lineBreak: string) => [
+        { field: 'the title', changes: { title: `Two${lineBreak}Sum` }, header: ['Two Sum', ...HEADER.slice(1)], address: problem.url },
+        { field: 'the difficulty', changes: { difficulty: `Me${lineBreak}dium` }, header: [...HEADER.slice(0, 1), 'LeetCode 1 - Difficulty: Me dium', ...HEADER.slice(2)], address: problem.url },
+        { field: 'a topic', changes: { topics: ['Array', `Hash${lineBreak}Table`] }, header: [...HEADER.slice(0, 2), 'Topics: Array, Hash Table', ...HEADER.slice(3)], address: problem.url },
+        // The address has a space in it now: it is no address, and none is handed on
+        { field: 'the URL', changes: { url: `https://leetcode.com/${lineBreak}problems/two-sum/` }, header: [...HEADER.slice(0, 3), 'URL: https://leetcode.com/ problems/two-sum/'], address: undefined },
+      ];
+
+      /** A line break that ends a line of the document, and a field of the header holding it (`KEPT`). */
+      const FIELD_WITH_A_BREAK = ENDS_A_LINE.flatMap(([what, lineBreak]) => KEPT(lineBreak).map(row => ({ what, ...row })));
+
+      // The header keeps the layout the extension reads it back by, as a line comment's does (`FIELDS`): the number line right under the
+      // title finds the comments on a fetch again — written as LeetCode gave it, the title was two lines of the document, and the number
+      // line was no longer right under the title's first —, and the URL line is read
+      it.each(NOT_LINE.flatMap(language => FIELD_WITH_A_BREAK.map(row => ({ name: language.name, language, ...row }))))(
+        '$name: $field with $what in it keeps its line, the line break a space: the comments are found again, and the URL is read',
+        ({ language, changes, header, address }) => {
+          const fetched = written(language.slug, changes);
+          const text = formatProblemContent(fetched);
+          const comments = framed(language, [...header, '', ...DESCRIPTION]);
+
+          expect(text.split('\n')).toEqual([...comments, ...UNDER_COMMENTS]);
+          expect(problemComments(fetched, documentLines(text))).toEqual({ start: 0, end: comments.length - 1 });
+          expect(problemUrl(text)).toBe(address);
+        },
+      );
+
+      /** A field of the header with `lineBreak` at an edge of its value, two in a row, or beside a space, and the lines the header is then written on: its ordinary ones, or naming the same things where they are. */
+      const EDGES_OF_A_LINE = (lineBreak: string) => [
+        { field: 'the title with a line break at each end', changes: { title: `${lineBreak}Two Sum${lineBreak}` }, header: HEADER },
+        { field: 'the title with two line breaks in a row', changes: { title: `Two${lineBreak}${lineBreak}Sum` }, header: HEADER },
+        { field: 'the title with a space on each side of its line break', changes: { title: `Two ${lineBreak} Sum` }, header: HEADER },
+        { field: 'the difficulty with a line break at its start', changes: { difficulty: `${lineBreak}Easy` }, header: HEADER },
+        { field: 'a topic with a line break at its end', changes: { topics: ['Array', `Hash Table${lineBreak}`] }, header: HEADER },
+        { field: 'the URL with a line break at its end', changes: { url: `${problem.url}${lineBreak}` }, header: HEADER },
+        // A value that is a line break alone leaves its label the line, as an empty difficulty does
+        { field: 'the difficulty that is a line break alone', changes: { difficulty: lineBreak }, header: [...HEADER.slice(0, 1), 'LeetCode 1 - Difficulty: ', ...HEADER.slice(2)] },
+      ];
+
+      /** A line break that ends a line of the document, and a field of the header holding it at an edge of its value, two in a row, or beside a space. */
+      const EDGE_WITH_A_BREAK = ENDS_A_LINE.flatMap(([what, lineBreak]) => EDGES_OF_A_LINE(lineBreak).map(row => ({ what, ...row })));
+
+      it.each(NOT_LINE.flatMap(language => EDGE_WITH_A_BREAK.map(row => ({ name: language.name, language, ...row }))))(
+        '$name: $field leaves the header an ordinary one\'s, or naming the same things where they are: the comments are found again, and the URL is read',
+        ({ language, changes, header }) => {
+          const fetched = written(language.slug, changes);
+          const text = formatProblemContent(fetched);
+          const comments = framed(language, [...header, '', ...DESCRIPTION]);
+
+          expect(text.split('\n')).toEqual([...comments, ...UNDER_COMMENTS]);
+          expect(problemComments(fetched, documentLines(text))).toEqual({ start: 0, end: comments.length - 1 });
+          expect(problemUrl(text)).toBe(problem.url);
+        },
+      );
+
+      /** A title that is line breaks alone, with what makes it so in `problem`. */
+      const TITLES_OF_LINE_BREAKS = [['a line break alone', '\n'], ['a carriage return and spaces', ' \r ']] as const;
+
+      // A title that is a line break alone, or line breaks and spaces, is blank once its lines are joined, and gets no title line, as an
+      // empty or a blank one does (BACKLOG P2-51): the number line opens the header, by which the comments are found again. A control:
+      // green before P2-386 too — `String.prototype.trim` removes a line break by itself, and the title was left out then as now
+      it.each(NOT_LINE.flatMap(language => TITLES_OF_LINE_BREAKS.map(([title, asSent]) => ({ name: language.name, language, title, asSent }))))(
+        '$name: a title that is $title gets no title line, as a blank one: the comments are found again, and the URL is read',
+        ({ language, asSent }) => {
+          const fetched = written(language.slug, { title: asSent });
+          const text = formatProblemContent(fetched);
+          const comments = framed(language, [...HEADER.slice(1), '', ...DESCRIPTION]);
+
+          expect(text.split('\n')).toEqual([...comments, ...UNDER_COMMENTS]);
+          expect(problemComments(fetched, documentLines(text))).toEqual({ start: 0, end: comments.length - 1 });
+          expect(problemUrl(text)).toBe(problem.url);
+        },
+      );
+
+      // A control. In a docstring and a block comment a field with no line break in it is written as LeetCode wrote it, the spaces at its
+      // edges too: its lines are joined where a line break splits them and nowhere else. A line comment's row is in `EDGES` (P2-68)
+      it.each(NOT_LINE)('$name: a title with a space at each end and no line break is written as LeetCode wrote it, and its comments are found again', (language) => {
+        const fetched = written(language.slug, { title: ' Two Sum ' });
+        const text = formatProblemContent(fetched);
+        const comments = framed(language, [' Two Sum ', ...HEADER.slice(1), '', ...DESCRIPTION]);
+
+        expect(text.split('\n')).toEqual([...comments, ...UNDER_COMMENTS]);
+        expect(problemComments(fetched, documentLines(text))).toEqual({ start: 0, end: comments.length - 1 });
+      });
+    });
 
     // Read back (BACKLOG P2-91): the lines of a description with a separator in a line are the extension's, so a fetch of the problem again
     // finds them line for line, and a comment of the user's right under them stays. The document is the test's own: written by a path that

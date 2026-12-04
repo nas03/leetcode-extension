@@ -68,6 +68,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   the header it is a space**: U+2028 and U+2029, and a carriage return, would have left what follows them as code in a language that counts it a
   line break. A description's line now ends at each of them, each line under the prefix, and a field of the header keeps its line. A control
   character is dropped as a description's is, a NUL excepted. LeetCode sends none in a title or a topic (BACKLOG P2-68).
+- **A line break in the title, the difficulty, a topic or the URL no longer splits the header of a Python docstring or of a block comment**:
+  the four were written as LeetCode sent them in those comments, so a title holding a line feed or a carriage return took two lines of the
+  file, and a fetch of the problem again did not find the comments it had written — it put them in a second time. Each of the four keeps
+  its line there too, the lines it was split into trimmed and joined by a space, as in a language of line comments (the bullet above).
+  LeetCode has not been seen to send a line break in any of the four (BACKLOG P2-386).
 - **A NUL in the title, the difficulty, a topic or the URL is dropped, in the comments of every language**: the four are written as
   LeetCode sends them, and a Python file with one in its header was one Python refuses to read — `ValueError: source code string cannot
   contain null bytes` —, and its `URL:` line handed the address on with the NUL in it. A description's NUL is dropped already, in the

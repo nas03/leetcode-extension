@@ -7431,7 +7431,7 @@ then 1 passing, exit 0 — no spec pending in either run. Raw lines: 418 over 7 
 pinned); a NUL in a field of the header (P2-387). README is unchanged: nothing a user can meet changes — LeetCode sends none of these characters
 in a title, a topic or the URL, and a description loses them in `htmlToText`.
 
-### [ ] P2-386 · A title with a line feed in it, in a docstring or a block comment: the comments are not found on a fetch again `S`
+### [x] P2-386 · A title with a line feed in it, in a docstring or a block comment: the comments are not found on a fetch again `S`
 **Why:** P2-68 makes the line breaks of a header's field harmless in a line comment alone. In a docstring and a block comment the title is
 written as LeetCode wrote it: a line feed in it is a line of the document more than the text has, the number line is no longer right under
 the title's, and `problemComments` does not find the comments — a fetch of the problem again puts them in a second time. In a line comment
@@ -7443,6 +7443,58 @@ lines; a spec a case, for a docstring and a block comment.
 **Notes:** pinned as KNOWN QUIRK rows in the describe of P2-68 (`src/test/unit/text/comments.test.ts`, 16: a line feed and a carriage return,
 for each language of a docstring and of a block comment): flip them when this is built. An orphan beside P2-68, as the text lane has no
 inbox: the integrator routes it.
+**Decision (the loop's, to ratify; 2026-12-05):** the Done when's first road — a field of the header keeps its line in every kind of
+comment —, for the four fields and not the title alone: the header's layout is one rule, and `problemComments` reads it as it did (the
+second road is not built). In a docstring and a block comment what ends a field's line is what ends a line of the document as VS Code counts
+it (`documentLines`, `src/insertPosition.ts`): a line feed, and a carriage return — alone or before a line feed. A line separator — U+2028,
+U+2029 — stays in its line in those two kinds, as before: one line to VS Code, and nothing inside a line ends those comments in any of the
+eight languages; in a line comment the path of P2-68 goes on making it a line feed first. The other control characters are as they were in
+a docstring and a block comment — kept, a NUL excepted (P2-390).
+**Done:** this commit — `fieldIn` (`src/text/python.ts`) is one path for every kind of comment: `plainIn`, the NULs dropped, and where a
+line end is left (`LINE_END`, the three line breaks `documentLines` counts) the pieces trimmed, the blank ones left out and joined by a
+space. A line comment writes what it wrote: its path has made every line break a line feed before the split. So a title `Two\nSum` is
+`Two Sum` on the line the comments open with, the number line is under it, and `problemComments` finds the comments again — what a fetch of
+the problem again goes by.
+Specs: 200 unit specs, the describe "a field of the header keeps its line in a docstring and a block comment (BACKLOG P2-386)" in
+`src/test/unit/text/comments.test.ts`, inside P2-68's — for each of the eight languages (Python3, Pandas, Java, C++, C, C#, JavaScript,
+TypeScript): the title, the difficulty, a topic and the URL holding a line feed, and a carriage return (64), the text line by line, the
+comments found again and the URL read — from the URL's line no address, which has a space in it now; seven edges for each break (112): the
+title with a break at each end, two in a row, with a space on each side of it; the difficulty with one at its start; a topic and the URL
+with one at their end — the header an ordinary one's —; and the difficulty that is a break alone, which leaves its label the line; two
+controls, green before this item (24): a title that is a break alone, or a carriage return and spaces, gets no title line — `trim` removes a
+line break by itself —, and a title with a space at each end and no break is written as LeetCode wrote it. The 16 KNOWN QUIRK rows are
+gone: their title rows are the first table's. In `src/test/unit/text/python.test.ts` the spec of a carriage return reads a title of a
+carriage return as one title line, `Two Sum`, by a real `python3`.
+Red first: 177 before the change — the 176 of the two tables and the python3's —, the 16 controls then written green. Mutants of
+`src/text/python.ts`, the two spec files run together, each restored: `LINE_END` the line feed alone — 89: 32 fields, 56 edges, the
+python3's 1; the path taken by every kind's fields, a separator a space in a docstring too — P2-68's control, 8, and nothing else; the
+pieces joined with no space — 163: 64 fields, 54 edges (this item's 32 and P2-68's 22) and P2-68's 44 fields, the python3's 1; the join run
+where no line break is, a field's edge spaces trimmed — 19: this item's control, 8, and P2-68's row of a title with spaces at its edges, 11.
+Not changed, read and not run: a URL with a line break in it is no address to `problemUrl` now, so the two link commands and Show Hints
+fall back on the problem fetched last, whose URL holds the break; before, the address cut at the break was handed on. A document written
+before this item, its title on two lines, is as it was: its comments are not found again. The join runs after the topics are joined, so a
+topic that ends or begins with a line break leaves a space beside the comma. LeetCode sends none of these.
+README is unchanged: nothing a user can meet changes. CHANGELOG has a bullet; CLAUDE.md's row of `src/text/python.ts` names the two kinds'
+rule. Gate on macOS arm64: `npm run check` exit 0 (4189 in 62 files) after the last edit; `npm run test:ext` on VS Code 1.149.0 364
+passing, 8 pending, exit 0, then 1 passing, exit 0 — on the final code and specs, before this record was written; `npx vsce ls` the six.
+Review: loop-reviewer, foreground (14.2 min / 159.6k tokens / 33 tool uses): APPROVE, no must-fix; three should-fix, all taken — the
+CHANGELOG's "the line break a space" said less than the code does (the pieces are trimmed and the blank ones left out), as a doc comment
+did; `hasTitleLine`'s doc read as if this item changed an answer of it, which it does not; and a tally of mine that did not add up,
+re-read from the run's own lines. One follow-up taken as a control: a field with no line break in it is written as LeetCode wrote it in a
+docstring and a block comment — the one mutant the reviewer found the new rows would not catch. Filed: P2-459, `LINE_END` and
+`documentLines` being two copies of one rule. Follow-ups read and not filed: the fallback above, and a separator beside a line break in a
+field, which `trim` takes with the break's whitespace.
+Raw lines: 227 in 6 files for an `S`: the sources and the specs 166, the documents 61 — this record 43, the orphan P2-459 10.
+
+### [ ] P2-459 · `LINE_END` of `src/text/python.ts` and the pattern of `documentLines` are two copies of one rule: what ends a line of a document `S`
+**Why:** From the review of P2-386. `fieldIn` splits a field of the header at `LINE_END`, `/\r\n?|\n/` (`src/text/python.ts`), and its comment
+says it is what `documentLines` counts (`src/insertPosition.ts`, `/\r\n|\r|\n/`). The two match the same strings today, and nothing holds them
+to each other but the specs of each: a `documentLines` that came to count another character would part from the writer where no spec reads
+it. `src/insertPosition.ts` imports nothing, so `src/text/python.ts` can take its pieces from it with no cycle.
+**Done when:** `fieldIn` takes a field's pieces from `documentLines` — one rule, read once —, or a spec holds the two patterns to each other on
+a table of texts; the rows of P2-68 and of P2-386 green, and `npm run check` with them.
+**Notes:** An orphan beside P2-386, as the text lane has no inbox: the integrator routes it. Hardening and not a defect — the review's
+finding, which the session did not build.
 
 ### [x] P2-387 · What ends a line comment in each language of the table: the references P2-68's decision was to be read in `S`
 **Why:** P2-68's Done when asks for a decision per language, read from each language's reference and not from memory. The loop is offline

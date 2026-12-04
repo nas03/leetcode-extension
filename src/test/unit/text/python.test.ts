@@ -415,8 +415,9 @@ sys.stdout.buffer.write(json.dumps(readings).encode("ascii"))
     });
 
     // A carriage return inside a line: Python reads a line break for it. From a description through `htmlToText` it is a line feed already
-    // (P0-7a, P2-16). Handed on as it is — as a field of the header is —, the docstring is read with a line feed where it stood: a title
-    // of a carriage return is read as a title of two lines (BACKLOG P2-386)
+    // (P0-7a, P2-16), and a description handed on as it is keeps its carriage return: the docstring is read with a line feed where it stood.
+    // A field of the header keeps its line instead, in a docstring as in a line comment (BACKLOG P2-386): a title of a carriage return is
+    // written `Two Sum`, and Python reads one title line — up to that item it was a title of two lines (comments.test.ts)
     it('reads a carriage return inside a line as a line break: from a description it is a line feed before the docstring is written', () => {
       const throughHtml = withDescription(htmlToText('<p>Given a\rb.</p>'));
       const asHanded = withDescription('Given a\rb.');
@@ -426,7 +427,7 @@ sys.stdout.buffer.write(json.dumps(readings).encode("ascii"))
       expect(read([formatProblemContent(throughHtml), formatProblemContent(asHanded), formatProblemContent(titled('Two\rSum'))])).toEqual([
         written(throughHtml),
         written(throughHtml),
-        written(titled('Two\nSum')),
+        written(titled('Two Sum')),
       ]);
     });
   });

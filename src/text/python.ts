@@ -102,26 +102,30 @@ function plainIn(language: ProblemLanguage): (text: string) => string {
 // A NUL, which a field of the header loses before it is written (BACKLOG P2-390). The character is made, not typed (CLAUDE.md, Gotchas)
 const NUL = String.fromCharCode(0);
 
+// What ends a line of a document, as VS Code counts its lines (`documentLines`, `../insertPosition.ts`): a line feed, or a carriage
+// return — alone or before a line feed. A field of the header is split at each of them (BACKLOG P2-386)
+const LINE_END = /\r\n?|\n/;
+
 /**
- * The text of a field of the header for the one line the field is written on. A docstring and a block comment take it as LeetCode
- * wrote it. In a line comment it takes its path first (`plainIn`), and where that splits it into lines, those are joined by a space,
- * each trimmed and a blank one left out. A line comment runs to the end of its line, and a line separator — U+2028, U+2029 — or a
- * carriage return in the title, in a topic or in the URL, which nothing else splits, would end the comment in a language that counts
- * it a line break, with the rest of that line as code: in a field of the header the line break is made harmless. The field keeps its
- * line because the header's layout is what the extension reads it back by — the number line right under the title (`problemComments`),
- * the `URL:` line and the first blank line ending the header (`commentHeader`) —, where in a description a line break ends a line.
- * Every control character but tab is dropped on the way — and a NUL is, in every kind of comment (BACKLOG P2-390, a human's decision),
- * for Python source cannot hold one: Python refuses a text that does, `ValueError: source code string cannot contain null bytes`, and
- * a field does not go through `htmlToText`, where a description has lost its own first.
+ * The text of a field of the header for the one line the field is written on, in every kind of comment: where the text is more than one
+ * line, the lines are joined by a space, each trimmed and a blank one left out. In a line comment the field takes its path first
+ * (`plainIn`), and every line break is a line feed by then: a line comment runs to the end of its line, and a line separator — U+2028,
+ * U+2029 — or a carriage return in the title, in a topic or in the URL, which nothing else splits, would end the comment in a language
+ * that counts it a line break, with the rest of that line as code. In a docstring and a block comment nothing inside a line ends the
+ * comments, and a line separator stays in its line; a line feed and a carriage return do not, for each ends a line of the document
+ * (BACKLOG P2-386): written as LeetCode wrote it, a title with a line feed in it was two lines of the docstring, and the comments were
+ * not found again. The field keeps its line because the header's layout is what the extension reads it back by — the number line right
+ * under the title (`problemComments`), the `URL:` line and the first blank line ending the header (`commentHeader`) —, where in a
+ * description a line break ends a line. Every control character but tab is dropped on the way in a line comment — and a NUL is, in every
+ * kind of comment (BACKLOG P2-390, a human's decision), for Python source cannot hold one: Python refuses a text that does,
+ * `ValueError: source code string cannot contain null bytes`, and a field does not go through `htmlToText`, where a description has
+ * lost its own first.
  */
 function fieldIn(language: ProblemLanguage): (text: string) => string {
   const plain = plainIn(language);
-  if (language.comments.kind !== 'line') {
-    return (text: string): string => plain(text).split(NUL).join('');
-  }
   return (text: string): string => {
     const after = plain(text).split(NUL).join('');
-    return after.includes('\n') ? after.split('\n').map(piece => piece.trim()).filter(piece => piece !== '').join(' ') : after;
+    return LINE_END.test(after) ? after.split(LINE_END).map(piece => piece.trim()).filter(piece => piece !== '').join(' ') : after;
   };
 }
 
@@ -129,7 +133,8 @@ function fieldIn(language: ProblemLanguage): (text: string) => string {
  * Whether the header of `problem` opens with its title: not when LeetCode's title is empty or blank (BACKLOG P2-51), nor in a line
  * comment when nothing is left of it once it has taken its path — a title of control characters alone —, nor in any kind of comment
  * when nothing is left of it once its NULs are dropped — a title that is a NUL alone (BACKLOG P2-390) (`fieldIn`). `textLines` writes
- * the title's line by it and `problemComments` looks for the number line by it.
+ * the title's line by it and `problemComments` looks for the number line by it. A title that is line breaks alone is blank to `trim` as
+ * it stands: joining a field's lines (BACKLOG P2-386) changes no answer of this.
  */
 function hasTitleLine(problem: LeetCodeProblem, language: ProblemLanguage): boolean {
   return fieldIn(language)(problem.title).trim() !== '';
@@ -142,11 +147,12 @@ function hasTitleLine(problem: LeetCodeProblem, language: ProblemLanguage): bool
  * In a line comment every text takes the path of a description's first (`plainIn`; BACKLOG P2-68). The description's lines end where
  * it says — at LF, and at a carriage return, U+2028 or U+2029, each made a LF —, and every control character but tab is dropped there,
  * a NUL kept. A description from `htmlToText` holds none of the first and has lost the second (P2-16): the comments are built as though a
- * fetch might hand one on that did not go through it. The header's fields do not go through `htmlToText`: each keeps its line, the lines
- * it is split into joined by a space (`fieldIn`), and each loses its NULs, in every kind of comment (BACKLOG P2-390). One path for every
+ * fetch might hand one on that did not go through it. The header's fields do not go through `htmlToText`: each keeps its line and loses
+ * its NULs, in every kind of comment (BACKLOG P2-390, P2-386), the lines it is split into joined by a space (`fieldIn`). One path for every
  * language of the line-comment kind, so that it holds whatever each counts a line break — none of their references was read, and a line
- * of comment holds none of these characters. A docstring and a block comment take their lines as LeetCode wrote them: nothing inside a
- * line ends those.
+ * of comment holds none of these characters. A docstring and a block comment take a description's lines as LeetCode wrote them — nothing
+ * inside a line ends those —; a field's they take joined where a line feed or a carriage return splits it, each piece trimmed, for each
+ * ends a line of the document (`documentLines`, `../insertPosition.ts`), and a field with neither in it as LeetCode wrote it.
  */
 function textLines(problem: LeetCodeProblem, language: ProblemLanguage): string[] {
   const plain = plainIn(language);
