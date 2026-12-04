@@ -204,6 +204,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- A unit spec that puts a listener on `process` for `unhandledRejection` or `uncaughtException` takes it off by name — `process.off` or
+  `process.removeListener` — in the `finally` of a `try` and in an `afterEach`: `src/test/unit/unitListeners.test.ts` reads every TypeScript file of
+  `src/test/unit/` and is red unless the file does both, and for a listener bound without a name. Left on, such a listener keeps vitest from naming
+  any rejection or exception nothing handles after it. No change to the extension's behaviour (BACKLOG INFRA-218).
 - The keybinding probe says, in the detail of a key it pressed again because the state was gone, what VS Code's log of the extension host
   names as activated in each attempt that missed — a line per activation in `<profile>/logs/<session>/window1/exthost/exthost.log`, at the
   level VS Code starts with, read from the moment the attempt began. Until now the line said which attempts missed and why the state was

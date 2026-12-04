@@ -4228,7 +4228,7 @@ version: a human's at an unlocked desktop, or the integrator's, whose gate on `9
 focus; then one mutant, one run, as the Notes say, and the runs are named under P2-197b.
 **Attempts:** 0 — nothing was built.
 
-### [ ] INFRA-218 · No spec holds a unit spec's listener of `process` to coming off: left on, vitest names no rejection nothing handles after it `S`
+### [x] INFRA-218 · No spec holds a unit spec's listener of `process` to coming off: left on, vitest names no rejection nothing handles after it `S`
 **Why:** Measured while building P2-367 (GOTCHAS.md, the bullet on a listener a unit spec puts on `unhandledRejection`): while a listener of the
 spec's is on, vitest's own reports no rejection nothing handles — its worker's returns where another listener stands —, where with none the
 spec stays green and the run ends red by that error alone. One spec puts one on today, the failure's of P2-367
@@ -4240,6 +4240,100 @@ is red unless each listener it binds by name is taken off by name — `process.o
 `try` and in an `afterEach`, which alone runs where the spec never settles; red for a listener never taken off, one taken off in neither, and
 one taken off under another name — said by a throwaway of each —; green on the tree's one.
 **Notes:** found by the lane core while building P2-367 and filed in its inbox; the files are every lane's, for the integrator to route.
+**Done:** this commit (2026-12-05) — `src/test/unit/unitListeners.test.ts`, 254 lines: every `.ts` under `src/test/unit/`, at any depth —
+65 with it —, parsed as TypeScript, a file that does not parse refused by its first diagnostic; a binding `process.on(event, listener)`
+for the two events, the event a string literal and the listener a name written bare, is red unless its file takes it off by that name —
+`process.off`, `process.removeListener` — in the `finally` of a `try` and in an `afterEach`, the hook by its bare name or through a name:
+standing in the `finally`'s block and in the callback handed to the hook, in no function written inside either. Six specs and nineteen rows
+— each `.ts` of the folder at any depth, a nested one among them; the files that bind are a table's, `pickProblem.test.ts` alone; each of
+their bindings without a fault; a listener taken off in another file, with the message's shape; a file that does not parse refused; a
+listener bound without a name printed as it is written; and rows on text of the spec's own. [executed 2026-12-04 and 2026-12-05,
+macOS arm64, vitest 5.1.2, TypeScript 5.9.3] Green on the tree at once; red by throwaways, each file restored after — in
+`pickProblem.test.ts`: four bindings added —
+line 1190, `never taken off`; 1194, `taken off in no finally and taken off in no afterEach`; 1201, the listener taken off under another
+name, `never taken off`; 1208, the method under another, `const stop =
+`process.off`, `never taken off` —; the tree's one without its `afterEach`'s off, `taken off in no afterEach`; without its `finally`'s,
+`taken off in no finally`; a file that does not parse: `pickProblem.test.ts, line 1188, does not parse: Parameter declaration expected.`,
+the spec's file loading no test —; in `text/hints.test.ts`, a nested file: line 185, `never taken off`, the table's spec naming the file
+too. A first throwaway bound three listeners under the one name `leak` in three functions: the one off among them answered for the others —
+two listeners under one name are one, as the header says. Sixteen mutants of the reading, each in the spec's own text and restored from the
+index: the `finally` not required and the `afterEach` not required (6 red together); the listener's name and the event not matched on the
+taking off (2); a listener bound without a name accepted, and a `finally` inside the hook's callback counted for both (2); a function
+boundary not seen in a `finally`, and `process` not required of the receiver (2); a function boundary not seen in a hook's callback, the
+table emptied and `uncaughtException` out (7); the reading blind to every binding (15 of 21 as the file stood: the table's spec among
+them, and `takes each off` green and empty under it); after the review, the listing not recursive, the hook through a name not read, the
+parse refusal out and the listener's written text empty (5 red of 25: the last one's two). The row of the method under another name passes
+under all sixteen: a pin of the limit, red only to a reading made to collect a call of a bare name as `process`'s, two changes at once.
+**Decisions, a human's to ratify:** a listener bound
+without a name is red — the Done when's "binds by name", read to leave none unjudged —; a `finally` inside the `afterEach`'s callback
+counts for the hook alone, which runs where a spec never settles and not where its body throws; the files that bind are held to a table.
+Red too, and said in the header: a listener wrapped in parentheses, `as` or `!` reads as bound without a name; one taken off by
+`process.removeAllListeners(event)` alone is never taken off, rightly — it would take vitest's own off with it. Not read: `addListener`,
+`prependListener` and `once`; another name for `process` — `globalThis.process` among them — or an element access; an event that is no
+literal, a `const`'s among them; a hook imported under another name, or with its callback handed over by name and written elsewhere;
+whether the `try` holds the binding and whether the call that takes off is made under a condition; which suite's hook it is — any of the
+file counts —; whether a listener left on outlives its file. One run under "name and
+event not matched" printed `Tests  no tests` through a filter that kept no error line; the same mutant applied again ran — INFRA-224.
+Gate on the final tree: `npm run check` 3975 in 63, 25 of them the spec's — its compile type-checks the spec: a first draft read
+`finalizer` of a `TryStatement`, a property it lacks, which vitest did not say; `finallyBlock` —; `npm run test:ext` on 1.149.0
+(v24.22.3) 364 passing, 8 pending, then 1 passing, `Exit code: 0` twice; `npm run test:ext:floor` on 1.74.0 (v16.14.2) 369 passing,
+3 pending, then 1 passing, `Exit code: 0` twice; `npx vsce ls` the six. Not run: the probe, CI, Linux, Windows. Review (loop-reviewer,
+foreground: 10.4 min, 140.6k tokens, 27 tool uses; it ran `npm run check` and the spec, read-only): CHANGES REQUIRED. Its must-fix taken: no test
+proved the folder read at any depth — with `recursive` dropped the spec stayed green —; since, a spec holds a nested file to be read, red
+under that mutant. Seven should-fix taken: INFRA-224's count and its title's "a minute later"; "no mutant turns the row green", which
+said nothing; the record's Not read without the header's limits; a wrapped listener called "not read", where the reading is red;
+`test.afterEach` read as no hook — read since, with a row and a mutant; a listener bound without a name printed as a function whatever
+it was — its text since, with a mutant; the parse refusal held by a throwaway alone — an `it` since, with a mutant. One nit taken:
+CHANGELOG's "any rejection" made "any rejection or exception". Its two follow-ups filed beside this item: INFRA-225, INFRA-226. A
+second pass on the fixes by the same reviewer (3.0 min, 163.3k tokens, 9 tool uses): APPROVE, no must-fix; two should-fix taken —
+INFRA-224's tally, named run by run since, and the days of the runs.
+**349 raw lines in five files for an `S`** — 254 the spec's, 82 the record's with its three items', 13 the three docs' — over the
+size's ~100: said here and in the commit.
+
+### [ ] INFRA-224 · One run of a unit spec under a mutant printed `Tests no tests` and no error: the same mutant ran again `S`
+**Why:** Running the mutants of INFRA-218's spec (2026-12-04): the pair that drops the listener's name and the event from what takes off,
+applied to `src/test/unit/unitListeners.test.ts`, printed `Tests  no tests` — through a filter that kept `×` and the `Tests` line alone, so
+an error's line, had one been printed, was lost —; the same mutant, applied again with the same text, ran 21 tests, 2 red as expected.
+Every other run of the file up to the second review loaded, eleven before that one — the first run, a second, a debug throwaway, two
+after fixes, four throwaway runs, the first gate, one mutant run — and eleven after — the re-run, five mutant runs, two gates, the run
+after the review's fixes, one mutant run more, the nested throwaway —, beside one that printed the same on purpose, the refusal of a
+file that does not parse. Not read: whether the file failed to load — its describe reads every `.ts` of the folder and parses it —, or
+the worker did.
+**Done when:** a mutant run is read through a filter that keeps a suite's own failure too — `FAIL`, `Error:`, `Failed Suites` — beside
+`×` and `Tests`; and a `Tests no tests` is made again before it is read into, what it printed recorded here. Until such a run comes,
+nothing to read.
+**Notes:** filed by lane tooling beside its parent, INFRA-218 — the lane has no inbox; the integrator routes.
+
+### [ ] INFRA-225 · The listener spec reads any `afterEach` and any `try` of a file: a hook in another suite reads green `S`
+**Why:** From the review of INFRA-218 (2026-12-04). `src/test/unit/unitListeners.test.ts` asks that the listener be taken off in the `finally`
+of a `try` and in an `afterEach` of its file — any of the file's. A refactor that moves the hook into another `describe` of the file, or a
+`try` that does not hold the binding, reads green; and where a spec never settles the listener stays on, the case the item guards.
+**Done when:** the `afterEach` is read in the suite that holds the binding — the `describe` callback the `process.on` stands in —, or in one
+that encloses it, and the `try`'s block holds the binding; red for a hook in another suite and for a `try` that does not hold the binding —
+said by a row of each —; green on the tree's one.
+**Notes:** filed by lane tooling beside INFRA-218, its parent; the spec's header names both limits.
+
+### [ ] INFRA-226 · The listener spec reads neither an event held in a `const` nor `globalThis.process`, `once` and the like `S`
+**Why:** From the review of INFRA-218 (2026-12-04): each is named under Not read in the header of `src/test/unit/unitListeners.test.ts`, and
+none is red. A spec that binds `process.on(EVENT, hear)` with `const EVENT = 'unhandledRejection'`, or `globalThis.process.on(…)`, or
+through `once`, `addListener` or `prependListener`, is green with its listener left on.
+**Done when:** a human decides for each whether the reading is widened or the limit stands; what is widened has a row of its own and a
+mutant, and the header's Not read names the rest.
+**Notes:** filed by lane tooling beside INFRA-218, its parent; needs a human's decision on each.
+
+### [ ] INFRA-227 · README's shortcut section and CLAUDE.md's probe row say the palette, edit mode and the Problems view were not run on Windows `S`
+**Why:** From the review of INFRA-166 (2026-12-05). README's section says "Edit mode, the palette and the Problems view were measured on macOS
+and, in CI, on Linux; on Windows not yet", and a line on "On Windows it was measured in every place and state but edit mode, the
+palette and the Problems view"; CLAUDE.md's row of the keybinding probe says of its four places "Run on Linux in CI in both passes in run
+47051737807 …; not run on Windows". INFRA-223's Read on Windows — CI run 47255356477 (`autonomy` @ `6e9e8a5`), job `windows`, VS Code 1.149.0,
+2026-12-04 —: the probe, its files opened by their path, `all checks passed; 2 chord(s) not pressed to the end`, 137 PASS, 2 SKIP, no FAIL
+or DISTURBED — the count of Linux's whole run (INFRA-121's record).
+**Done when:** both places say what that run showed, with its number — those states and places pressed on Windows and passed —, and every other
+"not yet on Windows" of README's section is read against the records of the job; `src/test/unit/readme.test.ts` and `claudeMd.test.ts` stay
+green; no code changes.
+**Notes:** filed by lane tooling beside INFRA-224 to 226, its lane having no inbox heading — for the integrator to route. [read from the
+record, not from the log] Which PASS lines are those states's was not read: before the places change, a human or the integrator reads the
+run's log for them, and should a state have been skipped there the places stand and this says so.
 
 ### [ ] P2-428 · P2-377's skip takes a key that reaches no file after one arrived for the window's: on 1.74.0 no mutant of the focus in a diff's command turns a spec red `S`
 **Why:** From the review of P2-197b, by reading. The specs of the focus (P2-180's, P2-185's and the two of P2-197b, `src/test/suite/fetchAndInsert.test.ts`)
@@ -4572,7 +4666,7 @@ row alone red; `showAndClose`'s guard without `document.isClosed ||`: the new ro
 `npm run check` green (3700 passed); `npm run test:ext` green on 1.149.0 (364 passing, then 1). Reviewed by loop-reviewer: the set cleared
 per row from its should-fix; its other, an explicit `shown` of `[]` for the row, left — the filtered assertions read `[]` already.
 
-### [ ] INFRA-166 · `hears a real pipe closed under a Node writing to it`: one red gate is recorded at `control.status` alone, unexplained `S`
+### [x] INFRA-166 · `hears a real pipe closed under a Node writing to it`: one red gate is recorded at `control.status` alone, unexplained `S`
 **Why:** P2-383's record [executed 2026-12-02, lane text] names line 87 of `src/test/unit/brokenOutput.test.ts`, `expect(control.status).toBe(1)`,
 for one red gate of three, two other lanes running vitest beside it: by its lines the child died of `EPIPE` — line 86 passed — and of
 something else than the uncaught exception; or the session read the line off the code frame's neighbourhood and it was INFRA-153's
@@ -4582,6 +4676,42 @@ suite running beside, the status was 1 every time.
 assertion's message is the child's report —, and this record says what ended the child (`null`: a signal; 7: a failure inside Node's handling
 of an uncaught exception); or ten clean gates of lanes and CI later this record says so and the item is closed as not seen again.
 **Notes:** free to take. Nothing starts such a run on purpose: a red gate is the only road.
+**Done:** this commit — the Done when's second road: not seen again, ten clean gates later (2026-12-05). [executed 2026-12-05, macOS arm64,
+Node v24.18.0, lane tooling, the tree `51ba9d6` with BACKLOG.md alone changed] Eleven gates of this lane, each `npm run check` whole:
+3975 tests in 63 files every time, the control green in each. The baseline at 00:14:29. Five at 00:22:57, 00:23:13, 00:23:32, 00:23:48 and
+00:24:01 beside two runs of the unit suite started from this worktree — the stand-in for the two lanes beside P2-383's gate —: the suite's
+part of the first three beside two to their end, and of the last two beside none. Five at 00:25:43, 00:26:26, 00:27:00, 00:27:28 and
+00:27:48 beside three such runs: the suite's part of the first four beside them to their end, 16 to 23 s against 9.6 s alone, and the fifth
+beside none. The runs beside: sixteen whose count was not kept — eight of them 36 s each against 9.6 to 12.9 s, which tells that the
+throwaway below was still in the spec [inferred: their output holds the times alone] — and twenty-four green, 3975 each. In no gate was the
+throwaway: each counted 3975 tests, and its `it` would have made 3976. `npm run test:ext` at the baseline: 364 passing, 8 pending, then 1
+passing, exit 0. CI since the filing (`81afe08`, 2026-12-03 at 01:15), as the integrator read and four records hold: run 47051737807 —
+Node 22 and Node 24 passed the gate (INFRA-172's); 47090259084 — both reached their restore, which no job red at the gate does: the step
+carries no condition, and INFRA-172's Reads say of such jobs "did not reach their restore"; 47114214272 — the gate passed in job `windows`
+(INFRA-214's Why) and in Node 22 and Node 24, whose suite then ran (INFRA-200's Done); 47255356477 — green in all four jobs (INFRA-223's),
+three of them a gate, `floor` running none: ten gates of CI beside the lane's eleven. No red run of the control at the status alone came:
+the first road has nothing to read. Red the control was since the filing, in the job `windows` of runs 47013268234, 47051737807 and
+47090259084, at the line before the status: `writeErrorOf` named no Windows wording until INFRA-185 (`0ec13c8`) — INFRA-185's Why counts
+it among the two red of the first run, the spec's comment keeps the control's report from the third, and the helper at `6f56aed` names
+`Error: write E…` alone for the second [read]. The status line was reached in none. The Notes say nothing starts such a run on purpose;
+one was tried. [executed, the same day] A throwaway `it` in the spec (since removed) started the control's child as the spec does and had
+the parent destroy its end of the pipe 0, 20, 100, 500 and 2000 ms after the first chunk, its loop busy meanwhile — a loaded worker's
+destroy comes late —; 12 children at each delay, two runs of the unit suite beside: 60 of 60 died with status 1 and `Error: write EPIPE`,
+no `ENOTCONN` among them. [read] At `802a767`, P2-383's commit, line 86 of the spec is `expect(control.stderr).toContain('EPIPE')` and
+line 87 `expect(control.status).toBe(1)`: the record names the file's line 87, and whether its red was there or at line 86
+is not known still.
+Not counted: other lanes' gates since the filing. Not run: the floor, the probe, Linux, Windows. CLAUDE.md's Testing bullet and the spec's
+doc say so. The clause of each that called the gate of the job `windows` unread (INFRA-128) was stale — that item is closed, set aside by
+a human, and the job's gate has been read since (INFRA-185) — and now says what runs 47114214272 and 47255356477 read.
+A red at the status alone that comes again is a new item. `npm run test:ext` on the tree committed, after the review's fixes: 364 passing,
+8 pending, then 1 passing, exit 0; the check there 3975 in 63, and once more after this record's last line. Review (loop-reviewer, in the
+foreground; it ran `npm run check` itself, 3975 in 63): APPROVE WITH FIXES. Its must-fix, taken: "no red run of the control came" was not
+so — the control had been red in the job `windows` of three of CI's gates since the filing, at `writeErrorOf`'s line —, and the record
+says so now. Two should-fix, both taken: CI's gates are ten by four records, `floor` running none, where the record said eight; the eight
+runs of 36 s are tagged as inferred from their lengths, with the proof that no gate held the throwaway — each counted 3975 tests. A
+follow-up filed for the integrator, INFRA-227: README's shortcut section and CLAUDE.md's probe row still say the palette, edit mode and
+the Problems view were not run on Windows; INFRA-223's run passed there. Size: 64 raw lines in three files — BACKLOG.md 51, INFRA-227's
+entry 14 among them; CLAUDE.md's bullet 5; the spec's doc 8.
 
 ### [x] P2-391 · Nothing standing holds the cancel error to one builder: its literal written again in a product source turns no spec red `S`
 **Why:** The review of P2-384. `cancelledError` (`src/leetcodeApi.ts`) is what `giveUp` of `sendWithTimeout` and the crawler's `waitFor` reject

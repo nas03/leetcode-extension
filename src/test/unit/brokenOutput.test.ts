@@ -24,8 +24,14 @@ const epipe = () => Object.assign(new Error('write EPIPE'), { code: 'EPIPE' });
  * `EPIPE` in 53546 children and `ENOTCONN` in the other 480 — none of 4938 run one at a time on an idle machine or beside ten
  * busy loops, 175 of 24872 with eight writing at once, 305 of 24216 with eight at once and the unit suite running beside; the kernel's
  * window between the two, not read — and every child ended alike, status 1 and an 'error' event nobody heard. So a control over
- * a real pipe asks for the write's error and for no one errno. With another kernel not measured beyond `EPIPE`, which a green gate
- * of CI on Linux has read each time; the gate of the Windows job has not been read (INFRA-128).
+ * a real pipe asks for the write's error and for no one errno. The status was asked for the same way [executed 2026-12-05, the same
+ * machine and Node, INFRA-166: a throwaway had the parent destroy its end of the pipe 0, 20, 100, 500 and 2000 ms after the first
+ * chunk, its loop busy meanwhile, as a loaded worker's is late]: 12 children at each delay died the same death, status 1 and `EPIPE`;
+ * the red gate of P2-383's record at the status alone came in none of the eleven clean gates of lane tooling on 2026-12-05, nor in
+ * ten of CI's (the item's record in BACKLOG). With another kernel not measured beyond `EPIPE`, which a green gate of CI on Linux
+ * has read each time; the job `windows` passed the gate with this control in CI runs 47114214272 and 47255356477, Node wording the
+ * line `Error: EPIPE: broken pipe, write` there (INFRA-185) — red at `writeErrorOf`'s line in three of that job's gates until then,
+ * the status line unreached.
  */
 function writeErrorOf(report: string): string | undefined {
     // On Windows Node words the line otherwise — `Error: EPIPE: broken pipe, write` (INFRA-185, CI run 47090259084, Node v22.23.5) —,

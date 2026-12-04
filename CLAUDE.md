@@ -524,6 +524,11 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   it is added to the table. Not seen: a hook whose function is handed over by name, written elsewhere; whether a statement awaits its call;
   a check that does not go through `assert`; a setting written with a key that is no string literal; a command run through an element
   access; a `return` or a `throw` ahead of the close (BACKLOG P2-406).
+- A listener a unit spec puts on `process` for `unhandledRejection` or `uncaughtException` comes off by name in the `finally` of a `try` and in an
+  `afterEach` (GOTCHAS.md, the bullet on a listener a unit spec puts on `unhandledRejection`): since INFRA-218
+  `src/test/unit/unitListeners.test.ts` reads every TypeScript file of `src/test/unit/` — each `.ts`, at any depth — and is red unless the file
+  takes it off by that name, `process.off` or `process.removeListener`, in both places, and red for one bound without a name; the files that put one
+  on are a table's, `pickProblem.test.ts` alone — a spec that comes to put one on rightly is added to it.
 - Floor: `npm run test:ext:floor` is the same suite on the oldest VS Code `engines.vscode` admits, which
   `src/test/vscodeVersion.ts` reads from `package.json`. Opt-in — a second download — in neither
   `npm run check` nor any other script of the package; CI runs it in a job of its own (INFRA-9a, INFRA-9b). Run it again when the floor moves (P2-3) and whenever `mocha` is bumped. A named
@@ -562,8 +567,11 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   ended alike: status 1, `throw er; // Unhandled 'error' event`, `Error: write E…`. Five red runs of that control are recorded before this,
   the message read twice: `write ENOTCONN` both times. So the control asks for the write's error (`writeErrorOf` in that file: the line
   `Error: write E…` of the report, which a red assertion prints). With another kernel not measured beyond `EPIPE`, which every green gate of
-  CI on Linux has read; the gate of the Windows job is unread (INFRA-128). A red at the status alone is recorded once and unexplained
-  (INFRA-166).
+  CI on Linux has read; the job `windows` passed the gate with this control in it in CI runs 47114214272 and 47255356477, Node wording the
+  line `Error: EPIPE: broken pipe, write` there (INFRA-185) — red at `writeErrorOf`'s line in three of that job's gates until then, the
+  status line unreached. A red at the status alone is recorded once, by P2-383's record, and in no gate since: eleven clean gates of lane
+  tooling on 2026-12-05 and ten of CI after the filing, and under a parent that destroyed its end of the pipe 0 to 2000 ms after the
+  first chunk 60 children of 60 died with status 1 and `EPIPE` — closed as not seen again (INFRA-166).
 - The compiler writes a JSON file into `out/` when a file of the program imports it — on one line, with spaces —, and not otherwise
   [executed 2026-12-02, `npm run compile`: `out/test/unit/responses/` held `live-list-page-skip100.json`, which `local.test.ts` imports, and
   none of the four pages no spec imported; all five once `src/test/unit/capturedList.ts` imported them]. So a module under `src/test/unit/` that
