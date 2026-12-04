@@ -212,7 +212,11 @@ function parseDiagnosticsOf(source: ts.SourceFile): ts.DiagnosticWithLocation[] 
  * initializer of a `for` nor the iterable of a `for…of`, evaluated once —, and what of its body stands before the edit — an `await using`
  * there by where its scope ends —, save where that iteration calls the step again before the edit, the step a statement of the body: the edit
  * then follows the step called last, in its turn; and there what the `continue` passes on its way — the loops it goes on with and leaves,
- * the scopes it closes, the `finally` blocks it runs — waits before that call, and is not counted either (BACKLOG P2-438). A source is not read that
+ * the scopes it closes, the `finally` blocks it runs — waits before that call, and is not counted either (BACKLOG P2-438). With no `continue`
+ * too, a loop around the step whose iteration may not call the edit after it — the edit after the loop, or in it outside the run of blocks,
+ * and of a `switch`'s clauses falling through, that holds the step, or past a `break` between that leaves what holds the edit — has a later
+ * iteration, or its end, come between the two: what it may evaluate there is counted by the same rules,
+ * and a head read as the loop ends, the edit after it, whether or not the step is called again (BACKLOG P2-437). A source is not read that
  * does not hold one call of each, in one function and the step first: its reading says so, for a reading of nothing would be green and say nothing. Nor is one that does not parse (BACKLOG P2-372): the parser gives nodes
  * of a source it cannot read — [executed 2026-12-03, TypeScript 5.9.3] a seam in little with a brace too many and one with a keyword
  * misplaced were each read as `{ awaited: [] }`, the two calls found —, so the parser's first diagnostic is read before the calls, and the
@@ -330,8 +334,60 @@ function readSeam(text: string, file: string): Reading {
     && !stepAgainIn(goneOnWith.statement)
     && (anewIn(goneOnWith).some((part) => within(wait, part) && ts.isAwaitExpression(wait) && !awaitsCall(wait, edit))
       || (within(wait, goneOnWith.statement) && beforeEditIn(goneOnWith.statement, wait))));
+  // The edit's run (BACKLOG P2-437): the statement the edit is in and what holds it of blocks and of the clauses of a `switch`, up to the
+  // first statement that is none — what is evaluated on the way to the edit, a `switch` falling through, save past a `break` (`breaksFrom`)
+  let editRun: ts.Node = edit;
+  while (!ts.isStatement(editRun)) {
+    editRun = editRun.parent;
+  }
+  while (ts.isBlock(editRun.parent) || ts.isCaseOrDefaultClause(editRun.parent) || ts.isCaseBlock(editRun.parent)) {
+    editRun = editRun.parent;
+  }
+  // Whether a `break` from `from` on and before the edit leaves a statement that holds the edit — the innermost loop or `switch` around it,
+  // or the statement its label names —: the edit is not called then, in that iteration
+  const breaksFrom = (from: number): boolean => nodesIn(flowOf(step, source), ts.isBreakStatement).some((each) => {
+    if (startOf(each) < from || each.getEnd() > edit.getStart(source)) {
+      return false;
+    }
+    for (let at = each.parent; at !== undefined && !ts.isFunctionLike(at); at = at.parent) {
+      const target = each.label === undefined ? ts.isIterationStatement(at, false) || ts.isSwitchStatement(at)
+        : ts.isLabeledStatement(at) && at.label.text === each.label.text;
+      if (target) {
+        return within(edit, at);
+      }
+    }
+    return false;
+  });
+  // What a wait waits by — an `await using` by its scope, any other by itself — and whether that follows the edit surely: it waits after the
+  // edit, and its scope is in the edit's run — an `await using` with no `break` from it to the edit, which gives it up without the edit —, or
+  // it is a plain `for` with `await using` in its head, no condition, whose body is that run and breaks nowhere before the edit
+  const followsEdit = (wait: Wait | ts.VariableStatement): boolean => {
+    const holder = isAwaitUsing(wait) ? (ts.isCaseOrDefaultClause(wait.parent) ? wait.parent.parent.parent : wait.parent) : wait;
+    const point = isAwaitUsing(wait) || ts.isForStatement(wait) ? holder.getEnd() : startOf(wait);
+    return point >= edit.getEnd() && ((within(holder, editRun) && !(isAwaitUsing(wait) && breaksFrom(startOf(wait))))
+      || (ts.isForStatement(wait) && wait.condition === undefined && wait.statement === editRun && !breaksFrom(startOf(wait.statement))));
+  };
+  // The loops whose body holds the step, with or without a `continue` between (BACKLOG P2-437): in an iteration of one that does not call
+  // the edit after the step — the edit after the loop, or in it outside a run that holds the step —, the loop's end or a later iteration
+  // comes between the two. What may be evaluated there is counted: what the head evaluates anew; and, save where the next iteration calls
+  // the step again before the edit (`stepAgainIn`, P2-432's decision), what of the body may wait — all of it with the edit after the loop,
+  // and with the edit in it what does not follow the edit surely (`followsEdit`). The edit after the loop, a head read as the loop ends is
+  // counted where the step is called again too: it is evaluated after the step called last. Never the edit's own wait
+  const loopsAroundStep = nodesIn(flowOf(step, source), (node): node is ts.IterationStatement => ts.isIterationStatement(node, false))
+    .filter((loop) => within(step, loop.statement));
+  const laterIteration = (wait: Wait | ts.VariableStatement): boolean => loopsAroundStep.some((loop) => {
+    const exits = !within(edit, loop.statement);
+    if ((!exits && within(step, editRun) && !breaksFrom(step.getEnd())) || ((ts.isAwaitExpression(wait) || ts.isForOfStatement(wait)) && awaitsCall(wait, edit))) {
+      return false;
+    }
+    const again = stepAgainIn(loop.statement);
+    if (anewIn(loop).some((part) => within(wait, part))) {
+      return ts.isAwaitExpression(wait) && (exits || !again);
+    }
+    return !again && within(wait, loop.statement) && (exits || !followsEdit(wait));
+  });
   const awaited = awaitsEvaluatedIn(flowOf(step, source)).filter((each) => {
-    if (inFinallyRunBy(each) || evaluatedAgain(each)) {
+    if (inFinallyRunBy(each) || evaluatedAgain(each) || laterIteration(each)) {
       return true;
     }
     if (isAwaitUsing(each)) {
@@ -794,6 +850,122 @@ const SEAMS: { name: string; source: string; reading: Reading }[] = [
     name: 'counts a `for (await using …;;)` a `continue outer` leaves, the step under an `if` the next iteration may skip',
     source: loopingInLittle(`outer: ${PLAIN}`, ['if (ready) { deps.beforeEdit?.(); }', 'for (await using held = open(); ;) {', '  if (first) { continue outer; }', '  target.edit(builder);', '  break;', '}'], []),
     reading: { awaited: [{ line: 4, text: 'for (await using held = open(); ;) { if (first) { continue outer; } target.edit(builder); break; }' }] },
+  },
+  // BACKLOG P2-437. [executed 2026-12-03, Node v24.18.0, TypeScript 5.9.3's emit to ES2022] With no `continue`, a loop around the step whose
+  // iteration does not call the edit after it: the edit after the loop, an `await` before the step under an `if` — settle, step, settle, the
+  // step's microtask, edit —, the step a statement of the body — settle, step, settle, the first step's microtask, step, edit, the second's —;
+  // the two in one loop under branches — settle, step, settle, the microtask, edit —, an `await` after the `if` — step, after, the microtask,
+  // edit, after —, in the edit's branch after it — step, edit, after, the microtask —, and an `await using` in the body — step, dispose, the
+  // microtask, edit, dispose —; the step and the edit in one branch: settle, step, edit, settle, the microtask. A head's `await` as the loop
+  // ends, the edit after it, the step a statement of the body — more, step, more, the first's microtask, step, more, the second's microtask,
+  // edit —, of a `while` alike and with a `continue` between too; the edit in the loop under an `if`, the step a statement — more, step, more,
+  // the first's microtask, step, edit, more, the second's —, under an `if` — more, step, more, the microtask, edit, more. A `for (await using
+  // …;;)` around the edit, the step under an `if` before it: with no condition, step, edit, dispose, the microtask; with a condition that ends
+  // it before its body, step, dispose, the microtask, edit, dispose.
+  {
+    name: 'counts nothing of a wait before the step in a loop whose body calls the step again, the edit after it: the edit follows the step called last',
+    source: loopingInLittle(PLAIN, ['await settle();', 'deps.beforeEdit?.();']),
+    reading: { awaited: [] },
+  },
+  {
+    name: 'counts a wait before the step in a loop with no `continue`, the step under an `if`, the edit after the loop: a later iteration awaits it again',
+    source: loopingInLittle(PLAIN, ['await settle();', 'if (first) { deps.beforeEdit?.(); }']),
+    reading: { awaited: [{ line: 3, text: 'await settle()' }] },
+  },
+  {
+    name: 'counts a wait before the step in a loop that calls the step and the edit under branches: a later iteration awaits it before the edit',
+    source: loopingInLittle(PLAIN, ['await settle();', 'if (first) { deps.beforeEdit?.(); } else { target.edit(builder); }'], []),
+    reading: { awaited: [{ line: 3, text: 'await settle()' }] },
+  },
+  {
+    name: 'counts a wait after the edit in a loop that calls the two under branches, outside the edit\'s branch: the iteration of the step awaits it',
+    source: loopingInLittle(PLAIN, ['if (first) { deps.beforeEdit?.(); } else { target.edit(builder); }', 'await after();'], []),
+    reading: { awaited: [{ line: 4, text: 'await after()' }] },
+  },
+  {
+    name: 'counts nothing of a wait after the edit in the edit\'s branch, nor the edit\'s own: they follow the edit',
+    source: loopingInLittle(PLAIN, [`if (first) { deps.beforeEdit?.(); } else { ${EDIT} await after(); }`], []),
+    reading: { awaited: [] },
+  },
+  {
+    name: 'counts an `await using` in the body of a loop that calls the two under branches: the iteration of the step gives it up before the edit',
+    source: loopingInLittle(PLAIN, ['await using held = resource();', 'if (first) { deps.beforeEdit?.(); } else { target.edit(builder); }'], []),
+    reading: { awaited: [{ line: 3, text: 'await using held = resource()' }] },
+  },
+  {
+    name: 'counts nothing of a wait before the step in a loop whose step and edit are in one branch: the edit follows the step in its iteration',
+    source: loopingInLittle(PLAIN, ['await settle();', 'if (first) { deps.beforeEdit?.(); target.edit(builder); }'], []),
+    reading: { awaited: [] },
+  },
+  {
+    name: 'counts nothing of a `for (await using …;;)` around the edit with no condition, the step under an `if`: entered, it calls the edit before it ends',
+    source: loopingInLittle(PLAIN, ['if (first) { deps.beforeEdit?.(); }', 'for (await using held = open(); ;) {', '  target.edit(builder);', '  break;', '}'], []),
+    reading: { awaited: [] },
+  },
+  {
+    name: 'counts a `for (await using …;;)` around the edit with a condition, the step under an `if`: it may end before its body, its resource given up before the edit',
+    source: loopingInLittle(PLAIN, ['if (first) { deps.beforeEdit?.(); }', 'for (await using held = open(); ready();) {', '  target.edit(builder);', '  break;', '}'], []),
+    reading: { awaited: [{ line: 4, text: 'for (await using held = open(); ready();) { target.edit(builder); break; }' }] },
+  },
+  // [executed, the same run] A `break` between the two that leaves what holds the edit: the step's clause of a `switch` ending in `break` —
+  // settle, step, settle, the microtask, edit — and falling through — settle, step, edit —; a `break` of a labeled block — settle, step,
+  // settle, the microtask, edit —, with an `await using` in that block — step, dispose, the microtask, edit, dispose —; a `break` of an inner
+  // loop around the step alone — settle, step, edit, settle, the microtask —; and in a `for (await using …;;)` around the edit, before it —
+  // step, dispose, the microtask, edit, dispose.
+  {
+    name: 'counts a wait before the step in a loop whose `switch` calls the step in a clause that ends in `break` and the edit in another',
+    source: loopingInLittle(PLAIN, ['await settle();', 'switch (attempt) {', '  case 0: deps.beforeEdit?.(); break;', '  default: target.edit(builder);', '}'], []),
+    reading: { awaited: [{ line: 3, text: 'await settle()' }] },
+  },
+  {
+    name: 'counts nothing of a wait before the step in a loop whose `switch` calls the step in a clause that falls through to the edit\'s',
+    source: loopingInLittle(PLAIN, ['await settle();', 'switch (attempt) {', '  case 0: deps.beforeEdit?.();', '  default: target.edit(builder);', '}'], []),
+    reading: { awaited: [] },
+  },
+  {
+    name: 'counts a wait before the step in a loop whose labeled block breaks between the step and the edit',
+    source: loopingInLittle(PLAIN, ['await settle();', 'run: {', '  if (first) { deps.beforeEdit?.(); break run; }', '  target.edit(builder);', '}'], []),
+    reading: { awaited: [{ line: 3, text: 'await settle()' }] },
+  },
+  {
+    name: 'counts an `await using` in a labeled block that breaks between the step and the edit: given up without the edit',
+    source: loopingInLittle(PLAIN, ['run: {', '  await using held = resource();', '  if (first) { deps.beforeEdit?.(); break run; }', '  target.edit(builder);', '}'], []),
+    reading: { awaited: [{ line: 4, text: 'await using held = resource()' }] },
+  },
+  {
+    name: 'counts nothing of a wait before the step in a loop whose `break` between leaves an inner loop around the step alone',
+    source: loopingInLittle(PLAIN, ['await settle();', 'if (first) {', '  for (;;) { deps.beforeEdit?.(); break; }', '  target.edit(builder);', '}'], []),
+    reading: { awaited: [] },
+  },
+  {
+    name: 'counts a `for (await using …;;)` around the edit with no condition that breaks before the edit: it may end, its resource given up, before the edit',
+    source: loopingInLittle(PLAIN, ['if (first) { deps.beforeEdit?.(); }', 'for (await using held = open(); ;) {', '  if (first) { break; }', '  target.edit(builder);', '  break;', '}'], []),
+    reading: { awaited: [{ line: 4, text: 'for (await using held = open(); ;) { if (first) { break; } target.edit(builder); break; }' }] },
+  },
+  {
+    name: 'counts an await in the condition of a `for` around the step, the edit after it, though its body calls the step again: read as the loop ends',
+    source: loopingInLittle('for (let i = 0; await more(); i++)', ['deps.beforeEdit?.();']),
+    reading: { awaited: [{ line: 2, text: 'await more()' }] },
+  },
+  {
+    name: 'counts an await in the condition of a `while` around the step, the edit after it: read as the loop ends',
+    source: loopingInLittle('while (await more())', ['deps.beforeEdit?.();']),
+    reading: { awaited: [{ line: 2, text: 'await more()' }] },
+  },
+  {
+    name: 'counts an await in the condition of a `for` a `continue` between goes on with, the edit after it, though its body calls the step again',
+    source: loopingInLittle('for (let i = 0; await more(); i++)', ['deps.beforeEdit?.();', 'if (first) { continue; }']),
+    reading: { awaited: [{ line: 2, text: 'await more()' }] },
+  },
+  {
+    name: 'counts nothing of an await in the condition of a `for` that holds the edit under an `if`, its body calling the step again',
+    source: loopingInLittle('for (let i = 0; await more(); i++)', ['deps.beforeEdit?.();', 'if (!first) { target.edit(builder); }'], []),
+    reading: { awaited: [] },
+  },
+  {
+    name: 'counts an await in the condition of a `for` that holds the edit under an `if`, the step under an `if` too',
+    source: loopingInLittle('for (let i = 0; await more(); i++)', ['if (first) { deps.beforeEdit?.(); }', 'if (!first) { target.edit(builder); }'], []),
+    reading: { awaited: [{ line: 2, text: 'await more()' }] },
   },
   {
     name: 'counts the step awaited: the seam drops its result, and the edit follows in its turn',

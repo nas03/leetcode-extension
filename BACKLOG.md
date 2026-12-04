@@ -4237,7 +4237,7 @@ counted by `evaluatedAgain`, and an edit in that `finally` is excluded — the g
 so. Review (loop-reviewer): CHANGES_REQUIRED — the must-fix taken as the decision above, its rows run on Node; the should-fixes taken; the
 gap without a `continue` filed as P2-437. `npm run check` exit 0. (2026-12-03)
 
-### [ ] P2-437 · A loop around the step with no `continue`: a wait a later iteration evaluates before the edit is counted nowhere `S`
+### [x] P2-437 · A loop around the step with no `continue`: a wait a later iteration evaluates before the edit is counted nowhere `S`
 **Why:** The review of P2-432, by reading; the shape as P2-432's runs. With the step in a plain loop and the edit after it — `for (…) {
 await x(); deps.beforeEdit?.(); } target.edit(builder);` — or the two in one loop under branches that call them in different iterations,
 a later iteration evaluates `await x()` after the step and before the edit, and `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`)
@@ -4248,6 +4248,51 @@ decision on a step called again; a row per shape, each turned red once by a muta
 The review of P2-438 (read, not run): `for (; await more();) { deps.beforeEdit?.(); if (c) { continue; } } target.edit(builder);` — the
 head's `await` is evaluated after the step called last, as the loop exits to the edit, and `stepAgainIn` hides it from `evaluatedAgain`
 while `aroundStep` reads a `for…of` alone; a `while`'s and a `do`'s condition the same. One shape with this item's.
+**Done:** this commit — `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) reads, for each loop whose body holds the step
+(`loopsAroundStep`, `laterIteration`), whether its iteration may not call the edit after the step: the edit after the loop, or in it outside
+the edit's run (`editRun`: the edit's statement and the blocks and `switch` clauses around it, falling through), or past a `break` between
+that leaves a statement holding the edit (`breaksFrom`). Then it counts what the loop's head evaluates anew — with the edit after the loop
+even where the step is called again, the head being read after the step called last as the loop ends (the review of P2-438's shape) — and,
+save where the next iteration calls the step again (`stepAgainIn`, P2-432's decision), what of the body may wait: all of it with the edit
+after the loop; with the edit in the loop, what does not follow the edit surely (`followsEdit`: a wait after the edit in its run, an `await
+using` whose scope is in that run with no `break` from it to the edit, a `for (await using …;;)` with no condition whose body is that run and
+breaks nowhere before the edit). The Why's own first shape — `await x()` before an unconditional step, the edit after the loop — reads `[]` by
+that decision: the edit follows the step called last [executed]. [executed 2026-12-03, Node v24.18.0, TypeScript 5.9.3's emit to ES2022; a
+throwaway under `out/`, since deleted: a step that queues a microtask, no `continue`] The step a statement, edit after: settle, step, settle,
+the first's microtask, step, edit, the second's; under an `if`: settle, step, settle, the microtask, edit; the two under branches: settle,
+step, settle, the microtask, edit; an `await` after the `if`: step, after, the microtask, edit, after; in the edit's branch after it: step,
+edit, after, the microtask; an `await using` in the body: step, dispose, the microtask, edit, dispose; step and edit in one branch: settle,
+step, edit, settle, the microtask; a `for`'s and a `while`'s condition, the edit after, the step a statement (and with a `continue`): more,
+step, more, the first's microtask, step, more, the second's, edit; the edit in the loop under an `if`, the step a statement: more, step, more,
+the first's microtask, step, edit, more, the second's — under an `if`: more, step, more, the microtask, edit, more; a `for (await using …;;)`
+around the edit, no condition: step, edit, dispose, the microtask — with a condition false at first: step, dispose, the microtask, edit,
+dispose; a `switch` clause of the step ending in `break`: settle, step, settle, the microtask, edit — falling through: settle, step, edit; a
+labeled block's `break`: settle, step, settle, the microtask, edit — with an `await using` in it: step, dispose, the microtask, edit,
+dispose; an inner loop's `break` around the step alone: settle, step, edit, settle, the microtask; a `for (await using …;;)` with a `break`
+before the edit: step, dispose, the microtask, edit, dispose. Twenty rows; 108 in the file. Mutants, each restored, the file staged first:
+`laterIteration` off — 8 (before the last eight rows); the head's `exits ||` dropped — 3; the body's `!again` dropped — 3; the head's `!again`
+dropped — 1; head always counted — 1; the run check dropped — 5; the edit's own wait not excluded — 1; `exits` always true — 13;
+`followsEdit`'s run clause dropped — 2, its `for` clause — 1, its `condition === undefined` — 1 (the condition row); the `switch` climb
+dropped — 2; `breaksFrom` dropped from the run check — 3; a `break`'s target always holding the edit — 1; dropped from the `await using`
+clause — 1, from the `for` clause — 1; a label never matched — 2. Review (loop-reviewer): CHANGES_REQUIRED — the must-fix (a `break` between
+in the run, a `switch` clause ending in `break`, a labeled block, a `for (await using …;;)` breaking before the edit: each read `[]`) taken
+with `breaksFrom` and six rows run on Node; the should-fixes taken (the doc comment says the `switch` clauses and the `break`; a row of its
+own for the fall-through); its follow-ups filed as P2-453. Second look: APPROVE, the must-fix closed; its should-fix — a `break` of the loop around
+both calls now counted, a false positive of the same kind — named in P2-453. GOTCHAS.md's sentence and CHANGELOG say so. `npm run check`
+exit 0. (2026-12-04)
+
+### [ ] P2-453 · A later iteration over-counted: a `break` after the step, a step in a labeled block `S`
+**Why:** The review of P2-437, by reading; not run. `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) reads a loop around the step
+as one that may have a later iteration whatever its body does after the step: `for (; await more();) { deps.beforeEdit?.(); break; }
+target.edit(builder);` counts the head's `await` and any wait in the body, though the `break` runs after the step every time and neither
+is evaluated after it. And `stepAgainIn` reads a labeled block on the way up (`ts.LabeledStatement`) as no block, so a step that is a
+statement of `L: { … }` in a loop's body is read as one that may be skipped, and what stands before it is counted. Both are false
+positives the doctrine "what may wait is counted" accepts; no row pins either. The second look of P2-437 adds a third, of `breaksFrom`:
+`for (P) { await settle(); if (first) { deps.beforeEdit?.(); break; } target.edit(builder); }` counts `settle`, the `break` leaving the loop
+around both calls, after which no edit runs at all — a `break` of the loop or of a statement around it ends the iteration with no later one.
+**Done when:** a human decides whether to read either; if so, each shape is run on Node first (TypeScript 5.9.3's emit to ES2022), a row
+per shape and a control, each turned red once by a mutant; else a KNOWN QUIRK row pins each. `npm run check` is green.
+**Notes:** needs human (the decision); the lane core's spec file, beside P2-437.
 
 
 ### [x] P2-438 · P2-432's step-again rule is applied in `evaluatedAgain` alone: three older counts of a `continue` still count a wait the step called again passes `S`
