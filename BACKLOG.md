@@ -3995,6 +3995,9 @@ refuses such a page (`total <= skip`).
 saying why; `npm run check` and `npm run test:ext` exit 0 after either.
 **Notes:** needs human, the decision alone. The lane core's file, the crawler's. A live reading would say whether LeetCode ever answers a
 `skip` past its `total` with entries; none is needed to decide.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** refuse the page: one clause at the check in
+`downloadProblemList` — `total <= skip` with entries present is `blocked`, the "unexpected shape" message, nothing kept — and P2-47's fourth row
+turned from a KNOWN QUIRK into a spec; "whole or none" (P0-10c) holds.
 
 ### [ ] P2-450 · Offline the day after, every search waits for the refresh to fail before the saved list answers `S`
 **Why:** Found while building P2-48, by reading the code against the decision; not run. The decision has the refresh tried again at the next
@@ -4007,6 +4010,9 @@ so the list is usable; a user offline for a morning pays that wait at every keys
 failure, the saved list answering at once —; and the saved list answering at once with the refresh in the background, its answer replacing
 the rows; the decision built with a spec, whichever it is.
 **Notes:** needs human, the decision alone. The lane core's file, the crawler's. What the list shows meanwhile is the command's (P2-49).
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** wait before the next try: no download starts within a minute
+of the last failed refresh, and in that minute the saved list answers at once; a unit spec on the crawler. A refresh in the background is rejected
+as more complex.
 
 ### [ ] P2-451 · The favourites are listed as kept, without the list's difficulty and Premium mark, once the list is a day old `S`
 **Why:** Found while building P2-48, by reading; not run. Since P2-48 a search is answered from the list saved the day before once LeetCode
@@ -4018,6 +4024,9 @@ answered a search and shows the same problem with both once its number is typed.
 **Done when:** a human decides whether `keptProblemList()` answers the list a failed refresh served — `keepsProblemList()` unchanged, so that
 the list still says the next search waits (P2-49) — or stays as it is; if it does, a spec states it and README's "Favourites" bullet says so.
 **Notes:** needs human, the decision alone. The lane core's file, the crawler's; the list's reading of it is `pickProblem`'s.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** `keptProblemList()` also hands out the list a failed refresh
+served, so favourites show their difficulty and `(Premium)` offline; `keepsProblemList()` is unchanged, so P2-49's waiting row still shows; a spec
+states it and README's favourites bullet says so.
 
 ### [ ] P2-452 · The list does not say that a search was answered from the list saved, the day after while LeetCode cannot be reached `S`
 **Why:** Found in the review of P2-48, by reading; not run. Since P2-48 a search typed once the kept list is a day old is answered from the list
@@ -4029,6 +4038,9 @@ kept from before because LeetCode could not be reached; and a message once a ses
 sentence in README, whichever it is.
 **Notes:** needs human, the decision alone. The lane core's files, the command's (`src/pickProblem.ts`) and the crawler's: the crawler would
 have to say that the list it answered with was the saved one — `searchProblems` resolves with problems alone today.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** one row under the results says the list is the one kept from
+before, LeetCode not reached: `searchProblems` reports that it answered from the saved list; a spec through the command's seam and one README
+sentence. Built after P2-450, in the same lane.
 
 ### [ ] P2-454 · The terminal's accessible buffer or a notebook cell as the active editor — the Debug Console too: does it hold the problem? `S`
 **Why:** Found while finishing P2-42, by reading; not run. P2-42 reports an Output channel as the active editor before anything is fetched, told
@@ -4087,6 +4099,9 @@ not read.
 **Done when:** a throwaway spec reads on both versions what the seam does with a cell's editor hidden meanwhile; then a unit row states
 it, or the seam shows the notebook again by a human's decision.
 **Notes:** free to take; the lane core's file, the seam's.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** recorded as a known limit: a throwaway spec reads what the
+seam does with a notebook cell's editor hidden, and a unit row pins today's "file closed" report as a KNOWN QUIRK; the seam does not show the
+notebook again.
 
 ### [!] P2-197c · The specs of P2-197b are red by the seam's two mutants of the focus only in a window with the desktop's focus, all but one: a human's run `S`
 **Why:** P2-197b's two suite specs state where a key typed after the problem goes once a diff is shown again (`openDiffAlone`,
@@ -4157,6 +4172,9 @@ pending).
 **Notes:** refused in P2-197b for that item's size and for platforms not measured: under xvfb or on Windows the window may have not the focus while keys
 reach, and a key that VS Code itself drops after a re-show — the pending of P2-180's spec on the floor may be that — would be red there. The four specs' file,
 the suite's; P2-197c is the human's road to the same readings.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** P2-377's skip stays as it is: the four focus specs go on
+skipping as today, and "no mutant of the diff's focus is red on 1.74.0 by the loop's run" is recorded as a known limit; P2-197c stays the human's
+road to those readings. Close the item with that record.
 
 ### [ ] P2-430 · The cursor is on the line after a problem that went in, and the view does not follow it: out of sight in a long file `S`
 **Why:** Found while building P2-90. The seam sets the cursor on the line after the problem through `editor.selection`, and a cursor set through
@@ -4217,6 +4235,10 @@ tab would go on reading as closed. Which ways of opening a diff make the other t
 does, `diffTabOf` knows it without naming a class the floor's typings lack — `original` and `modified` read structurally —, with a unit spec
 whose fake lists such a tab, and README's sentence and CLAUDE.md say so; where it does not, README's Troubleshooting row says it.
 **Notes:** needs human.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** closed with no code change: VS Code 1.149.0's extension host
+has no `TabInputTextDiffSideBySide` — only `TabInputText`, `TabInputTextDiff`, `TabInputTextMerge`, `TabInputTextMultiDiff` [read in
+`.vscode-test`'s bundle by the integrator's subagent, 2026-12-04] —, so `diffTabOf` misses no diff tab; a multi-diff editor is none the command
+opens. The record says so.
 
 ### [x] P2-415 · `editorShowing` compares two `viewColumn`s that may both be `undefined`: the focus is taken on a re-show where none should be `S`
 **Why:** Found building P2-192, by reading; not run. `editorShowing` (`src/fetchAndInsert.ts`) takes the focus on a re-show when VS Code's
@@ -4349,7 +4371,7 @@ counted by `evaluatedAgain`, and an edit in that `finally` is excluded — the g
 so. Review (loop-reviewer): CHANGES_REQUIRED — the must-fix taken as the decision above, its rows run on Node; the should-fixes taken; the
 gap without a `continue` filed as P2-437. `npm run check` exit 0. (2026-12-03)
 
-### [ ] P2-437 · A loop around the step with no `continue`: a wait a later iteration evaluates before the edit is counted nowhere `S`
+### [x] P2-437 · A loop around the step with no `continue`: a wait a later iteration evaluates before the edit is counted nowhere `S`
 **Why:** The review of P2-432, by reading; the shape as P2-432's runs. With the step in a plain loop and the edit after it — `for (…) {
 await x(); deps.beforeEdit?.(); } target.edit(builder);` — or the two in one loop under branches that call them in different iterations,
 a later iteration evaluates `await x()` after the step and before the edit, and `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`)
@@ -4357,9 +4379,72 @@ reads `{ awaited: [] }`: only a `continue` between and a `for…of` that waits (
 **Done when:** each shape is run on Node first; what a later iteration may evaluate before the edit is counted, by P2-432's rules and its
 decision on a step called again; a row per shape, each turned red once by a mutant; `npm run check` is green.
 **Notes:** free to take; the lane core's file, beside P2-432. Branches are read as "what may wait is counted", not which runs.
+The review of P2-438 (read, not run): `for (; await more();) { deps.beforeEdit?.(); if (c) { continue; } } target.edit(builder);` — the
+head's `await` is evaluated after the step called last, as the loop exits to the edit, and `stepAgainIn` hides it from `evaluatedAgain`
+while `aroundStep` reads a `for…of` alone; a `while`'s and a `do`'s condition the same. One shape with this item's.
+**Done:** this commit — `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) reads, for each loop whose body holds the step
+(`loopsAroundStep`, `laterIteration`), whether its iteration may not call the edit after the step: the edit after the loop, or in it outside
+the edit's run (`editRun`: the edit's statement and the blocks and `switch` clauses around it, falling through), or past a `break` between
+that leaves a statement holding the edit (`breaksFrom`). Then it counts what the loop's head evaluates anew — with the edit after the loop
+even where the step is called again, the head being read after the step called last as the loop ends (the review of P2-438's shape) — and,
+save where the next iteration calls the step again (`stepAgainIn`, P2-432's decision), what of the body may wait: all of it with the edit
+after the loop; with the edit in the loop, what does not follow the edit surely (`followsEdit`: a wait after the edit in its run, an `await
+using` whose scope is in that run with no `break` from it to the edit, a `for (await using …;;)` with no condition whose body is that run and
+breaks nowhere before the edit). The Why's own first shape — `await x()` before an unconditional step, the edit after the loop — reads `[]` by
+that decision: the edit follows the step called last [executed]. [executed 2026-12-03, Node v24.18.0, TypeScript 5.9.3's emit to ES2022; a
+throwaway under `out/`, since deleted: a step that queues a microtask, no `continue`] The step a statement, edit after: settle, step, settle,
+the first's microtask, step, edit, the second's; under an `if`: settle, step, settle, the microtask, edit; the two under branches: settle,
+step, settle, the microtask, edit; an `await` after the `if`: step, after, the microtask, edit, after; in the edit's branch after it: step,
+edit, after, the microtask; an `await using` in the body: step, dispose, the microtask, edit, dispose; step and edit in one branch: settle,
+step, edit, settle, the microtask; a `for`'s and a `while`'s condition, the edit after, the step a statement (and with a `continue`): more,
+step, more, the first's microtask, step, more, the second's, edit; the edit in the loop under an `if`, the step a statement: more, step, more,
+the first's microtask, step, edit, more, the second's — under an `if`: more, step, more, the microtask, edit, more; a `for (await using …;;)`
+around the edit, no condition: step, edit, dispose, the microtask — with a condition false at first: step, dispose, the microtask, edit,
+dispose; a `switch` clause of the step ending in `break`: settle, step, settle, the microtask, edit — falling through: settle, step, edit; a
+labeled block's `break`: settle, step, settle, the microtask, edit — with an `await using` in it: step, dispose, the microtask, edit,
+dispose; an inner loop's `break` around the step alone: settle, step, edit, settle, the microtask; a `for (await using …;;)` with a `break`
+before the edit: step, dispose, the microtask, edit, dispose. Twenty rows; 108 in the file. Mutants, each restored, the file staged first:
+`laterIteration` off — 8 (before the last eight rows); the head's `exits ||` dropped — 3; the body's `!again` dropped — 3; the head's `!again`
+dropped — 1; head always counted — 1; the run check dropped — 5; the edit's own wait not excluded — 1; `exits` always true — 13;
+`followsEdit`'s run clause dropped — 2, its `for` clause — 1, its `condition === undefined` — 1 (the condition row); the `switch` climb
+dropped — 2; `breaksFrom` dropped from the run check — 3; a `break`'s target always holding the edit — 1; dropped from the `await using`
+clause — 1, from the `for` clause — 1; a label never matched — 2. Review (loop-reviewer): CHANGES_REQUIRED — the must-fix (a `break` between
+in the run, a `switch` clause ending in `break`, a labeled block, a `for (await using …;;)` breaking before the edit: each read `[]`) taken
+with `breaksFrom` and six rows run on Node; the should-fixes taken (the doc comment says the `switch` clauses and the `break`; a row of its
+own for the fall-through); its follow-ups filed as P2-453. Second look: APPROVE, the must-fix closed; its should-fix — a `break` of the loop around
+both calls now counted, a false positive of the same kind — named in P2-453. GOTCHAS.md's sentence and CHANGELOG say so. `npm run check`
+exit 0. (2026-12-04)
+
+### [x] P2-453 · A later iteration over-counted: a `break` after the step, a step in a labeled block `S`
+**Why:** The review of P2-437, by reading; not run. `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) reads a loop around the step
+as one that may have a later iteration whatever its body does after the step: `for (; await more();) { deps.beforeEdit?.(); break; }
+target.edit(builder);` counts the head's `await` and any wait in the body, though the `break` runs after the step every time and neither
+is evaluated after it. And `stepAgainIn` reads a labeled block on the way up (`ts.LabeledStatement`) as no block, so a step that is a
+statement of `L: { … }` in a loop's body is read as one that may be skipped, and what stands before it is counted. Both are false
+positives the doctrine "what may wait is counted" accepts; no row pins either. The second look of P2-437 adds a third, of `breaksFrom`:
+`for (P) { await settle(); if (first) { deps.beforeEdit?.(); break; } target.edit(builder); }` counts `settle`, the `break` leaving the loop
+around both calls, after which no edit runs at all — a `break` of the loop or of a statement around it ends the iteration with no later one.
+**Done when:** a human decides whether to read either; if so, each shape is run on Node first (TypeScript 5.9.3's emit to ES2022), a row
+per shape and a control, each turned red once by a mutant; else a KNOWN QUIRK row pins each. `npm run check` is green.
+**Notes:** needs human (the decision); the lane core's spec file, beside P2-437.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** neither is read: the three over-counts stay, as "what may
+wait is counted" accepts — a false positive makes the reading stricter, never green on a wait that runs —, and a `KNOWN QUIRK (pinned, not
+endorsed)` row pins each of the three shapes, its Node run first. Ready.
+**Done:** this commit — three rows of `src/test/unit/fetchAndInsert.source.test.ts`, each tagged `KNOWN QUIRK (pinned, not endorsed)` and
+right when it reads nothing, pin what `readSeam` counts today: the head's `await more()` of `for (; await more();) { deps.beforeEdit?.();
+break; }` with the edit after it; `await settle()` before a step that is the one statement of `run: { … }` in a plain loop, the edit after
+it; `await settle()` before `if (first) { deps.beforeEdit?.(); break; }` in a plain loop that calls the edit after the `if`. [executed
+2026-12-04, Node v24.18.0, TypeScript 5.9.3's emit to ES2022; a throwaway under `out/`, since deleted: a step that queues a microtask] The
+first: more, step, edit, the microtask; the second: settle, step, settle, the first's microtask, step, edit, the second's; the third, the
+step in the first iteration: settle, step, the microtask, no edit — in the second: settle, edit, settle, step, the microtask. Each control
+is a row already there (a head's `await` with no `break`; the step under an `if`; a labeled block's `break`). Three rows; 111 in the file.
+Mutants, each restored, the file staged first: `stepAgainIn` taking a labeled statement as a block — the second row alone; a guard on the
+head's count for an unlabeled `break` right after the step — the first alone; the same guard on the body's count — the third alone. The
+doc comment and GOTCHAS.md say so; no CHANGELOG (no user sees it). Review (loop-reviewer): APPROVE; its should-fix taken (the comment
+said each control stands above its row; the head's stands below). `npm run check` exit 0, 3948 unit tests. (2026-12-04)
 
 
-### [ ] P2-438 · P2-432's step-again rule is applied in `evaluatedAgain` alone: three older counts of a `continue` still count a wait the step called again passes `S`
+### [x] P2-438 · P2-432's step-again rule is applied in `evaluatedAgain` alone: three older counts of a `continue` still count a wait the step called again passes `S`
 **Why:** The second review of P2-432, by reading; not run. P2-432 decided that the reading measures from the step called last: where the loop's
 body calls the step again as a statement of its own, with only blocks up to the body, the edit follows that second call in its turn (`stepAgainIn`,
 `src/test/unit/fetchAndInsert.source.test.ts`). `evaluatedAgain` alone reads it. `goneOnWithBy` (a `for await` or `for (await using … of …)` gone on
@@ -4369,6 +4454,21 @@ No row is red today: P2-371's and P2-404's rows all put the step under an `if`.
 **Done when:** each shape is run on Node first (TypeScript 5.9.3's emit to ES2022), the three counts apply `stepAgainIn` where Node shows the edit
 follows the second step, a row per count reads `[]` for the shape and a control row with the step under an `if` still counts, each proven by a mutant.
 **Notes:** free to take; beside P2-432 and P2-437, the lane core's spec file.
+**Done:** this commit — `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) skips, in each count of what a `continue` between
+passes, a `continue` whose loop gone on with calls the step again before the edit (`stepsAgain`, over P2-432's `stepAgainIn`, moved above
+the counts with `within`): `goneOnWithBy`, `closedBy`, `inFinallyRunBy` — and `leftBy`, a fourth count the heading does not name, which had
+the same false positive (a `for (await using …;;)` a `continue outer` leaves, the step a statement of the outer body). [executed 2026-12-03,
+Node v24.18.0, TypeScript 5.9.3's emit to ES2022; a throwaway in the worktree, since deleted: a step that queues a microtask, `continue`,
+the edit in the next iteration] The step a statement of the body: a `for await` gone on with — next, step, next, the first step's microtask,
+step, edit, next, the second's —; a `for (await using … of …)` gone on with, an `await using` in the body closed (and in a block in it), a
+`finally` run and a `for (await using …;;)` left — step, the wait, the first's microtask, step, edit, the wait, the second's. The step under an
+`if` the next iteration skips: the wait, the first's microtask, edit — each a control row. Eight rows, four `[]` and four controls (the `for
+(await using … of …)` run, not pinned: `goneOnWithBy` reads it as the `for await`); 88 in the file. Mutants, each restored, the file staged
+first: each of the four guards dropped alone — its own row, 1 each; `stepsAgain` always false — the four `[]` rows; `stepAgainIn` true for any
+path — 23, the four controls among them. Review (loop-reviewer): APPROVE; the two should-fixes taken (this record; the comment says which
+shape has no row); its follow-up — a head's `await` evaluated after the last step called again as the loop exits to an edit after it, which
+`stepAgainIn` hides from `evaluatedAgain` — read, not run, folded into P2-437's Notes, beside it. GOTCHAS.md's sentence and CHANGELOG say so.
+`npm run check` exit 0. (2026-12-03)
 ### [x] P2-407 · A third document closed as it opened and left among the documents is named "not what was asked for" `S`
 **Why:** The review of P2-342, by reading; not run. `whatBecame` (`src/test/suite/untitled.ts`) tells a closed third document by `isClosed`
 alone — the hazard's second way on 1.74.0, where a closed document keeps its text (CLAUDE.md, Gotchas) —, but no row of
@@ -4865,6 +4965,8 @@ gives the reading its nodes, as one that did not parse did: `npm run check`'s `t
 with a row for a grammar error; or CLAUDE.md's Gotchas keep saying it is not refused, and this item is closed as kept.
 **Notes:** free to take once decided. To measure first, in a throwaway: what the reading makes of a seam in little whose function lost
 its `async` — whether its `await`s are counted the same. The decision is a human's.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** `readSeam` does not ask the checker: a grammar error the
+checker alone refuses is not refused there, as GOTCHAS.md says, `npm run check`'s `tsc` failing first. Close the item as kept.
 
 ### [x] P2-297 · An `await using` in a block that ends between the step and the edit waits there, and the reading of P2-189 sees nothing `S`
 **Why:** Found while P2-205 was built. Its Why says `await using` gives its object up at the end of the block, after the edit: so it is when the block
@@ -6401,6 +6503,8 @@ expects carries the fixture's word.
 being taken to give a problem the difficulty its page does, or through a capture of that query where one holds the problem —, or the item closes
 with a sentence here that such a difficulty is a fixture's choice. If read: a line of each file, as P2-380's are; README's blocks unchanged.
 **Notes:** lane search's, its own follow-up (filed beside P2-392, as that lane has no inbox). The files are other lanes'.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** the difficulties are not read against a capture: a fetched
+problem's difficulty in a spec is the fixture's choice, and one sentence says so where the item names. Close.
 
 ### [x] P2-123 · The star seen by a human in VS Code's own QuickPick `S`
 **Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** every row shows its star at the right; a click stars and unstars the problem with the list kept open and the focus where it was; a starred problem is listed before anything is typed — as README "Favourites" says. VS Code 1.74.0 was not looked at.
@@ -7531,6 +7635,9 @@ long enough for a weak first match —; then README's "Search Examples" and CLAU
 spec on VS Code's own QuickPick; or the sum stays "a need" and the item closes with that decision.
 **Notes:** needs human (the source). The loop's part can go first: the measurements above, in throwaway specs on VS Code's own list, on 1.149.0
 and on the floor, their record here.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** the wording stays "a need" — a space typed needs a space of
+the line, and that is not all the filter asks —; VS Code's rule is recorded as not read. Close with that record; no source reading, no new
+measuring spec.
 
 ### [x] P2-307 · An id that is not a number — `LCP 06` — is searched for in the titles and finds nothing `S`
 **Why:** Found in the review of P2-56. `parseSearchQuery` (`src/search/query.ts`) reads leading digits alone as a number (its spec
@@ -7973,6 +8080,10 @@ another platform's differs: not run on CI's Linux or Windows yet; whether a `des
 and 1.149.0; by P2-368's five specs, and by a throwaway probe since removed — eight favourites kept, `0707. Design Linked List` set first of
 them, and `list` typed: VS Code listed 0061, 0143 (Reorder List), 0707, the row, 0021, 0141 (Linked List Cycle), the other three hidden, the
 order set gone —]. Not a rule read: six cases on one platform.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** README says what VS Code lists: the favourites first only
+while nothing is typed, and under typed text VS Code's own match score orders the rows. `sortByLabel` is not set: it is a proposed API
+(`quickPickSortByLabel`) a published extension cannot declare [read in both versions' bundles by the integrator's subagent, 2026-12-04]. A spec
+holds the new sentence.
 
 ### [x] P2-47 · No live run shows that LeetCode's pages come back full to the last `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** 43 requests in a row (`limit: 100`, `skip` 0…4200), all HTTP 200, none refused, the slowest 3.7 s, 2.1 MB in all. `total` was 4128 on every page; 4128 entries fetched, 4128 distinct `frontendQuestionId`s; every page held 100 but `skip: 4100` (28, what `total` leaves) and `skip: 4200` (0: `{"data":{"problemsetQuestionList":{"total":4128,"questions":[]}}}`, captured as `live-list-page-past-end.json`; a full page as `live-list-page-skip100.json`). So no page is short in the middle and P0-10c's decision (1) stands. Left: a spec on the two captured pages; the second review's questions (a page longer than `total` leaves, a `total` that changes between pages) were not seen live.
@@ -8488,6 +8599,9 @@ are listed and in what order; the same typed into a list of the spec's own whose
 Gotchas; a difference between the two is filed for a human's decision with its reading, and none is recorded as none.
 **Notes:** LeetCode has not been seen to send `$(` in a hint (three captured, P2-23b's record), so no user is known to meet it. For the
 integrator to route: the list of hints is `src/showHints.ts`, its spec `src/test/suite/showHints.test.ts`.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** not measured, recorded as a limit: a Gotcha says the order of
+a hint's rows under typed text, against a label holding the zero-width space, was not read; no user is known to meet it — LeetCode has not been
+seen to send `$(`. Close with that record.
 
 ### [x] P2-25 · Enter on a problem row, on VS Code's own QuickPick `S`
 **Why:** P0-9b built a way to run the command on the real list (write its `value` to type, read `activeItems` for the listed
@@ -9152,6 +9266,9 @@ to the other; and the row's reason says what it rests on — the two captured st
 `capturedStarters.test.ts` hold it of every captured one and README say it unscoped; a spec holds each changed sentence.
 **Notes:** needs human, for the captures alone: whether more Pandas problems are captured (rule 9; `.claude/loop/live-capture/`, a script
 numbered higher than the last). Without them the item is `S`, with them `M`.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** the `S` road without new captures: the features row names
+Pandas beside Python3, the Settings row points to "Not built yet" for the second reason, the row's reason scoped to the two captured Pandas
+starters, each changed sentence held by a spec. More captures are a later item, a human's.
 
 ### [x] P2-75 · The README shows no file in a language other than Python3 `S`
 **Why:** Filed by P1-1d. Since it, `Fetch LeetCode Problem` writes a problem in the comments of another language, and the README says so in words
@@ -9337,6 +9454,101 @@ when that key does not arrive — or the record says why `state.focused` stands;
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [x] INFRA-222 · Two errors of the probe end a run early, and neither says whether the window had the focus and was shown `S`
+**Why:** [executed 2026-12-04, macOS arm64, 1.74.0 with `--floor`, eight runs of INFRA-141's session, the failing lines kept whole] Two ended
+a run early: `Error: the Command Palette lists "File: Revert File" first for the text ">", not "Notifications: Clear All Notifications":
+its Enter would have run another command` (run 2: in the pass with the extension, from one of the probe's runs of that command — a list
+state's `clear` before the chords, a chord's own among them or a place's after them; the kept lines do not say which) and `Error: Quick Open
+did not list probe.md first within 30000 ms: …` at `builtInsRegistered` (run 4: in the pass without the extension, before any check). Two
+more starts were `AGAIN` once each, the palette listing "nothing" first for the toggle's title (runs 6 and 8). INFRA-142's record has the
+second twice in a row on 1.149.0, a cause not read; INFRA-164 has the palette reading ">" right after Quick Open's Enter. The first names the
+first row and the input's text, the second neither; whether the window had the desktop's focus and was shown is in neither, so the next
+occurrence would be as unread as these were.
+**Done when:** each of the two errors, and `reachNotebook`'s of the second's kind, says what the page held as it fired: `document.hasFocus()`,
+`document.visibilityState`, the input's text and the first rows listed; a unit spec pins each message on a fake page; and the next natural
+occurrence is read whole here, or the record says why the page cannot be read then.
+**Notes:** A run ended so reads no FAIL line after it — INFRA-141's among them. An instance beside the probe brought neither about in the one
+run that had one (INFRA-141's eighth). The files are this lane's; not in `scripts/lanes.conf`'s infra line until the integrator lists it.
+**More:** CI run 47137188491 (`autonomy` @ 12bcacc, job `windows`, VS Code 1.149.0) ended the probe with `Error: Quick Open did not list
+probe.md first within 30000 ms: …` at `builtInsRegistered`, before any check, as run 47114214272 did with 5 s: on Windows a slow listing is
+not the cause, and every Windows run since INFRA-112 has ended there (read by the integrator; the user has no Windows machine).
+**Done:** this commit (2026-12-04) — `scripts/test/keybinding.test.js` reads what the page holds as a wait of a quick input runs out
+(`PAGE_HELD`, through the probe's `app.inPage`): `document.hasFocus()`, `document.visibilityState`, the input's value and the first three rows
+in the list's order (`data-index`, a row without one last), each by its `aria-label` — its text runs the label and the rest together — or its
+text, cut at 60 characters (`pageHeld`). Four errors say it after ` — `, each read before its Escape: the palette's (`paletteRefusal`, which
+`runFromPalette` throws), `builtInsRegistered`'s listing, `reachNotebook`'s listing (its `tried` line, edit mode's too) and `reachProblems`'s
+listing. A page that cannot answer is said so (`readPageHeld`: `the page as it fired could not be read: …`; the palette's row and text
+`unread`), never thrown over the error. A spec of `src/test/unit/keybindingProbe.test.ts` evaluates `PAGE_HELD` on a fake document and pins
+each message and the read before the Escape on stand-ins; the specs of INFRA-112, INFRA-26, INFRA-126 and INFRA-125 pin their messages whole
+with it. Twelve mutants each red: the read after the Escape (`builtInsRegistered`, `reachNotebook`), the page's words dropped from each of the
+four messages, `readPageHeld` rethrowing, no sort, no cut, the palette's Escape before its read; and after the review the aria-label dropped
+and a row without `data-index` sorted as `NaN`. `npm run check` exit 0 (3918 unit tests). [executed 2026-12-04, macOS arm64, the probe in a window the desktop did not show] 1.149.0:
+`all checks passed; 2 chord(s) not pressed to the end`, three runs of four. The fourth ended by itself at `builtInsRegistered` — a natural
+occurrence, read whole: `Error: Quick Open did not list probe.md first within 30000 ms: VS Code 1.149.0 cannot open it, where the probe sees
+the keybindings of its built-in extensions registered — the page as it fired: document.hasFocus() false, visibilityState hidden, the input
+"probe.md", the first rows listed "probe.txtrecently opened"` (before the aria-label): the name typed whole, and 30 s on Quick Open listed
+the recently opened file alone, no result of the file search. That run carried a throwaway line printing `readPageHeld` after a listing that
+succeeded — it never printed, and the error is the probe's own. With the same throwaway, in runs that passed: 1.74.0 `--floor` — focus true,
+visible, `"probe.mdfile results"` —, and 1.149.0 with the aria-label — focus true, hidden, `"probe.md, file results"`. So a hidden page lists
+the file in two runs and not in one: hidden is no cause alone. The palette's error came in no run. Review (loop-reviewer): approve, no
+must-fix; its should-fix taken — the record above, the aria-label, a row without `data-index` last —; its follow-up filed as INFRA-223.
+CLAUDE.md's probe row unchanged: it names none of these messages. Windows is CI's to read: INFRA-223.
+
+### [x] INFRA-223 · Quick Open lists no file result for probe.md in 30 s: read the page CI's `windows` job and a hidden window give `S`
+**Why:** INFRA-222's record: every Windows run since INFRA-112 ended at `builtInsRegistered`'s `Quick Open did not list probe.md first`, and
+on macOS one run of four on 1.149.0 did too, its page `document.hasFocus() false, visibilityState hidden`, the input `probe.md`, the first
+row the recently opened `probe.txt` alone — the file search gave nothing in 30 s. Two passing runs had a hidden page too. Whether the
+window's focus, its being hidden, or the search itself (the folder not yet indexed, a search service not started) is the cause is not read.
+**Done when:** the error's page line from CI's `windows` job is recorded here whole; and the probe either reaches the file — e.g. brings the
+page to the front again (`Page.bringToFront`), retypes the name, or waits for the file search otherwise — with a row of a spec for it and a
+Windows run that passes, or the record says why it cannot.
+**Blocked:** no Windows reading until a human pushes and reads the `windows` job's log — unblocked when one does.
+**Notes:** the line names the four facts since INFRA-222; a local filter keeps it whole with `cut -c1-2600`. The user has no Windows machine.
+**Read (integrator, 2026-12-04):** CI run 47246964922 (`autonomy` @ 8c3b703, job `windows`, VS Code 1.149.0; the extension tests passed, 372
+passing) ended the probe with `Error: Quick Open did not list probe.md first within 30000 ms: … — the page as it fired: document.hasFocus()
+true, visibilityState visible, the input "probe.md", the first rows listed "probe.txt, recently opened"`. Focused and shown, the file search gave
+no row of probe.md in 30 s: neither the focus nor the page's being hidden is the cause there. Unblocked by that reading.
+**Done:** this commit (2026-12-04) — the probe's three Quick Opens no longer rest on VS Code's file search: each types its file's absolute path
+(`quickOpenText`, through the instance's `pathOf`), which Quick Open lists as a path — `builtInsRegistered`'s probe.md, `reachNotebook`'s
+probe.ipynb (edit mode's too) and `reachProblems`' probe.js, judged as the item asked: they typed the name into the same search. The folder is
+`fs.realpathSync.native` of the files' folder, links followed and on Windows an 8.3 short name (`RUNNER~1`) written out [inferred from libuv's
+realpath; not read, not run on Windows]. The window opens the folder as spelled, so on macOS the path typed (`/private/var/…`) is another spelling
+than the workspace's (`/var/…`), and every reach passed so; should Windows list a path of another spelling otherwise, the folder's own spelling
+(`path.join(work, name)`) is the one to try. Each error, its wait and INFRA-222's page reading are as they were; the waits too (reachNotebook's 5
+s). The cause on Windows is not read: the search on the runner's folder, the folder not yet open in that instance, the short name — none was looked
+at; the path takes the search out of the reach. [executed 2026-12-04, macOS arm64, a throwaway since removed, which printed the focused row after
+the text] By the path each file was the focused row at the first or second read of the page, 6 to 104 ms after the text, on 1.149.0 and 1.74.0, in
+the first Quick Open of each instance as in the later ones, its row `probe.md <the folder's real path>, file results` — the folder named whole,
+where the search's row in INFRA-222 was `probe.md, file results`; the notebook's row read `recently opened` from its second reach on. Whether VS
+Code still asks its search for a path was not read (the bundle carries no comment to find it by). A spec of `src/test/unit/keybindingProbe.test.ts`
+holds `quickOpenText`, the three reaches' typing it and `pathOf`'s folder; the stand-ins of the specs of INFRA-112, INFRA-26, INFRA-143, INFRA-126
+and INFRA-125 read `text /w/<file>`. Five mutants each red: each reach typing the name (three), the helper giving the name, `realpathSync.native`
+dropped. `npm run check` exit 0 (3950 unit tests). The probe [executed 2026-12-04, macOS arm64, a window the desktop did not show]: 1.149.0 `all
+checks passed; 2 chord(s) not pressed to the end`, 137 PASS, in four runs of four, and 1.74.0 with `--floor` the same in four of four — the first
+three of the eight with the throwaway; one floor run reached a notebook state at attempt 2 after a toast's Escape (INFRA-111's retry), none ended
+early. Review (loop-reviewer): approve, no must-fix; its three should-fix taken — the 8.3 claim tagged inferred, the two spellings said, the
+Problems view's spec refusing any text typed —; its follow-up is the Windows reading above. CLAUDE.md's probe row says the files are opened by their
+path; GOTCHAS.md has the fact. Windows is CI's to read after a human's push — the user has no Windows machine —: the line "ctrl+k in probe.md
+started the chord" and no "Quick Open did not list probe.md first" in the `windows` job; should probe.md pass and the notebook or the Problems view
+fail there, their own errors say so.
+**Read on Windows (the integrator, 2026-12-04 — the user asked the integrator to read waiting runs for them):** CI run 47255356477
+(`autonomy` @ `6e9e8a5`), green in all four jobs. Job `windows`, VS Code 1.149.0: the extension tests 372 passing, then the probe — the files
+opened by their path — `all checks passed; 2 chord(s) not pressed to the end`, 137 PASS, 2 SKIP, no FAIL or DISTURBED: the first whole run of
+the probe on Windows since INFRA-112, and its first on 1.149.0 there. Why the file search listed nothing was not read.
+
+### [!] INFRA-221 · The first natural retry lines since INFRA-142 are to be read whole: what the extension host's log names in a miss `S`
+**Why:** INFRA-142 made the probe name, per attempt that missed, what VS Code's log of the extension host says was activated in it. In that
+session's runs one natural line came — with the extension, on 1.74.0, in "the suggest widget open with a suggestion focused", at attempt 2 of 3
+after "Escape is bound to nothing" — and the part of it that names the activations was cut off by the filter of the run (`cut -c1-600`); the
+eleven runs after, three on 1.149.0 and eight on 1.74.0, printed none. Which provider re-runs the suggest list (INFRA-111) is not named yet.
+**Done when:** a "got there at attempt" line is read whole — from CI's log of the probe, which no filter cuts, or from a local run kept whole —
+and what it names in each attempt that missed is recorded here; names it nothing activated, that is recorded too, and the late provider is no
+extension's activation at the level VS Code starts with.
+**Blocked:** no line to read until a run prints one whole — unblocked when one does.
+**Notes:** a local filter that keeps such lines whole: `| grep -E "got there at attempt|all checks|check\(s\) failed|^FAIL|^Error|AGAIN|not
+ready" | cut -c1-2600`; a CI log needs none, and a line printed by CI's `ubuntu` or `windows` job says too whether the log is found and read
+whole there.
+
 ### [ ] INFRA-219 · What INFRA-33's rule leaves unread: a path outside `node_modules/`, an alias's `name`, a build in a version, another registry `S`
 **Why:** INFRA-33's review. (a) `lockName` of `src/test/unit/manifest.test.ts` takes the text after the last `node_modules/` of a path: one filed
 elsewhere, with no `name`, is named by whatever follows the twelfth character of its path — nothing, for most —: red all the same, said crooked.
@@ -9349,6 +9561,9 @@ would turn the spec red on every entry.
 lockfile npm writes under another registry — and the spec follows what was read, or the record says nothing changes and why; one row per change.
 **Notes:** None is red in the tree today. (d) is a human's: it takes a lockfile written under another registry, and which registry the loop's own
 `npm ci` may name is a human's decision too.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** build (a): `lockName` names a path outside `node_modules/` by
+the path itself, one row; (b), (c) and (d) are recorded as not read, limits — the loop's `npm ci` names `registry.npmjs.org` alone, so a user's
+mirror turning the spec red is a known limit.
 
 ### [ ] INFRA-217 · INFRA-33's five rows for a link, a bundled dependency and a git dependency are written, not copied: a human's to compare `S`
 **Why:** INFRA-33's Notes asked for entries copied from a lockfile that has the three kinds. None was at hand in the loop — not this one, none among
@@ -9361,6 +9576,9 @@ That npm writes one so was not run.
 **Notes:** needs human, and not in `scripts/lanes.conf`'s infra line until the integrator lists it. What the spec holds of each kind — none is
 allowed — is the tree's decision and is held by the table; only the shape of the rows is unchecked. Until a row is compared, a kind that comes may be
 named by the line of another: the entry would be red all the same.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** recorded as a limit and closed: the five rows are written
+from arborist's source and not compared with a real lockfile; the spec refuses the three kinds either way, so a wrong shape changes only the wording
+of a failure that comes anyway.
 
 ### [ ] INFRA-220 · P2-410's specs of the suite rest on a fixed pause after the word is typed on: red once in four runs, on "list" with five `S`
 **Why:** [executed 2026-12-03, macOS arm64, VS Code 1.149.0; lane infra's gate of INFRA-33, a unit spec on the lockfile: nothing the suite loads]
@@ -9418,6 +9636,10 @@ file of each test that ends (`Runnable.file`), on the floor's host (v16.14.2) to
 of its own as it does for P2-79's count; or a reading of each file as TypeScript, which says a spec is declared, not that one ran.
 A trap for a "yes" [read, not run]: `workspaceFolder.test.js` is added in the second launch's branch alone, so in the first launch it runs
 no spec by design — the count is per launch, or over the two.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** yes, as the item recommends: a spec holds each file
+`src/test/suite/index.ts` names to at least one spec that ran, counted over both launches (so `workspaceFolder.test.js` is not flagged in the
+first), through the runner's file of each test in `suiteRun.test.ts`; seen red on a file whose specs were removed; the decision written under
+INFRA-118 too.
 
 ### [ ] INFRA-199 · The entry's reading cannot tell three listings from a loaded file, and names a spec file in a subfolder only as not named `S`
 **Why:** The review of INFRA-118, read and not run. `src/test/unit/suiteListing.test.ts` reads every call of `addFile` as a file named, whatever
@@ -9469,6 +9691,8 @@ unit — "10 results", "42 requests" — is read by nothing".
 "50 characters" and "50-character" —, or that those units stay out; either way the Gotcha says so, beside INFRA-176's hole.
 **Notes:** Found by the review of INFRA-40, out of its Done when. With `characters` in the list, every number in characters the README states
 needs a reader: the decision is a human's.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** `characters` stays out of `UNITS`: the README Gotcha says
+numbers in characters, requests and results are read by nothing, by choice, beside INFRA-176's hole.
 
 ### [ ] INFRA-187 · `readBy` takes a word `NUMBER_WORDS` lacks as `NaN`, and a reader of one place passes its one-number check on it `S`
 **Why:** The review of INFRA-40 asked that its record carry what the final spec prints under a mutant. With the README's "ten minutes" made
@@ -13338,6 +13562,9 @@ failed output (130; INFRA-150). A shell reading `$?` sees 1 for one phase and 14
 once the cleanup is over — and the decision is written here; if the latter, a spec of `src/test/unit/brokenOutput.test.ts` holds it.
 **Notes:** Filed beside INFRA-157 by the tooling lane, which has no inbox; the integrator routes it. Needs a human. The recommendation of
 INFRA-152's session: leave it at 1.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** status 1 everywhere, as INFRA-152's Done when ("as SIGINT
+does") has it: the download's `endAsSignalled` ends a SIGTERM or SIGHUP with 1 after its cleanup, held by a spec of
+`src/test/unit/brokenOutput.test.ts`; the probe's 130 for a failed output is another case and stays.
 
 ### [ ] INFRA-162 · A second SIGTERM or SIGHUP while VS Code closes: the forceful close is the library's, read and not run `S`
 **Why:** Review of INFRA-152. `interruptWhenSignalled` answers each signal with `interruptRun`, so the second is the library's `ctrlc2` —
@@ -14688,7 +14915,7 @@ lines show the list went away; why is read from the bundle, not from the lines. 
 was not seen again: its cause is unread, and it is waited out by the same retry. Both, and the notebook miss, are INFRA-142. One spec on a
 fake press, nine mutants each red; probe 1.148.0 and `--floor` "all checks passed", 104 PASS; `npm run check` exit 0.
 
-### [ ] INFRA-142 · What the reach retry's kept reasons say: the late completion provider, the notebook's miss, a list never focused `S`
+### [x] INFRA-142 · What the reach retry's kept reasons say: the late completion provider, the notebook's miss, a list never focused `S`
 **Why:** INFRA-111. The retry passes a state got to at a later attempt, and since its review the detail keeps why each attempt before did not
 ("got there at attempt 2 of 3, after attempt 1 — the probe did not get there: …"). The provider that re-runs the suggest list is [inferred];
 run 9's notebook miss (2026-12-02, 1.74.0, all nine keys at attempt 2) had no reason kept; a list never proved focused in ten `ctrl+space`
@@ -14696,6 +14923,42 @@ was not seen since 2026-12-01.
 **Done when:** a run's "got there at attempt" lines are read — locally or in CI — for each of the three, and each is named in this record,
 or the probe is made to name the provider (VS Code's log of extension activation, or the activation events of the built-in extensions
 compared); until such a line comes, nothing to read.
+**Done:** this commit (2026-12-04) — the second road: the probe names the provider. `reachAndPress`, once a miss is known and before the
+state is reached anew, asks `app.activationsSince(began)` — `began` the moment the attempt began —, and the check's detail says of each attempt
+that missed what VS Code's log of the extension host names as activated in it: "; attempt 1: VS Code's log of the extension host says these
+activated in that attempt: vscode.ipynb, startup: false, activationEvent: 'onNotebookSerializer:jupyter-notebook' (INFRA-142)"; that it names
+nothing; or, where the profile holds no such log or it cannot be read, that and no error — a reading is no verdict. The log is
+`<profile>/logs/<session>/window1/exthost/exthost.log` on 1.149.0 and 1.74.0, its lines of activation at the level VS Code starts with, the
+clock's local time (GOTCHAS.md). Spec: five rows of `src/test/unit/keybindingProbe.test.ts` — `activatedIn`, `extensionHostLog`,
+`activationsSince`, its unreadable log (skipped on Windows and as root), and the helper's order and times under a fake clock, with `launch`'s
+wiring read from the text. Thirteen mutants, each red and restored: both bounds of the window exclusive; the stamp read as UTC (red in a zone
+that is not UTC's alone); the oldest session's log; any file under logs; a missing log said as nothing activated; the unreadable log rethrown;
+no default end of the window; the reading before the undo and the miss; the window begun after the reach; the reading after every attempt; the
+reading not kept; the detail silent; another profile. Review (loop-reviewer): approve, no must-fix. Two should-fix taken: `extensionHostLog`'s
+contract now says it throws where a file is gone before it is compared — `activationsSince` catches it —, and an `app` with no reader is held
+to an empty entry through the helper (a fourteenth mutant, a non-empty one, red in INFRA-111's row). Left: the UTC mutant's row is red on a
+machine outside UTC alone — CI's runners are UTC —, said above; a row that sets the zone of the process was not tried. Two notes added:
+GOTCHAS.md on the newest session's file, INFRA-221 on CI's lines. That assertion turned the gate red once, and rightly: a key never there
+keeps a reading of its last attempt too — three entries beside `missed`'s two —, kept, as the last miss is the one to explain, and stated in
+the code and the spec (a fifteenth mutant, no reading after the last attempt, red in two rows). After the review: `npm run check` 3901 in 62,
+and the probe's code is as run above — the review changed comments, its spec and the docs alone.
+[executed 2026-12-04, macOS arm64] The proof on a real instance, a throwaway forcing one miss in the notebook's command mode, since removed: on
+1.74.0 and on 1.149.0, both passes' line named `vscode.ipynb` — activated `onNotebookSerializer:jupyter-notebook` as the reach opened the
+notebook the first time — and the line was in the file by the miss, which is read a second after the key at the soonest; each run "all checks
+passed". The built probe, no throwaway: 1.149.0 three runs and 1.74.0 nine, all passing but one — "with the extension: alt+cmd+j cmd+d runs
+leetcode.fetchDailyProblem — runs leetcode.fetchDailyProblem, but the probe does not see its message, shown with no editor: the build in out/
+is stale, the extension did not activate, or the command no longer shows it", 1 check failed, in a run whose start had been ready at its second
+attempt only (`AGAIN`: the key pressed after the toggle left no line in the log); the run after passed. Not this change's, read so: the daily
+chord's check goes through none of its code, and the like is on record (INFRA-140, INFRA-141); two other starts were ready at the second
+attempt only, one on each version — the palette listed "nothing" first for the toggle's title —, their runs passing. The first road: one natural
+line came, in the first floor run — with the extension, in "the suggest widget open with a suggestion focused", got there at attempt 2 of 3
+after "the probe did not get there: Escape is bound to nothing" — and the part of it that names the activations was cut off by the filter of
+that run (`cut -c1-600`); the eleven runs after printed none. So of the Why's three: the late completion provider is not named yet
+(INFRA-221); the notebook's miss was not seen naturally, and by the log the notebook's first opening
+activates `vscode.ipynb`, which a miss in that attempt names; a list never proved focused was not seen. Two more starts ended before any check,
+twice in a row, on 1.149.0 — "Quick Open did not list probe.md first within 30000 ms" at `builtInsRegistered`, INFRA-214's error with its 30 s
+—, and the start after each passed: a cause was not read (other lanes' instances on the desktop at the same hour is a guess). Not run: Linux,
+Windows, a log at another level.
 
 ### [x] INFRA-143 · reachNotebook leaves a Quick Open that opened late, and a retry's `cmd+p` closes it `S`
 **Why:** Review of INFRA-111's retry. When Quick Open does not open within the wait, reachNotebook returns "Quick Open did not open" without
@@ -14749,13 +15012,25 @@ before `reach`) and `whyNot`, read before the Escape of a key not pressed (`notR
 passed; 2 chord(s) not pressed to the end", 104 PASS. Linux and Windows: the clear is one palette command more per chord with a state; the
 next CI push should show the same PASS lines and no "Command Palette lists" error for "Notifications: Clear All Notifications".
 
-### [ ] INFRA-141 · On 1.74.0 "LeetCode: New Problem File" ran from its chord and its QuickPick was not seen `S`
+### [!] INFRA-141 · On 1.74.0 "LeetCode: New Problem File" ran from its chord and its QuickPick was not seen `S`
 **Why:** INFRA-111's runs [executed 2026-12-02, macOS arm64, 1.74.0, run 5 of 8]: "alt+cmd+j cmd+n runs leetcode.newProblemFile — runs
 leetcode.newProblemFile, but the probe does not see its QuickPick"; not seen in the 10 runs after. Like the fetchProblem line INFRA-111
 saw once on 1.148.0. VS Code hides a QuickPick without `ignoreFocusOut` when the window loses the desktop's focus (Gotchas, INFRA-43):
 since INFRA-140 the FAIL line says when the window did not have it.
 **Done when:** a FAIL line of this kind is read for its focus clause, and the probe waits out the cause it names or the record says why it
 cannot; until such a line comes, nothing to read.
+**Seen (2026-12-04, not reproduced; blocked):** [executed, macOS arm64, 1.74.0 with `--floor`, the failing lines kept whole — `| grep -E
+"got there at attempt|all checks|check\(s\) failed|^FAIL|^DISTURBED|^Error|AGAIN|not ready|does not see" | cut -c1-2600` —; `out/` of
+`6696d2f`] Eight runs of this item's own session, and none printed a line of this kind. Six passed whole ("all checks passed; 2 chord(s) not
+pressed to the end") and two ended early, in the errors of INFRA-222; two starts needed `AGAIN` once each. In the eighth, `npm run test:ext`
+was started 50 s in: another VS Code's window was on the desktop from its launch to its end — its suite 42 s of that, which by run 1's length
+falls over the chords; not read against the probe's steps —. That run passed whole; the suite beside it read 369 passing and 3 pending, where
+the gate's run before had 372 passing and no pending line, which three not read. So an instance starting beside the probe brought no line
+about, by one run. A second occurrence is in INFRA-125's record (2026-12-03: a floor run of that session, the first on the code as committed,
+ended in this failure): its line is not in that record, and whether it carried the focus clause is not said.
+**Blocked:** no FAIL line of this kind to read — unblocked when a run prints one, a local run kept whole or CI's log, which no filter cuts:
+the line is copied here whole and the item set `[ ]`.
+**Attempts:** 1 (2026-12-04: eight floor runs, none printed the line; BACKLOG.md alone)
 
 ### [x] INFRA-28 · The suggest widget: proven visible, never with a suggestion listed or its list focused `S`
 **Why:** INFRA-3. On both versions the widget opened on `ctrl+space` alone: typing a snippet's prefix — key by key, or inserted at once —
@@ -14940,8 +15215,11 @@ for a file with content, nor whether a save of either of two documents of one fi
 **Done when:** a suite spec opens a file with content and unsaved edits through one spelling of its folder, runs the command with the other
 and states what is shown; a human decides whether the open document is the one shown, as for the empty file (P2-331), or the path's own;
 `npm run check` and `npm run test:ext` exit 0.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** show the open document with its unsaved edits, as for the
+empty file (P2-331), not a second clean document of the file: a suite spec opens a file with content and unsaved edits through one spelling of its
+folder, runs the command through the other, and states what is shown.
 
-### [ ] P2-411 · No captured lookup names a problem whose title gives not its slug `S`
+### [!] P2-411 · No captured lookup names a problem whose title gives not its slug `S`
 **Needs human:** a capture, which the loop cannot make (rule 9).
 **Why:** Review of P2-31a. The six specs it added to `src/test/unit/daily.test.ts` hold the guard to `live-daily.json`, whose problem
 (1459, "Apply Discount Every n Orders") has the slug its title gives: asked for by the title's slug, the captured spec that says the
@@ -14951,6 +15229,10 @@ a symbol) would hold it to LeetCode's answer too.
 **Done when:** a human captures the lookup's answer on such a day, byte for byte under `src/test/unit/responses/`, and this record names
 the day and the title; a spec of `src/test/unit/daily.test.ts` gives it as the lookup's answer and holds the slug asked of LeetCode to
 the capture's; a mutant asking for the title's slug is red; `npm run check` exits 0.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** stays blocked until a human makes the capture: no written
+stand-in for one.
+**Blocked:** a human captures LeetCode's daily lookup byte for byte under `src/test/unit/responses/`, on a day whose challenge title does not give
+its slug (an apostrophe or a symbol). Unblocked when the capture is in `src/test/unit/responses/` and its record names it.
 
 ### [ ] P2-409 · README's Two Sum is a written snapshot: two examples in code blocks, where LeetCode's page states three in inline code `S`
 **Why:** Found by P2-62. The docstring and the runnable file of README's demo are built from `twoSumQuestion`
@@ -14964,6 +15246,9 @@ states three examples (`readme.test.ts` green); or the snapshot states the examp
 the readers of `twoSumQuestion` in the unit specs and in the suite read one by one, red first. The loop recommends the sentence now;
 the snapshot is a change of many specs', and whether it is made is a human's call.
 **Notes:** `src/test/unit/text/capturedInputs.test.ts` holds what the capture gives: three inputs between single quotes, three calls.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** add the sentence now, as the item recommends: README says by
+its Two Sum blocks that they show a written snapshot and that LeetCode's page states three examples; `readme.test.ts` stays green and
+`twoSumQuestion` is unchanged.
 
 ### [ ] P2-405 · `newFile.test.ts`: the teardown of the suite of `leetcode.workspaceFolder` closes the editors only after it checks the setting `S`
 **Why:** Found by the review of P2-65. In `src/test/suite/newFile.test.ts` the suite `the setting leetcode.workspaceFolder` (about line 668) has a
@@ -14981,6 +15266,9 @@ By the second review of P2-65 [read]: hooks that close, write and check already 
 `fetchAndInsert.test.ts` (about 903), and are to be read in `pickProblem.test.ts` (1475), `newFile.test.ts` (733), `problemLink.test.ts`
 (30) and `defaultMessages.test.ts` (75) — each a row of the table; `cacheTtlMinutes`'s and `requestTimeoutSeconds`'s
 (`extension.test.ts`, 494, 548) write and check without closing, and open no editor.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** that teardown closes the editors first, then writes and
+checks the setting, `rm(root)` in a `finally`; `suiteTeardown.test.ts` reads every spec file under `src/test/suite`, this suite in its table;
+`judged()` is not widened to the two suites that close without checking.
 
 ### [ ] P2-406 · `suiteTeardown.test.ts`: a close under a condition is read too loosely both ways — a `finally` as none, a `return` ahead as made `S`
 **Why:** Found by the second review of P2-65. Its `isConditional` marks all under a `try` — its `finally` included —, an `if`, a `while`, a
@@ -15014,7 +15302,7 @@ at column 0 of any file of the suite runs after each of the three, and a `suiteT
 or a `suiteTeardown(` at column 0 of one, naming the file; red under a mutant that adds one to a spec file, and not green on an empty listing.
 **Notes:** For lane features: P2-70b's review named it as a follow-up, left out of that item for its size.
 
-### [ ] P2-393 · `hints` null is read as "a LeetCode Premium problem" on one capture alone, and a hint's other HTML on none `S`
+### [!] P2-393 · `hints` null is read as "a LeetCode Premium problem" on one capture alone, and a hint's other HTML on none `S`
 **Why:** Found by the review of P2-73. `fetchHints` (`src/leetcodeCrawler.ts`) reports `hints` null as `paid-only`, "is a LeetCode Premium
 problem". The captures (`src/test/unit/responses/live-hints-*.json`, 2026-11-30) show null for one Premium-only problem (`meeting-rooms`)
 and `[]` for two free problems without hints: a free problem LeetCode answers with null would be called Premium. So would
@@ -15026,6 +15314,11 @@ This item says what they show. Null for a free problem: `fetchHints` reports it 
 on purpose. A hint with an image or a list: a spec on its capture, and a rule of `hintRows` for a placeholder too long for a row where
 a human says one is wanted.
 **Notes:** needs human — the captures, and the decision on a row too narrow for a placeholder.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** stays blocked until a human captures more answers of the
+hints query: the "Premium" reading of `hints: null` and what `hintRows` does with an image or a list change only on what those captures show.
+**Blocked:** a human captures the hints query byte for byte under `src/test/unit/responses/` for a recent, a contest, a SQL and a no-hints Premium
+problem, and any whose hints hold an image or a list; then decides whether a row too narrow for a placeholder is wanted. Unblocked when the capture
+is in `src/test/unit/responses/` and its record names it.
 
 ### [ ] P2-394 · Two Sum's hints as text are written out twice: in the unit spec of `fetchHints` and in the suite's of Show Hints `S`
 **Why:** Found by the review of P2-73; not urgent. `twoSumHintsAsText` (`src/test/unit/hints.test.ts`,

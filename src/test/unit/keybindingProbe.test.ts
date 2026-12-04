@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from 'child_process';
 import { createHash } from 'crypto';
 import { EventEmitter } from 'events';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'fs';
 import { createServer } from 'http';
 import { createRequire } from 'module';
 import { AddressInfo } from 'net';
@@ -117,6 +117,16 @@ interface Probe {
   registered(press: () => Promise<{ chord: boolean }>, options: { label: string; version: string; deadline?: number; interval?: number; by?: (key: { chord: boolean }) => boolean; whose?: string }): Promise<number>;
   bindingSource(lines: string[], pressed: string[]): string | null;
   builtInBinding(key: { chord: boolean; source: string | null }): boolean;
+  /** An expression of the page that reads what it holds as a wait of a quick input runs out (INFRA-222). */
+  PAGE_HELD: string;
+  /** The words for what PAGE_HELD read. */
+  pageHeld(answer: unknown): string;
+  /** Reads PAGE_HELD through `app.inPage`: pageHeld's words, or why the page could not be read. */
+  readPageHeld(app: { inPage(expression: string): Promise<unknown> }): Promise<string>;
+  /** The error of a palette whose first row is not `title`, read from the page. */
+  paletteRefusal(app: { inPage(expression: string): Promise<unknown> }, title: string): Promise<string>;
+  /** What Quick Open is typed to open one of the probe's files: its absolute path, as `app.pathOf` gives it (INFRA-223). */
+  quickOpenText(app: { pathOf(name: string): string }, name: string): string;
   builtInsRegistered(app: unknown, options: { version: string; deadline?: number; interval?: number; wait?: number }): Promise<{ presses: number; source: string | null }>;
   /** The key VS Code binds to notebook.cell.joinBelow under notebookEditorFocused on `platform`. */
   notebookKey(platform: string): string[];
@@ -191,19 +201,32 @@ interface Probe {
   contributedChords(): { command: string; keys: string[][]; when?: string }[];
   /** Presses the chords' distinct first `keys` in the state `context` — each through `press` —, each in the state reached for it alone
    * and, where the state has an `undo`, undone after it: what `press` reported of each key, by its label. `judge` is called with each
-   * key's label and report as soon as its key was read, before the next key is pressed (INFRA-76). */
+   * key's label and report as soon as its key was read, before the next key is pressed (INFRA-76). A report carries `missed` — why each
+   * attempt before the last did not get there — and `activated` — what VS Code's log of the extension host says of each attempt that
+   * missed, the last included where it did (INFRA-142). */
   reachAndPress<R extends { label: string }>(
     app: unknown,
     context: ProbeState,
     keys: string[][],
     press: (key: string[]) => Promise<R>,
-    judge?: (label: string, first: R & { attempts: number; missed: string[] }) => void,
+    judge?: (label: string, first: R & { attempts: number; missed: string[]; activated: string[] }) => void,
     notThere?: (first: R) => string,
-  ): Promise<Map<string, R & { attempts: number; missed: string[] }>>;
+  ): Promise<Map<string, R & { attempts: number; missed: string[]; activated: string[] }>>;
   /** How often a key is pressed in a state reached anew when the probe did not get there (INFRA-111). */
   REACH_ATTEMPTS: number;
-  /** What a check's detail adds of a key pressed at more than one attempt. */
-  attemptsSaid(first: { attempts?: number; missed?: string[] }): string;
+  /** What a check's detail adds of a key pressed at more than one attempt: why each attempt before the last did not get there
+   * (INFRA-111), and what VS Code's log of the extension host says was activated in each of them (INFRA-142). */
+  attemptsSaid(first: { attempts?: number; missed?: string[]; activated?: string[] }): string;
+  /** The lines of VS Code's log of the extension host that name an activation from the moment `since` to the moment `until` — in
+   * milliseconds —, each as the log writes it from the extension's id on, oldest first. */
+  activatedIn(text: string, since: number, until: number): string[];
+  /** VS Code's log of the extension host in the `profile` of an instance the probe started: the file named exthost.log under its logs
+   * folder, the newest by its modification time where there is more than one; undefined where the profile holds none; a file gone before
+   * it is compared throws — `activationsSince` catches that. */
+  extensionHostLog(profile: string): string | undefined;
+  /** What `activatedIn` reads of that log from `since` to `until` — now, where `until` is not given —, in words for a check's detail: the
+   * activations, that there are none, or that the log is not there or cannot be read. Throws nothing: a reading is no verdict. */
+  activationsSince(profile: string, since: number, until?: number): string;
   /** Whether a key `resolve` reported was pressed while the context was there, and what says so. */
   seenIn(
     context: { leftThrough?: string; leftTo?: string; atIs?: string; proves?: string },
@@ -224,6 +247,10 @@ interface Probe {
 const root = join(__dirname, '..', '..', '..');
 const script = join(root, 'scripts', 'test', 'keybinding.test.js');
 const probe = createRequire(join(__dirname, 'keybindingProbe.test.ts'))(script) as Probe;
+// What a stand-in's page answers to PAGE_HELD, and the words the probe says of it (INFRA-222): a window without the desktop's focus,
+// covered, with the file's name typed and two rows listed that are not the file's.
+const HELD = { focused: false, visibility: 'hidden', input: 'probe', rows: ['probe.txt', 'probe.js'] };
+const HELD_SAID = 'the page as it fired: document.hasFocus() false, visibilityState hidden, the input "probe", the first rows listed "probe.txt", "probe.js"';
 
 /** Runs `body` on a fresh folder under the system's temporary folder, which is gone afterwards. */
 async function withTempDir(body: (dir: string) => void | Promise<void>): Promise<void> {
@@ -588,6 +615,76 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     expect(probe.startedIn(suggest, { ...key, leftBy: hidden, chordEnd: { chord: false, command: null } }).detail).not.toContain('the Escape before');
   });
 
+  it('the errors of a quick input that did not list the row — the palette\'s, Quick Open\'s of probe.md, the notebook\'s and the Problems view\'s — say what the page held as they fired: the focus, the visibility, the input, the first rows; a page that cannot answer is said so (INFRA-222)', async () => {
+    // The expression itself, on a fake document: rows in the list's order by data-index, not the elements', three at most, their text
+    // with its runs of whitespace made one space; the input's value; none where there is no input.
+    const row = (index: number | null, text: string, label: string | null = null) => ({
+      getAttribute: (name: string) => (name === 'data-index' ? (index === null ? null : String(index)) : name === 'aria-label' ? label : null),
+      textContent: text,
+    });
+    const documentOf = (rows: object[], input: { value: string } | null, focused = true, visibility = 'visible') => ({
+      hasFocus: () => focused,
+      visibilityState: visibility,
+      querySelectorAll: (selector: string) => (selector === '.quick-input-widget .monaco-list-row' ? rows : []),
+      querySelector: (selector: string) => (selector.includes('quick-input-box input') ? input : null),
+    });
+    const evaluated = (document: object) => new Function('document', `return ${probe.PAGE_HELD};`)(document);
+    expect(evaluated(documentOf([row(2, 'c'), row(0, ' probe.txt\n  probe '), row(3, 'd'), row(1, 'b')], { value: 'probe.md' })))
+      .toEqual({ focused: true, visibility: 'visible', input: 'probe.md', rows: ['probe.txt probe', 'b', 'c'] });
+    expect(evaluated(documentOf([], null, false, 'hidden'))).toEqual({ focused: false, visibility: 'hidden', input: null, rows: [] });
+    // A row's aria-label before its text, which runs the label and the rest together; a row without data-index last, after one with.
+    expect(evaluated(documentOf([row(null, 'x'), row(1, 'probe.txtrecently opened', 'probe.txt, recently opened'), row(0, 'a')], null)).rows)
+      .toEqual(['a', 'probe.txt, recently opened', 'x']);
+    // The words: each row cut at 60 characters; no input and no row said as none; an answer of another shape given as it came.
+    expect(probe.pageHeld(HELD)).toBe(HELD_SAID);
+    const long = 'x'.repeat(61);
+    expect(probe.pageHeld({ focused: true, visibility: 'visible', input: null, rows: [long] }))
+      .toBe(`the page as it fired: document.hasFocus() true, visibilityState visible, the input none, the first rows listed "${'x'.repeat(60)}…"`);
+    expect(probe.pageHeld({ focused: true, visibility: 'visible', input: '', rows: [] }))
+      .toBe('the page as it fired: document.hasFocus() true, visibilityState visible, the input "", the first rows listed none');
+    expect(probe.pageHeld(undefined)).toBe('the page as it fired answered no state of its own: undefined');
+    expect(probe.pageHeld({ focused: true })).toBe('the page as it fired answered no state of its own: {"focused":true}');
+    // A page that cannot answer: said, and not thrown over the error it is said with.
+    const gone = { inPage: async () => { throw new Error('the window stopped answering'); } };
+    expect(await probe.readPageHeld(gone)).toBe('the page as it fired could not be read: the window stopped answering');
+    // The palette's error: the row and the text typed, as before, then the page; with a page that cannot answer, both said so.
+    const palette = { inPage: async (expression: string) => (expression === probe.PAGE_HELD ? HELD : ['File: Revert File', '>']) };
+    expect(await probe.paletteRefusal(palette, 'Notifications: Clear All Notifications')).toBe(
+      `the Command Palette lists "File: Revert File" first for the text ">", not "Notifications: Clear All Notifications": its Enter would have run another command — ${HELD_SAID}`,
+    );
+    expect(await probe.paletteRefusal(gone, 'Notifications: Clear All Notifications')).toBe(
+      'the Command Palette lists "unread" first for the text "unread", not "Notifications: Clear All Notifications": its Enter would have run another command — the page as it fired could not be read: the window stopped answering',
+    );
+    // Each error reads the page before its Escape, which closes what it reads; and a page that cannot answer leaves the error as it is.
+    const steps: string[] = [];
+    const standIn = (held: () => Promise<unknown>) => ({
+      press: async (parts: string[]) => { steps.push(parts.join('+')); },
+      text: async () => {},
+      pathOf: (name: string) => `/w/${name}`, // the absolute path quickOpenText types (INFRA-223)
+      inPage: async (expression: string) => {
+        if (expression === probe.PAGE_HELD) {
+          steps.push('read the page');
+          return held();
+        }
+        return !expression.includes('monaco-list-row');
+      },
+    });
+    await expect(probe.builtInsRegistered(standIn(async () => HELD), { version: '1.149.0', wait: 50 })).rejects.toThrow(
+      `Quick Open did not list probe.md first within 50 ms: VS Code 1.149.0 cannot open it, where the probe sees the keybindings of its built-in extensions registered — ${HELD_SAID}`,
+    );
+    expect(steps.slice(-2)).toEqual(['read the page', 'escape']);
+    steps.length = 0;
+    await expect(probe.builtInsRegistered(standIn(gone.inPage), { version: '1.149.0', wait: 50 })).rejects.toThrow(
+      'registered — the page as it fired could not be read: the window stopped answering',
+    );
+    steps.length = 0;
+    expect(await probe.CONTEXTS[4].reach(standIn(async () => HELD), 50)).toEqual({ proof: null, tried: [`Quick Open did not list probe.ipynb first — ${HELD_SAID}`] });
+    expect(steps.slice(-2)).toEqual(['read the page', 'escape']);
+    // The palette of the probe's app throws paletteRefusal's error, read before its Escape: from the probe's text, the app being launch's.
+    const text = readFileSync(script, 'utf8');
+    expect(text.match(/const refusal = await paletteRefusal\(app, title\);\n\s*await app\.press\(\['escape'\]\);\n\s*throw new Error\(refusal\);/g)).toHaveLength(1);
+  });
+
   it('registered: with the extension the first check waits, within a deadline, until a chord\'s first key starts a chord — a late registration passes, one that never comes is a start not ready (INFRA-29)', async () => {
     // The extension's keybindings come in at the third press: three presses, two pauses between them.
     const outcomes = [false, false, true, true];
@@ -633,6 +730,7 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     const app = {
       press: vi.fn(async (parts: string[]) => { steps.push(`press ${parts.join('+')}`); if (parts.join('+') === 'enter') active = 'probe.md'; }),
       text: vi.fn(async (text: string) => { steps.push(`text ${text}`); }),
+      pathOf: (name: string) => `/w/${name}`, // the absolute path quickOpenText types (INFRA-223)
       inPage: vi.fn(async (expression: string) => (expression.includes('aria-label') ? expression.includes(JSON.stringify(active)) : true)),
       resolve: vi.fn(async (parts: string[], options: { focus?: string }) => {
         steps.push(`resolve ${parts.join('+')} in ${active}`);
@@ -644,7 +742,7 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     const key = process.platform === 'darwin' ? 'cmd+k' : 'ctrl+k';
     const open = process.platform === 'darwin' ? 'cmd+p' : 'ctrl+p';
     expect(await probe.builtInsRegistered(app, { version: '1.74.0', interval: 10 })).toEqual({ presses: 3, source: 'built-in extension vscode.markdown-language-features' });
-    expect(steps).toEqual([`press ${open}`, 'text probe.md', 'press enter', ...Array(3).fill(`resolve ${key} in probe.md`), 'View: Revert and Close Editor']);
+    expect(steps).toEqual([`press ${open}`, 'text /w/probe.md', 'press enter', ...Array(3).fill(`resolve ${key} in probe.md`), 'View: Revert and Close Editor']);
     // Never: the start is not ready, an error that names the built-in extensions.
     sources.push(...Array(100).fill('built-in'));
     await expect(probe.builtInsRegistered(app, { version: '1.148.0', deadline: 100, interval: 10 })).rejects.toThrow(
@@ -652,9 +750,9 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     );
     // A Quick Open that does not list the file is an error that says so; Escape closes it.
     steps.length = 0;
-    const unlisted = { ...app, inPage: vi.fn(async (expression: string) => !expression.includes('monaco-list-row')) };
+    const unlisted = { ...app, inPage: vi.fn(async (expression: string) => (expression === probe.PAGE_HELD ? HELD : !expression.includes('monaco-list-row'))) };
     await expect(probe.builtInsRegistered(unlisted, { version: '1.74.0', wait: 50 })).rejects.toThrow('Quick Open did not list probe.md first within 50 ms');
-    expect(steps).toEqual([`press ${open}`, 'text probe.md', 'press escape']);
+    expect(steps).toEqual([`press ${open}`, 'text /w/probe.md', 'press escape']);
     // A Quick Open that does not open, and a file that does not become the active tab, are errors naming the wait too.
     const unopened = { ...app, inPage: vi.fn(async () => false) };
     await expect(probe.builtInsRegistered(unopened, { version: '1.74.0', wait: 50 })).rejects.toThrow('Quick Open did not open within 50 ms: VS Code 1.74.0 cannot open probe.md');
@@ -679,8 +777,8 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
       await vi.advanceTimersByTimeAsync(29_000);
       expect(settled).toBe('');
       await vi.advanceTimersByTimeAsync(2_000);
-      expect(settled).toBe('Quick Open did not list probe.md first within 30000 ms: VS Code 1.149.0 cannot open it, where the probe sees the keybindings of its built-in extensions registered');
-      expect(steps).toEqual([`press ${open}`, 'text probe.md', 'press escape']);
+      expect(settled).toBe(`Quick Open did not list probe.md first within 30000 ms: VS Code 1.149.0 cannot open it, where the probe sees the keybindings of its built-in extensions registered — ${HELD_SAID}`);
+      expect(steps).toEqual([`press ${open}`, 'text /w/probe.md', 'press escape']);
     } finally {
       vi.useRealTimers();
     }
@@ -697,6 +795,22 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     expect(text).not.toMatch(/sleep\(3000\)/);
     // `resolve` reports the source of each key it read, from the key's own lines as it reads the rest.
     expect(text.match(/source: bindingSource\(read\.slice\(before\), parts, \{ soft: terminal \}\)/g)).toHaveLength(1);
+  });
+
+  it('Quick Open is typed the absolute path of the file it opens — its folder as the disk names it —, which it resolves as a path, not the name, which VS Code\'s file search must find: probe.md, the notebook and probe.js alike (INFRA-223)', () => {
+    // By the name, the file search listed no row of probe.md in 30 s in every run of CI's `windows` job since INFRA-112 (run 47246964922,
+    // VS Code 1.149.0: the page focused and shown, the first row "probe.txt, recently opened") and in one of four on macOS (INFRA-222).
+    expect(probe.quickOpenText({ pathOf: (name) => `/w/${name}` }, 'probe.md')).toBe('/w/probe.md');
+    const text = readFileSync(script, 'utf8');
+    // Each of the three reaches types that, and none the name alone; the stand-ins of their specs read `text /w/<file>`.
+    for (const file of ['MARKDOWN', 'NOTEBOOK', 'PROBLEM_FILE']) {
+      expect(text.match(new RegExp(`await app\\.text\\(quickOpenText\\(app, ${file}\\)\\);`, 'g'))).toHaveLength(1);
+      expect(text).not.toMatch(new RegExp(`app\\.text\\(${file}\\)`));
+    }
+    // The instance's path is its files' folder as the disk names it: links followed, and on Windows an 8.3 short name (RUNNER~1) written
+    // out long, which `realpathSync.native` is for [inferred: libuv's realpath on Windows; not read, not run on Windows].
+    expect(text.match(/const realWork = fs\.realpathSync\.native\(work\);/g)).toHaveLength(1);
+    expect(text.match(/pathOf: \(name\) => path\.join\(realWork, name\),/g)).toHaveLength(1);
   });
 
   it('the notebook: opened by Quick Open, proven by the key VS Code binds under notebookEditorFocused, the key pressed in its list of cells — command mode, said by the page and by Escape —, and left as it was (INFRA-26, INFRA-68b)', async () => {
@@ -737,7 +851,9 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
         done,
         press: async (parts: string[]) => { done.push(parts.join('+')); },
         text: async (text: string) => { done.push(`text ${text}`); },
-        inPage: async (expression: string) => (expression.includes('quick-input-widget .monaco-list-row.focused') ? page.listed ?? true
+        pathOf: (name: string) => `/w/${name}`, // the absolute path quickOpenText types (INFRA-223)
+        inPage: async (expression: string) => (expression === probe.PAGE_HELD ? HELD
+          : expression.includes('quick-input-widget .monaco-list-row.focused') ? page.listed ?? true
           : expression.includes('.notebookOverlay') ? page.focused ?? true
             : page.open ?? true),
         resolve: async (parts: string[], options: { focus?: string; stay?: boolean }) => {
@@ -750,11 +866,11 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     const keyOf = probe.notebookKey(process.platform).join('+');
     const ok = app({});
     expect(await notebook.reach(ok)).toEqual({ proof: `${keyOf} ran notebook.cell.joinBelow, when: notebookEditorFocused`, tried: ['notebook.cell.joinBelow'] });
-    expect(ok.done).toEqual([quickOpen, 'text probe.ipynb', 'enter', `resolve ${keyOf} stay in the list`]);
+    expect(ok.done).toEqual([quickOpen, 'text /w/probe.ipynb', 'enter', `resolve ${keyOf} stay in the list`]);
     // Each step that does not come is said, and no key is pressed after it.
     const unlisted = app({ listed: false });
-    expect(await notebook.reach(unlisted, 50)).toEqual({ proof: null, tried: ['Quick Open did not list probe.ipynb first'] });
-    expect(unlisted.done).toEqual([quickOpen, 'text probe.ipynb', 'escape']);
+    expect(await notebook.reach(unlisted, 50)).toEqual({ proof: null, tried: [`Quick Open did not list probe.ipynb first — ${HELD_SAID}`] });
+    expect(unlisted.done).toEqual([quickOpen, 'text /w/probe.ipynb', 'escape']);
     expect(await notebook.reach(app({ open: false }), 50)).toEqual({ proof: null, tried: ['Quick Open did not open'] });
     // A text editor of the notebook's JSON: the key is VS Code's join of lines, or nothing — no proof.
     expect(await notebook.reach(app({}, { command: null, when: null }))).toEqual({ proof: null, tried: ['nothing'] });
@@ -810,6 +926,7 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
           }
         },
         text: async (typed: string) => { done.push(`text ${typed}`); },
+        pathOf: (name: string) => `/w/${name}`, // the absolute path quickOpenText types (INFRA-223)
         inPage: async (expression: string) => (expression.startsWith('!(') ? read('closed')
           : expression.includes('quick-input-widget .monaco-list-row.focused') ? true
             : expression.includes('.notebookOverlay') ? true
@@ -831,7 +948,7 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     // Quick Open shown as it opens: typed into, as the reach of the row above goes on — no Escape.
     const shown = standIn();
     expect(await notebook.reach(shown, 50)).toEqual({ proof: `${keyOf} ran notebook.cell.joinBelow, when: notebookEditorFocused`, tried: ['notebook.cell.joinBelow'] });
-    expect(shown.done.slice(0, 3)).toEqual([quickOpen, 'read open', 'text probe.ipynb']);
+    expect(shown.done.slice(0, 3)).toEqual([quickOpen, 'read open', 'text /w/probe.ipynb']);
     expect(shown.done).not.toContain('escape');
     // Quick Open up from the key and not shown within the wait — nor after it, by a page that does not render it —: the wait runs out, an
     // Escape follows, which takes it down though the page never said it was up, and the page is read closed after it: once, where it says
@@ -906,7 +1023,9 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
         done,
         press: async (parts: string[]) => { done.push(parts.join('+')); },
         text: async (text: string) => { done.push(`text ${text}`); },
-        inPage: async (expression: string) => (expression.includes('quick-input-widget .monaco-list-row.focused') ? page.listed ?? true
+        pathOf: (name: string) => `/w/${name}`, // the absolute path quickOpenText types (INFRA-223)
+        inPage: async (expression: string) => (expression === probe.PAGE_HELD ? HELD
+          : expression.includes('quick-input-widget .monaco-list-row.focused') ? page.listed ?? true
           : expression.includes('.notebookOverlay') ? true
             : page.open ?? true),
         resolve: async (parts: string[], options: { focus?: string; stay?: boolean }) => {
@@ -919,12 +1038,12 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     const keyOf = probe.notebookKey(process.platform).join('+');
     const ok = app({});
     expect(await edit.reach(ok)).toEqual({ proof: 'enter ran notebook.cell.edit, when: notebookCellListFocused && !inputFocus', tried: ['notebook.cell.joinBelow', 'notebook.cell.edit'] });
-    expect(ok.done).toEqual([quickOpen, 'text probe.ipynb', 'enter', `resolve ${keyOf} stay in the list`, 'resolve enter stay in the list']);
+    expect(ok.done).toEqual([quickOpen, 'text /w/probe.ipynb', 'enter', `resolve ${keyOf} stay in the list`, 'resolve enter stay in the list']);
     // The notebook not opened, or not listed first by Quick Open: said as the reach of command mode says it, and Enter is not pressed.
     const unopened = app({ open: false });
     expect(await edit.reach(unopened, 50)).toEqual({ proof: null, tried: ['Quick Open did not open'] });
     expect(unopened.done).not.toContain('resolve enter');
-    expect(await edit.reach(app({ listed: false }), 50)).toEqual({ proof: null, tried: ['Quick Open did not list probe.ipynb first'] });
+    expect(await edit.reach(app({ listed: false }), 50)).toEqual({ proof: null, tried: [`Quick Open did not list probe.ipynb first — ${HELD_SAID}`] });
     // The key that proves command mode proved nothing: no proof, and Enter is not pressed on a state that may be no notebook.
     const unproven = app({}, { join: { command: null, when: null } });
     expect(await edit.reach(unproven)).toEqual({ proof: null, tried: ['nothing'] });
@@ -1081,7 +1200,8 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
       'View: Open Next Editor', 'key alt+cmd+j', 'View: Open Previous Editor',
       'View: Open Next Editor', 'key alt+cmd+u', 'View: Open Previous Editor',
     ]);
-    expect([...firsts]).toEqual([['alt+cmd+j', { label: 'alt+cmd+j', attempts: 1, missed: [] }], ['alt+cmd+u', { label: 'alt+cmd+u', attempts: 1, missed: [] }]]);
+    // `activated`: what VS Code's log of the extension host says of each attempt before the last (INFRA-142) — nothing for a key pressed at the first.
+    expect([...firsts]).toEqual([['alt+cmd+j', { label: 'alt+cmd+j', attempts: 1, missed: [], activated: [] }], ['alt+cmd+u', { label: 'alt+cmd+u', attempts: 1, missed: [], activated: [] }]]);
     // A state the key's own Escape leaves is reached again for the next key, and nothing is undone: reached once for both, the second was
     // pressed in an editor whose widget the first key's Escape had closed.
     calls.length = 0;
@@ -1132,6 +1252,9 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     expect(judged).toEqual(['alt+cmd+j at 2']);
     expect(firsts.get('alt+cmd+j')?.attempts).toBe(2);
     expect(firsts.get('alt+cmd+j')?.missed).toEqual([gone]);
+    // That app reads no log of the extension host: one empty entry per miss, of which the detail says nothing (INFRA-142).
+    expect(firsts.get('alt+cmd+j')?.activated).toEqual(['']);
+    expect(probe.attemptsSaid(firsts.get('alt+cmd+j') ?? {})).toBe('; got there at attempt 2 of 3, after attempt 1 — the probe did not get there: Escape is bound to nothing (INFRA-111)');
     // Never there: three attempts, then judged on the last, which fails its check as a state not reached.
     calls.length = 0;
     expect(probe.REACH_ATTEMPTS).toBe(3);
@@ -1139,6 +1262,8 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     expect(calls.filter((call) => call.startsWith('key'))).toHaveLength(3);
     expect(never.get('alt+cmd+j')?.attempts).toBe(3);
     expect(never.get('alt+cmd+j')?.missed).toEqual([gone, gone]);
+    // One entry per attempt that missed — the last too, where it missed as well; `missed` names the attempts before the last alone.
+    expect(never.get('alt+cmd+j')?.activated).toEqual(['', '', '']);
     // Without `notThere`, one attempt, as before.
     calls.length = 0;
     await probe.reachAndPress(app, python, [['alt', 'cmd', 'j']], async (key: string[]) => { calls.push(`key ${key.join('+')}`); return { label: key.join('+') }; });
@@ -1152,6 +1277,172 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     const text = readFileSync(script, 'utf8');
     expect(text.match(/\}, \(first\) => \(seenIn\(context, first\)\.there \? '' : seenIn\(context, first\)\.said\)\);/g)).toHaveLength(2);
     expect(text.match(/attemptsSaid\(first\)/g)).toHaveLength(2);
+  });
+
+  /** A moment as VS Code stamps a line of its logs — the clock's local time, to a millisecond: "2026-12-03 23:33:10.533". */
+  const stamped = (at: number) => {
+    const date = new Date(at);
+    const two = (n: number) => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())} ${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}.${String(date.getMilliseconds()).padStart(3, '0')}`;
+  };
+
+  /**
+   * The start of a log of the extension host as 1.149.0 wrote it on 2026-12-03 [executed, macOS arm64: a throwaway in the probe printed it
+   * at the instance's close; 1.74.0 stamps and words its lines the same, the eager extensions in another order]: each line as [milliseconds
+   * past `ten`, the line without its stamp].
+   */
+  const exthostLog = () => {
+    const ten = new Date(2026, 11, 3, 23, 33, 10, 0).getTime();
+    const lines: [number, string][] = [
+      [488, '[info] Extension host with pid 43034 started'],
+      [533, "[info] ExtensionService#_doActivateExtension vscode.github-authentication, startup: false, activationEvent: 'onAuthenticationRequest:github'"],
+      [549, "[info] ExtensionService#_doActivateExtension vscode.git-base, startup: false, activationEvent: '*', root cause: vscode.git"],
+      [627, '[info] Eager extensions activated'],
+      [18_975, "[info] ExtensionService#_doActivateExtension vscode.ipynb, startup: false, activationEvent: 'onNotebookSerializer:jupyter-notebook'"],
+      [29_495, "[info] ExtensionService#_doActivateExtension vscode.typescript-language-features, startup: false, activationEvent: 'onLanguage:javascript'"],
+    ];
+    return {
+      ten,
+      text: `${lines.map(([after, line]) => `${stamped(ten + after)} ${line}`).join('\n')}\n`,
+    };
+  };
+
+  it('activatedIn: the lines of the extension host\'s log that name an activation from `since` to `until`, each as the log writes it from the extension\'s id on — a line stamped before that time or after it, and any other line, is left out (INFRA-142)', () => {
+    const { text, ten } = exthostLog();
+    const github = "vscode.github-authentication, startup: false, activationEvent: 'onAuthenticationRequest:github'";
+    const gitBase = "vscode.git-base, startup: false, activationEvent: '*', root cause: vscode.git";
+    expect(probe.activatedIn(text, ten + 533, ten + 549)).toEqual([github, gitBase]);
+    // A window further in the run: the two that activated later, and neither of the eager ones before it.
+    expect(probe.activatedIn(text, ten + 1000, ten + 30_000)).toEqual([
+      "vscode.ipynb, startup: false, activationEvent: 'onNotebookSerializer:jupyter-notebook'",
+      "vscode.typescript-language-features, startup: false, activationEvent: 'onLanguage:javascript'",
+    ]);
+    expect(probe.activatedIn(text, ten + 30_000, ten + 60_000)).toEqual([]);
+    expect(probe.activatedIn('', 0, Date.now())).toEqual([]);
+    // A line ended by a carriage return too, where a log is so written — neither version was read writing one.
+    expect(probe.activatedIn(text.replace(/\n/g, '\r\n'), ten + 533, ten + 549)).toEqual([github, gitBase]);
+  });
+
+  it('extensionHostLog: the file named exthost.log under the profile\'s logs folder — logs/<session>/window1/exthost/exthost.log on 1.149.0 and on 1.74.0 —, the newest session\'s where there are two; none where the profile holds none', async () => {
+    await withTempDir((profile) => {
+      expect(probe.extensionHostLog(profile)).toBeUndefined();
+      const older = join(profile, 'logs', '20261203T233309', 'window1', 'exthost', 'exthost.log');
+      mkdirSync(dirname(older), { recursive: true });
+      writeFileSync(older, '');
+      utimesSync(older, new Date('2026-12-03T16:33:45Z'), new Date('2026-12-03T16:33:45Z'));
+      expect(probe.extensionHostLog(profile)).toBe(older);
+      // A window that started again writes a session of its own: the newest is the one to read.
+      const newer = join(profile, 'logs', '20261203T233346', 'window1', 'exthost', 'exthost.log');
+      mkdirSync(dirname(newer), { recursive: true });
+      writeFileSync(newer, '');
+      utimesSync(newer, new Date('2026-12-03T16:34:37Z'), new Date('2026-12-03T16:34:37Z'));
+      expect(probe.extensionHostLog(profile)).toBe(newer);
+      // The logs the extensions keep in folders of their own under the extension host's are not it.
+      const own = join(profile, 'logs', '20261203T233346', 'window1', 'exthost', 'vscode.git', 'Git.log');
+      mkdirSync(dirname(own), { recursive: true });
+      writeFileSync(own, '');
+      rmSync(newer);
+      expect(probe.extensionHostLog(profile)).toBe(older);
+    });
+  });
+
+  it('activationsSince: in words for a check\'s detail — what the log names from `since` to `until`, that it names nothing, and where the profile holds no log that it is not read; never an error (INFRA-142)', async () => {
+    await withTempDir((profile) => {
+      expect(probe.activationsSince(profile, 0)).toBe(`VS Code's log of the extension host is not under ${join(profile, 'logs')}: what activated in that attempt is not read`);
+      const { text, ten } = exthostLog();
+      const file = join(profile, 'logs', '20261203T233309', 'window1', 'exthost', 'exthost.log');
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, text);
+      expect(probe.activationsSince(profile, ten + 533, ten + 549)).toBe(
+        `VS Code's log of the extension host says these activated in that attempt: vscode.github-authentication, startup: false, activationEvent: 'onAuthenticationRequest:github'; vscode.git-base, startup: false, activationEvent: '*', root cause: vscode.git`,
+      );
+      const none = "VS Code's log of the extension host says nothing activated in that attempt";
+      expect(probe.activationsSince(profile, ten + 30_000, ten + 60_000)).toBe(none);
+      // `until` is now where it is not given.
+      expect(probe.activationsSince(profile, ten + 533)).toBe(
+        `VS Code's log of the extension host says these activated in that attempt: vscode.github-authentication, startup: false, activationEvent: 'onAuthenticationRequest:github'; vscode.git-base, startup: false, activationEvent: '*', root cause: vscode.git; vscode.ipynb, startup: false, activationEvent: 'onNotebookSerializer:jupyter-notebook'; vscode.typescript-language-features, startup: false, activationEvent: 'onLanguage:javascript'`,
+      );
+    });
+  });
+
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('activationsSince: a log that cannot be read is said so, in the error\'s words, and is no error', async () => {
+    await withTempDir((profile) => {
+      const file = join(profile, 'logs', '20261203T233309', 'window1', 'exthost', 'exthost.log');
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, '');
+      chmodSync(file, 0o200); // to write, not to read
+      try {
+        expect(probe.activationsSince(profile, 0)).toMatch(/^VS Code's log of the extension host could not be read \(EACCES: permission denied, .+\): what activated in that attempt is not read$/);
+      } finally {
+        chmodSync(file, 0o600);
+      }
+    });
+  });
+
+  it('reachAndPress: after each attempt that did not get there, and before the state is reached anew, VS Code\'s log of the extension host is read from the moment the attempt began — what it says is kept with the miss and said in the check\'s detail; an app that reads no such log says nothing of it (INFRA-142)', async () => {
+    vi.useFakeTimers();
+    try {
+      const calls: string[] = [];
+      const reached: number[] = []; // when each attempt's reach began, on a clock the spec moves on at every step
+      const state: ProbeState = {
+        is: 'a state of the spec\'s own',
+        reach: async () => { vi.advanceTimersByTime(10); reached.push(Date.now()); calls.push('reach'); },
+        undo: async () => { calls.push('undo'); },
+        focus: '.monaco-editor',
+      };
+      const marks: number[] = []; // the moments the reading was asked from
+      const app = {
+        activationsSince: vi.fn(async (since: number) => {
+          marks.push(since);
+          calls.push(`activations ${marks.length}`);
+          vi.advanceTimersByTime(10);
+          return `activated: reading ${marks.length}`;
+        }),
+      };
+      const there = [false, false, true];
+      const press = async (key: string[]) => {
+        calls.push(`key ${key.join('+')}`);
+        return { label: key.join('+'), there: there.shift() ?? true };
+      };
+      const details: string[] = [];
+      const firsts = await probe.reachAndPress(app, state, [['alt', 'cmd', 'j']], press, (label, first) => { details.push(`${label}${probe.attemptsSaid(first)}`); }, (first) => (first.there ? '' : ': gone'));
+      // Read once per miss, after the key and the undo, before the state is reached again; and not after the last attempt, which got there.
+      expect(calls).toEqual([
+        'reach', 'key alt+cmd+j', 'undo', 'activations 1',
+        'reach', 'key alt+cmd+j', 'undo', 'activations 2',
+        'reach', 'key alt+cmd+j', 'undo',
+      ]);
+      expect(firsts.get('alt+cmd+j')?.activated).toEqual(['activated: reading 1', 'activated: reading 2']);
+      expect(details).toEqual([
+        'alt+cmd+j; got there at attempt 3 of 3, after attempt 1: gone; attempt 2: gone (INFRA-111); attempt 1: activated: reading 1; attempt 2: activated: reading 2 (INFRA-142)',
+      ]);
+      // Each reading begins before the reach of its attempt, and after the attempt before: T, T+20 against reaches at T+10, T+30 and T+50.
+      expect(marks).toHaveLength(2);
+      expect(reached).toHaveLength(3);
+      expect(marks[1] - marks[0]).toBe(20);
+      expect(reached[1] - reached[0]).toBe(20);
+      expect(reached[2] - reached[0]).toBe(40);
+      expect(marks[0]).toBeLessThan(reached[0]);
+      expect(reached[0]).toBeLessThan(marks[1]);
+      expect(marks[1]).toBeLessThan(reached[1]);
+      // An entry that is empty — as the INFRA-111 row's `app` keeps, reading no such log — says nothing.
+      expect(probe.attemptsSaid({ attempts: 3, missed: [': gone', ': gone'], activated: ['', ''] })).toBe('; got there at attempt 3 of 3, after attempt 1: gone; attempt 2: gone (INFRA-111)');
+      // Never there: read after the last attempt too, which missed as well — three entries, where `missed` names the two before the last.
+      calls.length = 0;
+      marks.length = 0;
+      details.length = 0;
+      there.push(false, false, false);
+      const never = await probe.reachAndPress(app, state, [['alt', 'cmd', 'j']], press, (label, first) => { details.push(`${label}${probe.attemptsSaid(first)}`); }, (first) => (first.there ? '' : ': gone'));
+      expect(calls.filter((call) => call.startsWith('activations'))).toEqual(['activations 1', 'activations 2', 'activations 3']);
+      expect(never.get('alt+cmd+j')?.activated).toEqual(['activated: reading 1', 'activated: reading 2', 'activated: reading 3']);
+      expect(details).toEqual([
+        'alt+cmd+j; got there at attempt 3 of 3, after attempt 1: gone; attempt 2: gone (INFRA-111); attempt 1: activated: reading 1; attempt 2: activated: reading 2; attempt 3: activated: reading 3 (INFRA-142)',
+      ]);
+      // `launch` gives the app the reading of its instance's own profile.
+      expect(readFileSync(script, 'utf8')).toContain("activationsSince: (since) => activationsSince(path.join(tmp, 'user'), since),");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('reachAndPress: each key is judged as soon as it was read — a press that throws on the second key has had the first judged already, and both passes judge through it (INFRA-76)', async () => {
@@ -1705,8 +1996,10 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
         runCommand: async (title: string) => { done.push(title); },
         press: async (parts: string[]) => { done.push(parts.join('+')); },
         text: async (typed: string) => { done.push(`text ${typed}`); },
+        pathOf: (name: string) => `/w/${name}`, // the absolute path quickOpenText types (INFRA-223)
         focus: async (expression: string) => { done.push(`focus ${expression === problems.focus ? 'the list' : 'elsewhere'}`); },
-        inPage: async (expression: string) => (expression.includes('Expression expected') ? read('the problem', answer.problem)
+        inPage: async (expression: string) => (expression === probe.PAGE_HELD ? (done.push('read the page held'), HELD)
+          : expression.includes('Expression expected') ? read('the problem', answer.problem)
           : expression.includes('.monaco-list-row.focused') ? read('the row Quick Open lists first', answer.listed)
             : expression.includes('aria-label') ? read('the active tab', answer.tab)
               : read('quick input open', answer.quickInput)),
@@ -1715,17 +2008,17 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     const quickOpen = process.platform === 'darwin' ? 'cmd+p' : 'ctrl+p';
     const ok = standIn({});
     await problems.reach(ok);
-    expect(ok.done).toEqual(['Problems: Focus on Problems View', quickOpen, 'read quick input open', 'text probe.js', 'read the row Quick Open lists first', 'enter', 'read the active tab', 'read the problem', 'focus the list', 'down']);
+    expect(ok.done).toEqual(['Problems: Focus on Problems View', quickOpen, 'read quick input open', 'text /w/probe.js', 'read the row Quick Open lists first', 'enter', 'read the active tab', 'read the problem', 'focus the list', 'down']);
     // A step that does not come is an error saying how long was waited — the problem is the TypeScript server's, which starts when the
     // file opens —, and nothing after it is pressed: Enter on a row that is not the file's would open another file, and `down` in a list
     // with no row to focus would leave Escape bound to nothing, a check failed for a state "not got to".
     const notOpened = standIn({ quickInput: false });
     await expect(problems.reach(notOpened, 300)).rejects.toThrow('Quick Open did not open within 300 ms: probe.js, which gives the Problems view a problem, cannot be opened');
     expect(notOpened.done.filter((step) => step === 'read quick input open').length).toBeGreaterThan(1);
-    expect(notOpened.done).not.toContain('text probe.js');
+    expect(notOpened.done.filter((step) => step.startsWith('text '))).toEqual([]);
     const unlisted = standIn({ listed: false });
-    await expect(problems.reach(unlisted, 300)).rejects.toThrow("Quick Open did not list probe.js first within 300 ms: its Enter would open another file, and the Problems view no problem of the probe's");
-    expect(unlisted.done[unlisted.done.length - 1]).toBe('escape');
+    await expect(problems.reach(unlisted, 300)).rejects.toThrow(`Quick Open did not list probe.js first within 300 ms: its Enter would open another file, and the Problems view no problem of the probe's — ${HELD_SAID}`);
+    expect(unlisted.done.slice(-2)).toEqual(['read the page held', 'escape']);
     expect(unlisted.done).not.toContain('enter');
     const notActive = standIn({ tab: false });
     await expect(problems.reach(notActive, 300)).rejects.toThrow('probe.js did not become the active tab within 300 ms after Enter in Quick Open');

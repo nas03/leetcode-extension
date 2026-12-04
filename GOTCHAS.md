@@ -272,7 +272,23 @@ written before that day — is this list.
   TypeScript 5.9.3's emit to ES2022: the step under an `if`, an `await` before it — await, step, await, the step's microtask, edit —, and
   the same in a `finally`, in a head's condition or incrementor and of an `await using` block or loop before the step; the edit before the
   microtask with the `await` in the initializer or the iterable, or after the edit; the step a statement of the body — await, step, await,
-  the first step's microtask, step, edit, the second's]. A source that does not parse is refused since
+  the first step's microtask, step, edit, the second's]. Since P2-438 that rule holds for what the `continue` passes on its way too: where
+  the loop it goes on with calls the step again so, a waiting loop it goes on with or leaves, an `await using` of a scope it closes and a
+  `finally` it runs are not counted [executed 2026-12-03, Node v24.18.0, TypeScript 5.9.3's emit to ES2022: step, the wait, the first
+  step's microtask, step, edit, the second's — with the step under an `if` the next iteration skips: the wait, the microtask, edit]. Since
+  P2-437 it reads a later iteration with no `continue` too: a loop around the step whose iteration may not call the edit after it — the
+  edit after the loop, or in it outside the run of blocks, and of a `switch`'s clauses falling through, that holds the step, or past a
+  `break` between that leaves what holds the edit — has what it may evaluate
+  before the edit counted, by the same rules, a wait after the edit there among it save one that follows the edit surely; and a head's
+  `await` read as the loop ends, the edit after it, is counted though the step is called again, for it comes after the step called last
+  [executed 2026-12-03, Node v24.18.0, TypeScript 5.9.3's emit to ES2022: the edit after the loop, an `await` before the step under an `if`
+  — settle, step, settle, the step's microtask, edit —; the two under branches, an `await` after the `if` — step, after, the microtask,
+  edit, after —; a `for`'s condition, the step a statement — more, step, more, the first's microtask, step, more, the second's, edit]. Three
+  shapes it over-counts so, kept by a human's decision as false positives that make it stricter and pinned as KNOWN QUIRK rows (BACKLOG
+  P2-453) [executed 2026-12-04, Node v24.18.0, the same emit]: a `break` right after the step, the edit after the loop — more, step, edit,
+  the microtask: the head not evaluated again —; the step a statement of a labeled block in the body — settle, step, settle, the first's
+  microtask, step, edit —; a `break` right after the step of the loop around both calls — settle, step, the microtask, no edit at all. A
+  source that does not parse is refused since
   P2-372: the parser still gives nodes of such a source, and [executed 2026-12-03, TypeScript 5.9.3] a brace too many and a keyword misplaced
   were each read as `{ awaited: [] }` before. The reading names the parser's first diagnostic by its line and its message —
   `parseDiagnostics`, which a `SourceFile` has at run time and its public type does not say, read through one cast in
@@ -802,6 +818,27 @@ written before that day — is this list.
   palette after a reach that did not get there: in the probe's flow that palette is what meets a leftover first. Since that item the notebook's
   reach presses an Escape after a wait that ran out and waits for the page to read closed (`reachNotebook`); one that comes up later than that
   read is left to the same palette. Not pressed with the extension; not measured on Linux or Windows, nor with a covered window.
+- VS Code's log of the extension host names each extension as it activates, at the level VS Code starts with [executed 2026-12-03, macOS
+  arm64, VS Code 1.149.0 and 1.74.0; a throwaway in the keybinding probe since removed, which listed a profile's logs and their lines of
+  activation at each instance's close]: the file is `<profile>/logs/<session>/window1/exthost/exthost.log` on both, and a line is
+  "2026-12-03 23:33:28.975 [info] ExtensionService#_doActivateExtension vscode.ipynb, startup: false, activationEvent:
+  'onNotebookSerializer:jupyter-notebook'" — the machine's clock in its own zone, the level, and from the id on what the probe keeps —; an
+  extension activated as another's dependency ends ", root cause: <id>". Under the extension host's folder the extensions keep logs of their
+  own (`vscode.git/Git.log`, …), and the workbench's own is `window1/renderer.log`; a session's folder is named by the moment it began,
+  `20261203T233309`, and the newest session's file is the one read, by its modification time — a window reloaded in the middle of a run would
+  write a session of its own, and a miss across that reload would be read from the newer one alone; not come up, the probe reloading no window.
+  What activated while the probe ran, in each of the four instances read: the eager ones within two seconds of the
+  extension host's start; `vscode.ipynb` once, when the notebook was first opened (`onNotebookSerializer:jupyter-notebook`) — not again for
+  the edit mode's state after it —; `vscode.typescript-language-features` when `probe.js` opened for the Problems view
+  (`onLanguage:javascript`); on 1.149.0 alone `vscode.terminal-suggest` (`onTerminalShellIntegration:*`) at the terminal's step. [executed
+  2026-12-04, macOS arm64, 1.74.0 and 1.149.0, a throwaway forcing one miss in the notebook's command mode] the line was in the file by the
+  miss, which is read a second after the key at the soonest: both passes of each run named `vscode.ipynb` in that attempt. So since INFRA-142
+  a key the probe pressed again says, for each attempt that missed, what that log names as activated in it (`activationsSince`, read by
+  `reachAndPress` from the attempt's start once the miss is known); where the profile holds no log, or it cannot be read, the line says that
+  and no verdict is touched. One natural line came in the session's runs — on 1.74.0, with the extension, in the suggest-widget state — and
+  the part of it that names the activations was lost to the filter of that run (`cut -c1-600`): read a run's "got there at attempt" lines
+  whole (BACKLOG INFRA-221). Not read: Windows — whether its lines end by a carriage return; the reading tolerates one —, Linux, a log at
+  another level, and what a provider of the workbench's own does, which no extension's activation logs.
 - A listener a unit spec puts on `process` for `unhandledRejection` silences vitest's own report of a rejection nothing handles, for as long
   as it is on [executed 2026-12-03, macOS arm64, Node v24.18.0, vitest 5.1.2; two throwaway specs since removed from
   `src/test/unit/pickProblem.test.ts`, the clock of the fake timers]: with no listener of the spec's, a promise rejected in a spec was no red
@@ -820,3 +857,11 @@ written before that day — is this list.
   spec printed nothing in the run's output [executed, the first throwaway: two calls of it in a passing spec, under
   `npm test -- <file> -t <title>`, about eight lines of output and neither of them; the cause not read] — a fact comes out of a spec through a
   failing `expect`.
+- Quick Open typed a file's absolute path lists that file at once, where typed its name it waits on VS Code's file search [executed
+  2026-12-04, macOS arm64, VS Code 1.149.0 and 1.74.0, the keybinding probe with a throwaway since removed; BACKLOG INFRA-223]: by the path,
+  `probe.md`, `probe.ipynb` and `probe.js` were each the focused row at the first or second read after the text, 6 to 104 ms on, the row
+  `<name> <the folder's real path>, file results` — the folder named whole —, in a window the desktop did not show too. By the name, the search
+  listed no row of `probe.md` in 30 s in every run of CI's `windows` job since INFRA-112 (run 47246964922, 1.149.0, the page focused and
+  shown: the first row `probe.txt, recently opened`) and in one of four runs on macOS (INFRA-222). Whether VS Code asks its search for a path
+  was not read, nor what Windows lists for one: the probe types the folder as `fs.realpathSync.native` names it — links followed, and an 8.3 short name written out on Windows, inferred
+  and not read — where the window opened the folder as spelled (on macOS `/var` against `/private/var`, and the reaches passed so).

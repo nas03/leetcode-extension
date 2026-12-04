@@ -322,6 +322,17 @@ async function connect(url, deadline = DEADLINE) {
 const FOCUS_EDITOR = `document.querySelector('.monaco-editor .native-edit-context, .monaco-editor textarea.inputarea')?.focus()`;
 const CHORD_MESSAGE = `document.body.innerText.includes('Waiting for second key of chord')`; // the status bar
 const QUICK_INPUT_OPEN = `[...document.querySelectorAll('.quick-input-widget')].some((w) => w.getBoundingClientRect().height > 0)`;
+/**
+ * What the probe types into Quick Open to open one of its files: the file's absolute path, `app.pathOf(name)`, which Quick Open resolves
+ * as a path, where the name alone is looked for by VS Code's file search (INFRA-223). By the name, the file search gave no row of the file
+ * in 30 s in every run of CI's `windows` job since INFRA-112 — run 47246964922 (1.149.0): the page focused and shown, the input
+ * "probe.md", the first row "probe.txt, recently opened" — and in one of four runs on macOS (INFRA-222, a hidden window). [executed
+ * 2026-12-04, macOS arm64, 1.149.0 and 1.74.0, a throwaway since removed] By the path each of the three files was the focused row at the
+ * first or second read of the page after the text, 6 to 104 ms on, its row "probe.md <the folder's real path>, file results" — the folder
+ * named whole, where the search's row of INFRA-222 was "probe.md, file results" —; whether VS Code asks its file search for it then was
+ * not read. Not run on Windows.
+ */
+const quickOpenText = (app, name) => app.pathOf(name);
 // The title of the row the Command Palette's Enter would run — its focused row —, and the text typed into the palette. Both as
 // VS Code 1.74.0 and 1.148.0 render them [executed 2026-11-30, macOS]; what the row says besides the title is its description.
 const PALETTE_ROW = `document.querySelector('.quick-input-widget .monaco-list-row.focused .label-name')?.textContent`;
@@ -330,6 +341,54 @@ const PALETTE_INPUT_ELEMENT = '.quick-input-widget .quick-input-box input, .quic
 const PALETTE_INPUT = `document.querySelector(${JSON.stringify(PALETTE_INPUT_ELEMENT)})?.value`;
 /** An expression of the page, true while the row the palette's Enter would run is titled `title`: the command the probe means, no other. */
 const paletteLists = (title) => `(${PALETTE_ROW}) === ${JSON.stringify(title)}`;
+// How many rows of a quick input PAGE_HELD reads, and how much of each row's text it keeps.
+const HELD_ROWS = 3;
+const HELD_ROW_TEXT = 60;
+// What the page holds as a wait of a quick input runs out (INFRA-222): whether the window has the desktop's focus and is shown — which a
+// covered or unfocused window may not be, and which no error said before —, the input's text, and the first rows listed, in the list's
+// own order (`data-index`; VS Code places its rows absolutely, so the order of the elements is not that; a row without one goes last).
+// A row is read by its `aria-label` — its label and what follows it, comma-separated —, where its text runs them together
+// ("probe.txtrecently opened" on 1.149.0 [executed 2026-12-04, macOS arm64]); by its text where it has none.
+const PAGE_HELD = `(() => {
+  const at = (row) => { const index = Number(row.getAttribute('data-index') ?? NaN); return Number.isNaN(index) ? Infinity : index; };
+  const rows = [...document.querySelectorAll('.quick-input-widget .monaco-list-row')]
+    .sort((a, b) => at(a) - at(b))
+    .slice(0, ${HELD_ROWS}).map((row) => (row.getAttribute('aria-label') || row.textContent || '').replace(/\\s+/g, ' ').trim());
+  return { focused: document.hasFocus(), visibility: document.visibilityState, input: document.querySelector(${JSON.stringify(PALETTE_INPUT_ELEMENT)})?.value ?? null, rows };
+})()`;
+/** The words for what PAGE_HELD read — `answer` — said after an error: each row cut to HELD_ROW_TEXT characters; an answer of another shape is given as it came. */
+function pageHeld(answer) {
+  if (!answer || typeof answer !== 'object' || !Array.isArray(answer.rows)) {
+    return `the page as it fired answered no state of its own: ${JSON.stringify(answer)}`;
+  }
+  const cut = (text) => (text.length > HELD_ROW_TEXT ? `${text.slice(0, HELD_ROW_TEXT)}…` : text);
+  const rows = answer.rows.length ? answer.rows.map((row) => JSON.stringify(cut(String(row)))).join(', ') : 'none';
+  const input = typeof answer.input === 'string' ? JSON.stringify(answer.input) : 'none';
+  return `the page as it fired: document.hasFocus() ${answer.focused}, visibilityState ${answer.visibility}, the input ${input}, the first rows listed ${rows}`;
+}
+/**
+ * The error of a palette whose first row is not `title`, read from the page through `app.inPage` before its Escape: the row and the text
+ * typed, as before INFRA-222, then what readPageHeld says of the page — the first row's title read alone is the "nothing" of a list with
+ * no row titled, which the rows listed tell apart.
+ */
+async function paletteRefusal(app, title) {
+  let row = 'unread';
+  let typed = 'unread';
+  try {
+    [row, typed] = await app.inPage(`[${PALETTE_ROW} ?? 'nothing', ${PALETTE_INPUT}]`);
+  } catch {
+    // said by readPageHeld, which reads the same page
+  }
+  return `the Command Palette lists "${row}" first for the text "${typed}", not "${title}": its Enter would have run another command — ${await readPageHeld(app)}`;
+}
+/** Reads PAGE_HELD through `app.inPage` and gives pageHeld's words; a page that cannot answer is said so, never thrown over the error this is said with. */
+async function readPageHeld(app) {
+  try {
+    return pageHeld(await app.inPage(PAGE_HELD));
+  } catch (error) {
+    return `the page as it fired could not be read: ${error?.message ?? error}`;
+  }
+}
 // An editor is open in the editor area: the instance opens one file and nothing else. Read from the editor groups — not from
 // the page's code editors, which VS Code 1.148.0 keeps in its panels with no file open, and which show no line of an open
 // file while the window is hidden (covered, on a desktop) [executed 2026-11-30, 1.148.0].
@@ -539,7 +598,7 @@ const notebookKey = (platform) => (platform === 'darwin' ? ['ctrl', 'alt', 'j'] 
 const joinedBelow = (key) => key?.command === 'notebook.cell.joinBelow' && namesKey(key.when, 'notebookEditorFocused');
 
 /**
- * Opens NOTEBOOK by Quick Open and gives { proof, tried } as reachFocusedSuggestion does. Opened from the command line with the window,
+ * Opens NOTEBOOK by Quick Open, typed its absolute path (quickOpenText, INFRA-223), and gives { proof, tried } as reachFocusedSuggestion does. Opened from the command line with the window,
  * a notebook came up as JSON in a text editor [executed 2026-12-01, macOS, 1.74.0 and 1.148.0; the notebook editor's contributions are
  * not there yet then]; through Quick Open it came up in the notebook editor with its list of cells focused. The state is proved by
  * notebookKey, which then ran `notebook.cell.joinBelow, when: notebookEditorFocused` on both versions — and joined the two cells, which
@@ -571,10 +630,11 @@ async function reachNotebook(app, wait = 5000) {
     await waitFor(() => app.inPage(`!(${QUICK_INPUT_OPEN})`), wait);
     return { proof: null, tried: ['Quick Open did not open'] };
   }
-  await app.text(NOTEBOOK);
+  await app.text(quickOpenText(app, NOTEBOOK));
   if (!(await waitFor(() => app.inPage(`!!document.querySelector('.quick-input-widget .monaco-list-row.focused')?.textContent.includes(${JSON.stringify(NOTEBOOK)})`), wait))) {
+    const held = await readPageHeld(app); // before the Escape, which closes what it reads (INFRA-222)
     await app.press(['escape']);
-    return { proof: null, tried: [`Quick Open did not list ${NOTEBOOK} first`] };
+    return { proof: null, tried: [`Quick Open did not list ${NOTEBOOK} first — ${held}`] };
   }
   await app.press(['enter']);
   if (!(await waitFor(() => app.inPage(FOCUS_IS_INSIDE('.notebookOverlay')), 10_000))) {
@@ -751,7 +811,7 @@ const PROBLEM_LISTED = `[...document.querySelectorAll('.markers-panel .monaco-li
  * (VIEWS). Each wait that runs out — `timeout` ms at most — is an error saying so, as a terminal's is: what the state is held by here is
  * the problem, which is the TypeScript server's — it starts when the file opens. [executed 2026-12-03, macOS, VS Code 1.74.0 and 1.149.0] The
  * view is focused first, while nothing is wrong in the folder: with no problem listed, "Problems: Focus on Problems View" leaves the focus
- * outside the list — on the view's message (1.74.0), on the workbench's own container (1.149.0). Quick Open then opens the file, and the view
+ * outside the list — on the view's message (1.74.0), on the workbench's own container (1.149.0). Quick Open then opens the file — by its path, quickOpenText —, and the view
  * lists its problem about half a second later. The list takes the focus from the page — on 1.74.0 the file's editor had it —, and `down` gives
  * the file's row the focus, the list's first (read: `monaco-list-row focused selected`, its text `probe.js` and the count; the problem's row
  * follows it):
@@ -767,11 +827,12 @@ async function reachProblems(app, timeout = DEADLINE) {
   if (!(await waitFor(() => app.inPage(QUICK_INPUT_OPEN), timeout))) {
     throw new Error(`Quick Open did not open within ${timeout} ms: ${PROBLEM_FILE}, which gives the Problems view a problem, cannot be opened`);
   }
-  await app.text(PROBLEM_FILE);
+  await app.text(quickOpenText(app, PROBLEM_FILE));
   const listedFirst = `!!document.querySelector('.quick-input-widget .monaco-list-row.focused')?.textContent.includes(${JSON.stringify(PROBLEM_FILE)})`;
   if (!(await waitFor(() => app.inPage(listedFirst), timeout))) {
+    const held = await readPageHeld(app);
     await app.press(['escape']);
-    throw new Error(`Quick Open did not list ${PROBLEM_FILE} first within ${timeout} ms: its Enter would open another file, and the Problems view no problem of the probe's`);
+    throw new Error(`Quick Open did not list ${PROBLEM_FILE} first within ${timeout} ms: its Enter would open another file, and the Problems view no problem of the probe's — ${held}`);
   }
   await app.press(['enter']);
   if (!(await waitFor(() => app.inPage(ACTIVE_TAB(PROBLEM_FILE)), timeout))) {
@@ -936,7 +997,9 @@ async function reachAndPress(app, context, keys, press, judge, notThere = () => 
     const label = key.join('+');
     let first;
     const missed = []; // why each attempt before the last did not get there: said in the check's detail (attemptsSaid)
+    const activated = []; // what VS Code's log of the extension host says was activated in each attempt that missed, the last too where it missed (INFRA-142)
     for (let attempts = 1; attempts <= REACH_ATTEMPTS; attempts++) {
+      const began = Date.now(); // where the extension host's log is read from, should this attempt miss (INFRA-142)
       const reached = await context.reach(app); // what proved the state, for a context that proves itself (seenIn)
       // A list state closes every toast before its key (`clear`, CLEAR_TOASTS): with one up, the Escape read for the state hides it instead.
       if (context.clear) {
@@ -951,7 +1014,10 @@ async function reachAndPress(app, context, keys, press, judge, notThere = () => 
         break;
       }
       missed.push(why);
+      // Read once the miss is known, before the state is reached anew; an `app` that reads no such log keeps an empty entry.
+      activated.push(app.activationsSince ? await app.activationsSince(began) : '');
     }
+    first = { ...first, activated };
     firsts.set(label, first);
     if (judge) {
       judge(label, first);
@@ -974,10 +1040,84 @@ async function reachAndPress(app, context, keys, press, judge, notThere = () => 
  */
 const REACH_ATTEMPTS = 3;
 
-/** What a check's detail adds of a key reachAndPress pressed at more than one attempt: none for the first. */
-const attemptsSaid = ({ attempts, missed = [] }) => (attempts > 1
+/**
+ * What a check's detail adds of a key reachAndPress pressed at more than one attempt: why each attempt before the last did not get there
+ * (INFRA-111), then what VS Code's log of the extension host says was activated in each attempt that missed — the last included, where it
+ * did — (INFRA-142); none for the first, nor of an entry that is empty — an `app` that reads no such log.
+ */
+const attemptsSaid = ({ attempts, missed = [], activated = [] }) => (attempts > 1
   ? `; got there at attempt ${attempts} of ${REACH_ATTEMPTS}, after ${missed.map((why, index) => `attempt ${index + 1}${why}`).join('; ')} (INFRA-111)`
+    + saidActivations(activated)
   : '');
+
+/** The part of a detail that says what the extension host's log names in each attempt that missed: nothing where every entry is empty. */
+const saidActivations = (activated) => (activated.some(Boolean)
+  ? `${activated.map((said, index) => (said ? `; attempt ${index + 1}: ${said}` : '')).join('')} (INFRA-142)`
+  : '');
+
+/**
+ * What VS Code's log of the extension host says was activated from the moment `since` to the moment `until` — in milliseconds, as
+ * `Date.now()` reads them —, each activation as the log writes it from the extension's id on, oldest first. A retry's line said which
+ * attempts missed and why the state was gone, not what came meanwhile: an extension that registers a provider late re-runs the suggest
+ * list under the probe [read 2026-12-02, 1.74.0's bundle], and which one is what this names (INFRA-142).
+ *
+ * [executed 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0] The log is `<profile>/logs/<session>/window1/exthost/exthost.log` on both,
+ * and it holds these lines at the level VS Code starts with: "2026-12-03 23:33:28.975 [info] ExtensionService#_doActivateExtension
+ * vscode.ipynb, startup: false, activationEvent: 'onNotebookSerializer:jupyter-notebook'" — the time is the machine's clock, in its own
+ * zone. An extension activated as another's dependency ends ", root cause: <id>". [executed 2026-12-04, macOS arm64, both versions, a
+ * throwaway forcing one miss in the notebook's command mode] the line of an activation was in the file by the miss, which is read a second
+ * after the key at the soonest.
+ */
+const ACTIVATED = /^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}) \[\w+\] ExtensionService#_doActivateExtension (.+)\r?$/;
+
+function activatedIn(text, since, until) {
+  return text.split('\n').flatMap((line) => {
+    const found = ACTIVATED.exec(line);
+    if (!found) {
+      return [];
+    }
+    const at = new Date(found[1].replace(' ', 'T')).getTime(); // as the log writes it: the clock's local time
+    return at >= since && at <= until ? [found[2]] : [];
+  });
+}
+
+/**
+ * VS Code's log of the extension host in the `profile` of an instance the probe started: the file named exthost.log under its logs folder,
+ * the newest by its modification time where a window started again and wrote a session of its own; undefined where the profile holds none.
+ * A file gone before it is compared, or a link whose target is, throws here — `activationsSince`, its one caller, says so and ends nothing.
+ */
+function extensionHostLog(profile) {
+  const walk = (dir) => {
+    try {
+      return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? walk(path.join(dir, entry.name)) : [path.join(dir, entry.name)]));
+    } catch {
+      return []; // no folder there: the profile's logs are made while the instance starts
+    }
+  };
+  const newest = (a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs;
+  return walk(path.join(profile, 'logs')).filter((file) => path.basename(file) === 'exthost.log').sort(newest)[0];
+}
+
+/**
+ * What the extension host's log in `profile` says was activated from `since` to `until` — now, where `until` is not given —, in words
+ * for a check's detail (INFRA-142): the activations, that there are none, or that the log is not there or cannot be read. It throws
+ * nothing: what a retry's line says of it is no verdict.
+ */
+function activationsSince(profile, since, until = Date.now()) {
+  const notRead = 'what activated in that attempt is not read';
+  try {
+    const file = extensionHostLog(profile);
+    if (!file) {
+      return `VS Code's log of the extension host is not under ${path.join(profile, 'logs')}: ${notRead}`;
+    }
+    const named = activatedIn(fs.readFileSync(file, 'utf8'), since, until);
+    return named.length
+      ? `VS Code's log of the extension host says these activated in that attempt: ${named.join('; ')}`
+      : "VS Code's log of the extension host says nothing activated in that attempt";
+  } catch (error) {
+    return `VS Code's log of the extension host could not be read (${error.message}): ${notRead}`;
+  }
+}
 
 /** Whether a `when` clause has the context key `key` as itself: not negated with `!`, nor as part of a longer name. */
 const namesKey = (when, key) => new RegExp(`(?<![\\w!])${key}(?!\\w)`).test(when ?? '');
@@ -1479,12 +1619,13 @@ const builtInBinding = (key) => !!key?.chord && /^built-in extension \S/.test(ke
  * [executed 2026-12-02, macOS; on 1.148.0 git's binding there]. This proves markdown's bindings registered; that every built-in extension's
  * are with them rests on VS Code handing the keybindings extension point all scanned extensions at once [inferred, not read]. On both
  * versions the proof came at the first press [executed 2026-12-02, macOS]: no longer wait has been seen. The chord is ended by `resolve`'s Escape: completing it
- * would open a preview. The file is opened by Quick Open, as the notebook is (reachNotebook), and closed after: the probe's own file is
+ * would open a preview. The file is opened by Quick Open, typed its absolute path as the notebook is (quickOpenText), and closed after: the probe's own file is
  * active again for the checks — by "View: Revert and Close Editor", which the palette lists first for its title, where for "View: Close
  * Editor" it listed "View: Close All Editor Groups" [executed 2026-12-02, macOS, 1.148.0]; the file is never changed. Until INFRA-112 the instance slept 3 s instead. `wait` is each step's wait for the page, the probe's deadline unless
  * another is given (INFRA-214): this is the first Quick Open of its instance, and with 5 s the probe ended on Windows in CI at
  * "did not list probe.md first", before any check (run 47114214272, VS Code 1.149.0) — a first search of the folder on a cold
- * runner taking longer is the likely cause, not proven. A wait that the page meets at once costs nothing more; reachProblems
+ * runner taking longer was the guess; with 30 s it ended there all the same (INFRA-222), the name typed and no row of the file
+ * search listed, and since INFRA-223 the path is typed (quickOpenText). A wait that the page meets at once costs nothing more; reachProblems
  * waits so too. reachNotebook keeps its 5 s: reachAndPress tries it three times, and the notebook was reached so on Windows
  * (run 46778249713, VS Code 1.148.0) as the first Quick Open of the instance with the extension.
  */
@@ -1493,10 +1634,11 @@ async function builtInsRegistered(app, { version, deadline = REGISTER_DEADLINE, 
   if (!(await waitFor(() => app.inPage(QUICK_INPUT_OPEN), wait))) {
     throw new Error(`Quick Open did not open within ${wait} ms: VS Code ${version} cannot open ${MARKDOWN}, where the probe sees the keybindings of its built-in extensions registered`);
   }
-  await app.text(MARKDOWN);
+  await app.text(quickOpenText(app, MARKDOWN));
   if (!(await waitFor(() => app.inPage(`!!document.querySelector('.quick-input-widget .monaco-list-row.focused')?.textContent.includes(${JSON.stringify(MARKDOWN)})`), wait))) {
+    const held = await readPageHeld(app);
     await app.press(['escape']);
-    throw new Error(`Quick Open did not list ${MARKDOWN} first within ${wait} ms: VS Code ${version} cannot open it, where the probe sees the keybindings of its built-in extensions registered`);
+    throw new Error(`Quick Open did not list ${MARKDOWN} first within ${wait} ms: VS Code ${version} cannot open it, where the probe sees the keybindings of its built-in extensions registered — ${held}`);
   }
   await app.press(['enter']);
   if (!(await waitFor(() => app.inPage(ACTIVE_TAB(MARKDOWN)), wait))) {
@@ -1535,6 +1677,10 @@ async function launch(executable, version, extension, { contexts = false, env = 
   // folder in its window, which gives the Explorer a file tree to focus (VIEWS).
   const work = path.join(tmp, 'work');
   fs.mkdirSync(work);
+  // The folder as the disk names it — links followed (`/var` to `/private/var` on macOS), and on Windows an 8.3 short name (`RUNNER~1`)
+  // written out long, inferred from libuv's realpath and not read —, for the paths typed into Quick Open (quickOpenText, INFRA-223). The
+  // window opens the folder as `work` spells it: on macOS the two spellings differ and every reach passed so [executed 2026-12-04].
+  const realWork = fs.realpathSync.native(work);
   const file = path.join(work, 'probe.txt');
   fs.writeFileSync(file, '\nalpha alpha alpha\nbeta beta\n');
   // What CONTEXTS and VIEWS need in the instance that presses in them: a file of another language, a snippet of the profile's
@@ -1649,6 +1795,8 @@ async function launch(executable, version, extension, { contexts = false, env = 
     /** Runs `expression` in the page and gives its value: for what it changes there (CLEAR_ALERTS), or to read one fact of the page. */
     inPage: (expression) => evaluate(expression),
     text: (text) => cdp.send('Input.insertText', { text }),
+    /** The absolute path of `name`, one of the probe's files: what Quick Open is typed (quickOpenText, INFRA-223). */
+    pathOf: (name) => path.join(realWork, name),
     /**
      * Opens the Command Palette, types `title` and presses Enter on the row it lists first: so only once that row is titled
      * `title`. The list filters once the text is in — within about 30 ms [executed 2026-11-30, macOS, 1.74.0 and 1.148.0] — and
@@ -1660,9 +1808,9 @@ async function launch(executable, version, extension, { contexts = false, env = 
       if (!(await waitFor(() => evaluate(QUICK_INPUT_OPEN)))) throw new Error('VS Code did not open the Command Palette (F1)');
       await cdp.send('Input.insertText', { text: title });
       if (!(await waitFor(() => evaluate(paletteLists(title))))) {
-        const [row, typed] = await evaluate(`[${PALETTE_ROW} ?? 'nothing', ${PALETTE_INPUT}]`);
+        const refusal = await paletteRefusal(app, title);
         await app.press(['escape']);
-        throw new Error(`the Command Palette lists "${row}" first for the text "${typed}", not "${title}": its Enter would have run another command`);
+        throw new Error(refusal);
       }
       await app.press(['enter']);
     },
@@ -1758,6 +1906,8 @@ async function launch(executable, version, extension, { contexts = false, env = 
       const stray = strayKeys(read.slice(before), [parts, ['escape']], { soft: terminal });
       return { label, ...logged, source: bindingSource(read.slice(before), parts, { soft: terminal }), ...seen, leftBy, chordEnd, stray, end: read.length };
     },
+    /** What VS Code's log of the extension host in this instance's profile says was activated from the moment `since` (ms) to now (INFRA-142). */
+    activationsSince: (since) => activationsSince(path.join(tmp, 'user'), since),
     close: instance.close,
     /** Whether an editor is open in the editor area again (EDITOR_OPEN). */
     editorOpen: () => evaluate(EDITOR_OPEN),
@@ -2076,5 +2226,5 @@ if (require.main === module) {
     process.exit(1);
   });
 } else {
-  module.exports = { waitFor, connect, loggedKey, dispatchedKey, resolution, unresolvedKey, outcome, inTerminal, reread, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, reachAndPress, REACH_ATTEMPTS, attemptsSaid, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, downloadHelper, libraryOptions, focusedSuggestion, reachFocusedSuggestion, registered, bindingSource, builtInBinding, builtInsRegistered, strayKeys, notReadyDetail, notSeenDetail, verdict, summary, notebookKey, joinedBelow, reachNotebook, reachNotebookEdit, PROBLEM_FILE, PROBLEM_SOURCE, outsideEditors, applyingIn, leftOut, contributedChords, launch, endRun, endWhenOutputFails };
+  module.exports = { waitFor, connect, quickOpenText, PAGE_HELD, pageHeld, readPageHeld, paletteRefusal, loggedKey, dispatchedKey, resolution, unresolvedKey, outcome, inTerminal, reread, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, reachAndPress, REACH_ATTEMPTS, attemptsSaid, activatedIn, extensionHostLog, activationsSince, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, downloadHelper, libraryOptions, focusedSuggestion, reachFocusedSuggestion, registered, bindingSource, builtInBinding, builtInsRegistered, strayKeys, notReadyDetail, notSeenDetail, verdict, summary, notebookKey, joinedBelow, reachNotebook, reachNotebookEdit, PROBLEM_FILE, PROBLEM_SOURCE, outsideEditors, applyingIn, leftOut, contributedChords, launch, endRun, endWhenOutputFails };
 }
