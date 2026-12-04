@@ -85,6 +85,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   the header it is a space**: U+2028 and U+2029, and a carriage return, would have left what follows them as code in a language that counts it a
   line break. A description's line now ends at each of them, each line under the prefix, and a field of the header keeps its line. A control
   character is dropped as a description's is, a NUL excepted. LeetCode sends none in a title or a topic (BACKLOG P2-68).
+- **A line break in the title, the difficulty, a topic or the URL no longer splits the header of a Python docstring or of a block comment**:
+  the four were written as LeetCode sent them in those comments, so a title holding a line feed or a carriage return took two lines of the
+  file, and a fetch of the problem again did not find the comments it had written — it put them in a second time. Each of the four keeps
+  its line there too, the lines it was split into trimmed and joined by a space, as in a language of line comments (the bullet above).
+  LeetCode has not been seen to send a line break in any of the four (BACKLOG P2-386).
 - **A NUL in the title, the difficulty, a topic or the URL is dropped, in the comments of every language**: the four are written as
   LeetCode sends them, and a Python file with one in its header was one Python refuses to read — `ValueError: source code string cannot
   contain null bytes` —, and its `URL:` line handed the address on with the NUL in it. A description's NUL is dropped already, in the
@@ -269,6 +274,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - Every test file that reads one of LeetCode's captured answers names in its header where each came from — the path under `handoff/repro/` for
   the investigation's of 2026-11-28, the day and the script for a human's —, and a unit spec, `src/test/unit/captureHeaders.test.ts`, is red on a
   file whose header names none. No change to the extension's behaviour (BACKLOG P2-398).
+- A test file's header could name one script — a wrong one — for every human's capture the file read, and stay green. The unit spec named above now
+  holds each capture a file reads by name to its own source: the script that made it, from a table in the spec with a row per capture, read from
+  BACKLOG's records (a capture new to the folder is red until its row is added from its record), or, for one of the investigation's read by a call, the
+  capture's own name. One header, which named its scripts as a range, names each capture's script now. No change to the extension's behaviour
+  (BACKLOG P2-436).
 - A spec file of the extension suite that `src/test/suite/index.ts` does not list was never loaded, and the run stayed green with nothing
   saying so. A unit spec now reads the entry as TypeScript and holds it to the folder each way — every spec file of `src/test/suite/` is
   listed under its own name, and every file listed is a spec file of the folder —, so `npm run check` is red on a line lost in a merge, on

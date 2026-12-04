@@ -205,7 +205,8 @@ src/text/python.ts      formatProblemContent (header — title, number, difficul
                         Python3's docstring, a block or a line comment (P1-1b) — in a line comment every text first takes the path of a description's (`plainIn`;
                         `lineBreaksOfPlainText`, `src/text/html.ts`): a line separator, a carriage return, ends a line and a control character but tab is dropped, a NUL
                         kept. The description's lines end there; a field of the header keeps its line, its lines joined by a space, and loses a NUL, in
-                        every kind of comment (`fieldIn`; P2-390), for the extension reads the header back by its layout. One path for every language of the
+                        every kind of comment (`fieldIn`; P2-390) — in a docstring and a block comment a line feed or a carriage return ends those lines, as each
+                        ends a line of the document (`documentLines`; P2-386), and a line separator stays —, for the extension reads the header back by its layout. One path for every language of the
                         line-comment kind, which holds as long as each counts no line break the
                         path leaves — their references unread (P2-68; P2-387 needs a human) —, starter code: left out when blank, its shebang kept on the first line, the line breaks at its end left out since P2-66: every file ends with one line break, a line of spaces at a starter's end staying; its line endings made LF since P2-374 — `\r\n`, and a `\r` alone, as `runnableStarter` makes a Python starter's —, the crawler handing the starter on as LeetCode wrote it), docstringUrl (the URL of the header a
                         document's docstring starts with; P1-10c; the examples commands' reader alone, a Python file's being a docstring), problemUrl (the same from the
@@ -437,9 +438,13 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   as the headers of `leetcodeCrawler.network.test.ts` and `languages.test.ts` name it; every batch after the first a script numbered higher — `capture2.mjs` ran
   that day too), and the record under the item that asked for it, in BACKLOG — a `Captured (human, …)` line; two read `Capture (human, …)` — names the day,
   the script and what the capture holds. Each capture's header names its source (P2-299): the path under `handoff/repro/`, or, for a human's, the day and the
-  script — or the BACKLOG item whose record names it. `src/test/unit/captureHeaders.test.ts` holds it (P2-398): every TypeScript file under `src/test`
-  that reads a capture — imports one, hands a reader its name, or calls the suite's `capturedCrawler` — is red where its header (its text up to its
-  first statement that is no import) names no script, `capture<n>.mjs`, for a `live-*.json` it reads, or no `handoff/repro/` for any other.
+  script — or the BACKLOG item whose record names it. `src/test/unit/captureHeaders.test.ts` holds it (P2-398, P2-436): every TypeScript file under
+  `src/test` that reads a capture — imports one, hands a reader its name, or calls the suite's `capturedCrawler` — is red where its header (its text up
+  to its first statement that is no import, that statement's own comments with it) names no script, `capture<n>.mjs`, for a `live-*.json` it reads — a BACKLOG
+  item named alone does not do —, or no `handoff/repro/` for any other; and where it reads a capture by name — a literal slug of `capturedCrawler` names
+  one —, red until the header names that capture's own source: the script that made it, from the spec's table `SCRIPT_OF` — a row per human's capture,
+  read from BACKLOG's records; a capture new to the folder is red until its row is added from its record —, or, for one of the investigation's that no
+  import names, the capture's own name.
   A body too large to copy is an inlined excerpt that names its source file.
 - `fetchProblem`, `fetchDailyProblem`, `fetchHints`, `fetchExamples`, `searchProblems`, `fetchProblemList` and `refreshProblemList` reject with a `LeetCodeError` and nothing else (P0-4b, P0-4c, P0-10b, P1-2, P0-10f, P1-10e, P1-11b),
   cache nothing from a failed request, and report an answer of an unexpected shape as `blocked`: a new
