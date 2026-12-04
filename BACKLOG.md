@@ -9326,7 +9326,7 @@ when that key does not arrive — or the record says why `state.focused` stands;
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
-### [ ] INFRA-222 · Two errors of the probe end a run early, and neither says whether the window had the focus and was shown `S`
+### [x] INFRA-222 · Two errors of the probe end a run early, and neither says whether the window had the focus and was shown `S`
 **Why:** [executed 2026-12-04, macOS arm64, 1.74.0 with `--floor`, eight runs of INFRA-141's session, the failing lines kept whole] Two ended
 a run early: `Error: the Command Palette lists "File: Revert File" first for the text ">", not "Notifications: Clear All Notifications":
 its Enter would have run another command` (run 2: in the pass with the extension, from one of the probe's runs of that command — a list
@@ -9341,6 +9341,41 @@ occurrence would be as unread as these were.
 occurrence is read whole here, or the record says why the page cannot be read then.
 **Notes:** A run ended so reads no FAIL line after it — INFRA-141's among them. An instance beside the probe brought neither about in the one
 run that had one (INFRA-141's eighth). The files are this lane's; not in `scripts/lanes.conf`'s infra line until the integrator lists it.
+**More:** CI run 47137188491 (`autonomy` @ 12bcacc, job `windows`, VS Code 1.149.0) ended the probe with `Error: Quick Open did not list
+probe.md first within 30000 ms: …` at `builtInsRegistered`, before any check, as run 47114214272 did with 5 s: on Windows a slow listing is
+not the cause, and every Windows run since INFRA-112 has ended there (read by the integrator; the user has no Windows machine).
+**Done:** this commit (2026-12-04) — `scripts/test/keybinding.test.js` reads what the page holds as a wait of a quick input runs out
+(`PAGE_HELD`, through the probe's `app.inPage`): `document.hasFocus()`, `document.visibilityState`, the input's value and the first three rows
+in the list's order (`data-index`, a row without one last), each by its `aria-label` — its text runs the label and the rest together — or its
+text, cut at 60 characters (`pageHeld`). Four errors say it after ` — `, each read before its Escape: the palette's (`paletteRefusal`, which
+`runFromPalette` throws), `builtInsRegistered`'s listing, `reachNotebook`'s listing (its `tried` line, edit mode's too) and `reachProblems`'s
+listing. A page that cannot answer is said so (`readPageHeld`: `the page as it fired could not be read: …`; the palette's row and text
+`unread`), never thrown over the error. A spec of `src/test/unit/keybindingProbe.test.ts` evaluates `PAGE_HELD` on a fake document and pins
+each message and the read before the Escape on stand-ins; the specs of INFRA-112, INFRA-26, INFRA-126 and INFRA-125 pin their messages whole
+with it. Twelve mutants each red: the read after the Escape (`builtInsRegistered`, `reachNotebook`), the page's words dropped from each of the
+four messages, `readPageHeld` rethrowing, no sort, no cut, the palette's Escape before its read; and after the review the aria-label dropped
+and a row without `data-index` sorted as `NaN`. `npm run check` exit 0 (3918 unit tests). [executed 2026-12-04, macOS arm64, the probe in a window the desktop did not show] 1.149.0:
+`all checks passed; 2 chord(s) not pressed to the end`, three runs of four. The fourth ended by itself at `builtInsRegistered` — a natural
+occurrence, read whole: `Error: Quick Open did not list probe.md first within 30000 ms: VS Code 1.149.0 cannot open it, where the probe sees
+the keybindings of its built-in extensions registered — the page as it fired: document.hasFocus() false, visibilityState hidden, the input
+"probe.md", the first rows listed "probe.txtrecently opened"` (before the aria-label): the name typed whole, and 30 s on Quick Open listed
+the recently opened file alone, no result of the file search. That run carried a throwaway line printing `readPageHeld` after a listing that
+succeeded — it never printed, and the error is the probe's own. With the same throwaway, in runs that passed: 1.74.0 `--floor` — focus true,
+visible, `"probe.mdfile results"` —, and 1.149.0 with the aria-label — focus true, hidden, `"probe.md, file results"`. So a hidden page lists
+the file in two runs and not in one: hidden is no cause alone. The palette's error came in no run. Review (loop-reviewer): approve, no
+must-fix; its should-fix taken — the record above, the aria-label, a row without `data-index` last —; its follow-up filed as INFRA-223.
+CLAUDE.md's probe row unchanged: it names none of these messages. Windows is CI's to read: INFRA-223.
+
+### [!] INFRA-223 · Quick Open lists no file result for probe.md in 30 s: read the page CI's `windows` job and a hidden window give `S`
+**Why:** INFRA-222's record: every Windows run since INFRA-112 ended at `builtInsRegistered`'s `Quick Open did not list probe.md first`, and
+on macOS one run of four on 1.149.0 did too, its page `document.hasFocus() false, visibilityState hidden`, the input `probe.md`, the first
+row the recently opened `probe.txt` alone — the file search gave nothing in 30 s. Two passing runs had a hidden page too. Whether the
+window's focus, its being hidden, or the search itself (the folder not yet indexed, a search service not started) is the cause is not read.
+**Done when:** the error's page line from CI's `windows` job is recorded here whole; and the probe either reaches the file — e.g. brings the
+page to the front again (`Page.bringToFront`), retypes the name, or waits for the file search otherwise — with a row of a spec for it and a
+Windows run that passes, or the record says why it cannot.
+**Blocked:** no Windows reading until a human pushes and reads the `windows` job's log — unblocked when one does.
+**Notes:** the line names the four facts since INFRA-222; a local filter keeps it whole with `cut -c1-2600`. The user has no Windows machine.
 
 ### [!] INFRA-221 · The first natural retry lines since INFRA-142 are to be read whole: what the extension host's log names in a miss `S`
 **Why:** INFRA-142 made the probe name, per attempt that missed, what VS Code's log of the extension host says was activated in it. In that
