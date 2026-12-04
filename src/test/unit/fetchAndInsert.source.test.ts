@@ -216,7 +216,9 @@ function parseDiagnosticsOf(source: ts.SourceFile): ts.DiagnosticWithLocation[] 
  * too, a loop around the step whose iteration may not call the edit after it — the edit after the loop, or in it outside the run of blocks,
  * and of a `switch`'s clauses falling through, that holds the step, or past a `break` between that leaves what holds the edit — has a later
  * iteration, or its end, come between the two: what it may evaluate there is counted by the same rules,
- * and a head read as the loop ends, the edit after it, whether or not the step is called again (BACKLOG P2-437). A source is not read that
+ * and a head read as the loop ends, the edit after it, whether or not the step is called again (BACKLOG P2-437). Over-counted so, by a
+ * human's decision, and pinned as KNOWN QUIRK rows (BACKLOG P2-453): a `break` right after the step, a step that is a statement of a
+ * labeled block — read as one that may be skipped —, and a `break` of the loop around both calls after the step. A source is not read that
  * does not hold one call of each, in one function and the step first: its reading says so, for a reading of nothing would be green and say nothing. Nor is one that does not parse (BACKLOG P2-372): the parser gives nodes
  * of a source it cannot read — [executed 2026-12-03, TypeScript 5.9.3] a seam in little with a brace too many and one with a keyword
  * misplaced were each read as `{ awaited: [] }`, the two calls found —, so the parser's first diagnostic is read before the calls, and the
@@ -941,6 +943,30 @@ const SEAMS: { name: string; source: string; reading: Reading }[] = [
     name: 'counts a `for (await using …;;)` around the edit with no condition that breaks before the edit: it may end, its resource given up, before the edit',
     source: loopingInLittle(PLAIN, ['if (first) { deps.beforeEdit?.(); }', 'for (await using held = open(); ;) {', '  if (first) { break; }', '  target.edit(builder);', '  break;', '}'], []),
     reading: { awaited: [{ line: 4, text: 'for (await using held = open(); ;) { if (first) { break; } target.edit(builder); break; }' }] },
+  },
+  // BACKLOG P2-453, decided by a human on 2026-12-04: neither read — three over-counts of a later iteration that "what may wait is counted"
+  // accepts, for a false positive makes the reading stricter and is never green on a wait that runs. [executed 2026-12-04, Node v24.18.0,
+  // TypeScript 5.9.3's emit to ES2022; a throwaway under `out/`, since deleted: a step that queues a microtask] A `break` right after the
+  // step, the edit after the loop — more, step, edit, the step's microtask: the head is not evaluated again —; a step that is a statement
+  // of a labeled block in the body, the edit after the loop — settle, step, settle, the first step's microtask, step, edit, the second's:
+  // the edit follows the step called last, as with the step a statement of the body (the row of P2-437 that reads nothing) —; a `break` of
+  // the loop around both calls, right after the step — the step in the first iteration: settle, step, the microtask, and no edit at all;
+  // in the second: settle, edit, settle, step, the microtask. Each row is right when it reads nothing; the control of each is a row of
+  // the file — the head's `await` with the step a statement and no `break`, the step under an `if`, and a labeled block's `break`.
+  {
+    name: 'KNOWN QUIRK (pinned, not endorsed): counts an await in the condition of a `for` whose body breaks right after the step, the edit after it: the head is not evaluated after the step',
+    source: loopingInLittle('for (; await more();)', ['deps.beforeEdit?.();', 'break;']),
+    reading: { awaited: [{ line: 2, text: 'await more()' }] },
+  },
+  {
+    name: 'KNOWN QUIRK (pinned, not endorsed): counts a wait before the step in a loop whose step is a statement of a labeled block, the edit after it: the edit follows the step called last',
+    source: loopingInLittle(PLAIN, ['await settle();', 'run: {', '  deps.beforeEdit?.();', '}']),
+    reading: { awaited: [{ line: 3, text: 'await settle()' }] },
+  },
+  {
+    name: 'KNOWN QUIRK (pinned, not endorsed): counts a wait before the step in a loop around both calls that a `break` right after the step leaves: no edit is called after the step',
+    source: loopingInLittle(PLAIN, ['await settle();', 'if (first) { deps.beforeEdit?.(); break; }', 'target.edit(builder);'], []),
+    reading: { awaited: [{ line: 3, text: 'await settle()' }] },
   },
   {
     name: 'counts an await in the condition of a `for` around the step, the edit after it, though its body calls the step again: read as the loop ends',

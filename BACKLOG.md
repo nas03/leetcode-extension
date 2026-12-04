@@ -4367,7 +4367,7 @@ own for the fall-through); its follow-ups filed as P2-453. Second look: APPROVE,
 both calls now counted, a false positive of the same kind — named in P2-453. GOTCHAS.md's sentence and CHANGELOG say so. `npm run check`
 exit 0. (2026-12-04)
 
-### [ ] P2-453 · A later iteration over-counted: a `break` after the step, a step in a labeled block `S`
+### [x] P2-453 · A later iteration over-counted: a `break` after the step, a step in a labeled block `S`
 **Why:** The review of P2-437, by reading; not run. `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) reads a loop around the step
 as one that may have a later iteration whatever its body does after the step: `for (; await more();) { deps.beforeEdit?.(); break; }
 target.edit(builder);` counts the head's `await` and any wait in the body, though the `break` runs after the step every time and neither
@@ -4382,6 +4382,18 @@ per shape and a control, each turned red once by a mutant; else a KNOWN QUIRK ro
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** neither is read: the three over-counts
 stay, as "what may wait is counted" accepts — a false positive makes the reading stricter, never green on a wait that runs —, and a
 `KNOWN QUIRK (pinned, not endorsed)` row pins each of the three shapes, its Node run first. Ready.
+**Done:** this commit — three rows of `src/test/unit/fetchAndInsert.source.test.ts`, each tagged `KNOWN QUIRK (pinned, not endorsed)` and
+right when it reads nothing, pin what `readSeam` counts today: the head's `await more()` of `for (; await more();) { deps.beforeEdit?.();
+break; }` with the edit after it; `await settle()` before a step that is the one statement of `run: { … }` in a plain loop, the edit after
+it; `await settle()` before `if (first) { deps.beforeEdit?.(); break; }` in a plain loop that calls the edit after the `if`. [executed
+2026-12-04, Node v24.18.0, TypeScript 5.9.3's emit to ES2022; a throwaway under `out/`, since deleted: a step that queues a microtask] The
+first: more, step, edit, the microtask; the second: settle, step, settle, the first's microtask, step, edit, the second's; the third, the
+step in the first iteration: settle, step, the microtask, no edit — in the second: settle, edit, settle, step, the microtask. Each control
+is a row already there (a head's `await` with no `break`; the step under an `if`; a labeled block's `break`). Three rows; 111 in the file.
+Mutants, each restored, the file staged first: `stepAgainIn` taking a labeled statement as a block — the second row alone; a guard on the
+head's count for an unlabeled `break` right after the step — the first alone; the same guard on the body's count — the third alone. The
+doc comment and GOTCHAS.md say so; no CHANGELOG (no user sees it). Review (loop-reviewer): APPROVE; its should-fix taken (the comment
+said each control stands above its row; the head's stands below). `npm run check` exit 0, 3948 unit tests. (2026-12-04)
 
 
 ### [x] P2-438 · P2-432's step-again rule is applied in `evaluatedAgain` alone: three older counts of a `continue` still count a wait the step called again passes `S`

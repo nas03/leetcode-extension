@@ -283,7 +283,11 @@ written before that day — is this list.
   `await` read as the loop ends, the edit after it, is counted though the step is called again, for it comes after the step called last
   [executed 2026-12-03, Node v24.18.0, TypeScript 5.9.3's emit to ES2022: the edit after the loop, an `await` before the step under an `if`
   — settle, step, settle, the step's microtask, edit —; the two under branches, an `await` after the `if` — step, after, the microtask,
-  edit, after —; a `for`'s condition, the step a statement — more, step, more, the first's microtask, step, more, the second's, edit]. A
+  edit, after —; a `for`'s condition, the step a statement — more, step, more, the first's microtask, step, more, the second's, edit]. Three
+  shapes it over-counts so, kept by a human's decision as false positives that make it stricter and pinned as KNOWN QUIRK rows (BACKLOG
+  P2-453) [executed 2026-12-04, Node v24.18.0, the same emit]: a `break` right after the step, the edit after the loop — more, step, edit,
+  the microtask: the head not evaluated again —; the step a statement of a labeled block in the body — settle, step, settle, the first's
+  microtask, step, edit —; a `break` right after the step of the loop around both calls — settle, step, the microtask, no edit at all. A
   source that does not parse is refused since
   P2-372: the parser still gives nodes of such a source, and [executed 2026-12-03, TypeScript 5.9.3] a brace too many and a keyword misplaced
   were each read as `{ awaited: [] }` before. The reading names the parser's first diagnostic by its line and its message —
