@@ -9221,7 +9221,7 @@ Testing row say the change. Gate on the final tree, after the review's fixes: `n
 1.149.0 336 passing, 4 pending, then 1 passing, exit 0. Size: 150 raw lines.
 **Attempts:** 0
 
-### [ ] P2-395 · `src/text/literal.ts` keeps three cursors in module-level sticky patterns, which `matched()` sets through its parameter `S`
+### [x] P2-395 · `src/text/literal.ts` keeps three cursors at its module's level, which `matched()` sets through its `pattern` parameter `S`
 **Why:** The review of P2-383, by reading. `WHITESPACE`, `NUMBER` and `STRING` (`src/text/literal.ts`) are sticky patterns at the module's level
 whose cursor `matched(pattern, text, at)` sets through its `pattern` parameter, as `at()` of `src/text/examples.ts` did before P2-383 made every
 pattern that keeps a cursor where it is read. Nothing is wrong today: every call sets the cursor first, so no copy's is stale, and the reading of
@@ -9232,6 +9232,57 @@ specs of `src/test/unit/text/literal.test.ts` green and `npm run check` green; o
 **Notes:** an orphan beside P2-13 and P2-390, the text lane having no inbox: the integrator routes it. Not this item's [read]: two module-level
 patterns with a cursor that nothing writes — `TOKEN` of `src/text/runnable.ts` (`gy`), read through `matchAll`, which reads a pattern it makes
 from it, and `ANY_ITEM` of `src/text/exampleCases.ts` (`g`), read through `replace`, which sets the cursor back to 0.
+**Decision (the loop's, to ratify; 2026-12-05):** the Done when's first road — the three are made where they are read, as `src/text/examples.ts`'s
+were by P2-383 (its decision to ratify too): one rule for the two modules of `src/text` that read a text by patterns set by hand, and none left
+that a later reading would not see. The second road — a sentence saying why the three stay — is not taken: nothing holds them there. What it costs
+is a new `RegExp` for each read [executed 2026-12-05, macOS arm64, Node v24.18.0 under vitest, a throwaway spec since removed: 2,000,000 reads of
+a number by a sticky pattern — one kept at a module's level 33.8 to 34.3 ms in three runs, one made for each read 35.1 ms in three].
+**Done:** this commit — `src/text/literal.ts`: `WHITESPACE`, `NUMBER` and `STRING` are gone from the module's level; each pattern stands as a literal
+at its one use, in `pastWhitespace` and in `valueAt`, its text as it was, handed to `matched`, which sets its cursor before it reads; the three
+docs stand by their patterns, and a comment above `matched` states the rule. A reading holds it, `cursorsAtModuleLevel` in the describe "the
+module of the literal (BACKLOG P2-395)" of `src/test/unit/text/literal.test.ts`: of a module's level — outside every function —, the flags of every
+regular expression literal with `g` or `y`, and of every `RegExp` constructed there by that name: its flags as written, `unread` where they are
+not. It is run on `src/text/literal.ts` and on `src/text/examples.ts`, which P2-383's rule had held by its comment alone: both keep none. Its 25
+rows, on text of the spec's own: literals and constructions at a module's level and under its declarations, a static block of a class read as at
+it; in a function, made per call; and what it does not read — a pattern a function called at the module's level makes once, a closure's or one
+handed to a top-level `const`, and a `RegExp` under another name, behind a property access or a parenthesis. `src/text/examples.ts`: its comment
+names the spec. CHANGELOG's first Development bullet of `[Unreleased]`; CLAUDE.md and GOTCHAS.md are unchanged — neither says where either module
+keeps a pattern.
+Red first: 1 before the change — `src/text/literal.ts: y, y, y at its module's level`; the 19 rows there were and the row of `examples.ts`
+green already; six came after, each green as written — two limits before the review, then a static block, read as at the module's level, and
+three limits with it.
+Mutants, each restored: the reading counting no `unread` — 3; the reading walking into functions — 8 with the final rows, four of functions, a
+closure's, a factory's and both of the tree; the whitespace pattern without `y` — 5, in `parseLiteral`'s specs, the same five under the module's
+level before the change; `matched` leaving the cursor alone — 11. Gate on macOS arm64, on the final code and specs, before this record's last
+lines: `npm run check` exit 0 (4257 in 63 files); `npm run test:ext` on VS Code 1.149.0 369 passing, 8 pending, exit 0, then 1 passing, exit 0 —
+the baseline's counts, both after the review's fixes. Not run: the floor, the probe, CI, Linux, Windows.
+Review: loop-reviewer, foreground (8.9 min / 149.7k tokens / 37 tool uses): CHANGES_REQUIRED — one must-fix, taken: the spec's header said two
+patterns with a cursor stood at their modules' levels outside the two modules — this item's Notes' count —, and there are seven, five constructed
+with `g` in `src/text/html.ts` beside `TOKEN` and `ANY_ITEM`, read by the reading over the 32 sources of `src/` outside `src/test` [executed
+2026-12-05, a throwaway since removed]; "a cursor no read depends on" gave way to what each built-in does. One should-fix, taken: the limit of a
+`RegExp` "under another name" says behind a property access and a parenthesis too. Three follow-ups: this heading, which read at its end as if
+`S` named the parameter — `pattern` is its name —, is shortened to say so within 150 characters; the seven, filed as P2-460 — the Notes above
+say two and stay as written; a static block pinned and a factory recorded as a limit, both taken as rows. Read and not built: a pattern a
+factory call hands to a top-level `const` is the suite's reading's where the cursor is set by name
+(`src/test/unit/suiteImports.test.ts`), and no reading's where it is set through a parameter (P2-382).
+Raw lines: 187 in 5 files for an `S`: the sources and the specs 130 — `src/text/literal.ts` 27, its spec 101, `src/text/examples.ts` 2 —, the
+documents 57: BACKLOG.md 53 (this record 35, the orphan P2-460 15, the heading twice and a blank line), CHANGELOG.md 4.
+
+### [ ] P2-460 · Seven patterns with a cursor stand at their modules' levels in `src/text`, outside the rule of P2-383 and P2-395 `S`
+**Why:** From the review of P2-395. Its Notes counted two outside `src/text/examples.ts` and `src/text/literal.ts`; there are seven [executed
+2026-12-05: `cursorsAtModuleLevel` of `src/test/unit/text/literal.test.ts` over the 32 sources of `src/` outside `src/test`, by a throwaway
+since removed]. `TOKEN` of `src/text/runnable.ts` (`gy`) is read through `matchAll`, which reads a pattern it makes from `TOKEN`'s cursor;
+`ANY_ITEM` of `src/text/exampleCases.ts` (`g`) and `DROPPED_CONTROLS`, `INVISIBLE`, `SPACE_LIKE`, `LINE_SEPARATOR` and `CODE_TAG` of
+`src/text/html.ts` (`g`) are read through `replace` alone [executed, a grep: `git grep -n lastIndex -- src` names, outside the specs,
+`src/text/examples.ts` and `src/text/literal.ts` alone, each on a pattern made in a function]. So no read starts from a stale cursor [read from
+ECMAScript's `RegExp.prototype[@@matchAll]` and `[@@replace]`, as remembered, not run]. What is left is the rule the two modules keep, which seven
+patterns of three more do not.
+**Done when:** decided and built, or decided and recorded here: each of the seven is made where it is read, or stays with a sentence saying why by
+its declaration, the cost measured before it is paid, as P2-395's was; `cursorsAtModuleLevel` takes the modules decided — red on
+`src/text/html.ts` today, five times `g` —, with the specs of each module green and `npm run check` green.
+**Notes:** An orphan beside P2-395, as the text lane has no inbox: the integrator routes it. P2-395's Notes left `TOKEN` and `ANY_ITEM` outside
+its rule as they were; whether they follow it is for this item to decide.
+**Attempts:** 0
 
 ### [ ] P2-396 · The spec of the trimmed save builds problem 175 as `problem175()` does: a third copy, left by P2-370 `S`
 **Why:** From the review of P2-370. In `src/test/unit/text/comments.test.ts` the spec of problem 175 written with its examples kept and trimmed
