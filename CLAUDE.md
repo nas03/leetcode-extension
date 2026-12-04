@@ -509,6 +509,11 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   it is added to the table. Not seen: a hook whose function is handed over by name, written elsewhere; whether a statement awaits its call;
   a check that does not go through `assert`; a setting written with a key that is no string literal; a command run through an element
   access; a `return` or a `throw` ahead of the close (BACKLOG P2-406).
+- A listener a unit spec puts on `process` for `unhandledRejection` or `uncaughtException` comes off by name in the `finally` of a `try` and in an
+  `afterEach` (GOTCHAS.md, the bullet on a listener a unit spec puts on `unhandledRejection`): since INFRA-218
+  `src/test/unit/unitListeners.test.ts` reads every TypeScript file of `src/test/unit/` — each `.ts`, at any depth — and is red unless the file
+  takes it off by that name, `process.off` or `process.removeListener`, in both places, and red for one bound without a name; the files that put one
+  on are a table's, `pickProblem.test.ts` alone — a spec that comes to put one on rightly is added to it.
 - Floor: `npm run test:ext:floor` is the same suite on the oldest VS Code `engines.vscode` admits, which
   `src/test/vscodeVersion.ts` reads from `package.json`. Opt-in — a second download — in neither
   `npm run check` nor any other script of the package; CI runs it in a job of its own (INFRA-9a, INFRA-9b). Run it again when the floor moves (P2-3) and whenever `mocha` is bumped. A named

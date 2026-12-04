@@ -4118,7 +4118,7 @@ version: a human's at an unlocked desktop, or the integrator's, whose gate on `9
 focus; then one mutant, one run, as the Notes say, and the runs are named under P2-197b.
 **Attempts:** 0 — nothing was built.
 
-### [ ] INFRA-218 · No spec holds a unit spec's listener of `process` to coming off: left on, vitest names no rejection nothing handles after it `S`
+### [x] INFRA-218 · No spec holds a unit spec's listener of `process` to coming off: left on, vitest names no rejection nothing handles after it `S`
 **Why:** Measured while building P2-367 (GOTCHAS.md, the bullet on a listener a unit spec puts on `unhandledRejection`): while a listener of the
 spec's is on, vitest's own reports no rejection nothing handles — its worker's returns where another listener stands —, where with none the
 spec stays green and the run ends red by that error alone. One spec puts one on today, the failure's of P2-367
@@ -4130,6 +4130,86 @@ is red unless each listener it binds by name is taken off by name — `process.o
 `try` and in an `afterEach`, which alone runs where the spec never settles; red for a listener never taken off, one taken off in neither, and
 one taken off under another name — said by a throwaway of each —; green on the tree's one.
 **Notes:** found by the lane core while building P2-367 and filed in its inbox; the files are every lane's, for the integrator to route.
+**Done:** this commit (2026-12-05) — `src/test/unit/unitListeners.test.ts`, 254 lines: every `.ts` under `src/test/unit/`, at any depth —
+65 with it —, parsed as TypeScript, a file that does not parse refused by its first diagnostic; a binding `process.on(event, listener)`
+for the two events, the event a string literal and the listener a name written bare, is red unless its file takes it off by that name —
+`process.off`, `process.removeListener` — in the `finally` of a `try` and in an `afterEach`, the hook by its bare name or through a name:
+standing in the `finally`'s block and in the callback handed to the hook, in no function written inside either. Six specs and nineteen rows
+— each `.ts` of the folder at any depth, a nested one among them; the files that bind are a table's, `pickProblem.test.ts` alone; each of
+their bindings without a fault; a listener taken off in another file, with the message's shape; a file that does not parse refused; a
+listener bound without a name printed as it is written; and rows on text of the spec's own. [executed 2026-12-04 and 2026-12-05,
+macOS arm64, vitest 5.1.2, TypeScript 5.9.3] Green on the tree at once; red by throwaways, each file restored after — in
+`pickProblem.test.ts`: four bindings added —
+line 1190, `never taken off`; 1194, `taken off in no finally and taken off in no afterEach`; 1201, the listener taken off under another
+name, `never taken off`; 1208, the method under another, `const stop =
+`process.off`, `never taken off` —; the tree's one without its `afterEach`'s off, `taken off in no afterEach`; without its `finally`'s,
+`taken off in no finally`; a file that does not parse: `pickProblem.test.ts, line 1188, does not parse: Parameter declaration expected.`,
+the spec's file loading no test —; in `text/hints.test.ts`, a nested file: line 185, `never taken off`, the table's spec naming the file
+too. A first throwaway bound three listeners under the one name `leak` in three functions: the one off among them answered for the others —
+two listeners under one name are one, as the header says. Sixteen mutants of the reading, each in the spec's own text and restored from the
+index: the `finally` not required and the `afterEach` not required (6 red together); the listener's name and the event not matched on the
+taking off (2); a listener bound without a name accepted, and a `finally` inside the hook's callback counted for both (2); a function
+boundary not seen in a `finally`, and `process` not required of the receiver (2); a function boundary not seen in a hook's callback, the
+table emptied and `uncaughtException` out (7); the reading blind to every binding (15 of 21 as the file stood: the table's spec among
+them, and `takes each off` green and empty under it); after the review, the listing not recursive, the hook through a name not read, the
+parse refusal out and the listener's written text empty (5 red of 25: the last one's two). The row of the method under another name passes
+under all sixteen: a pin of the limit, red only to a reading made to collect a call of a bare name as `process`'s, two changes at once.
+**Decisions, a human's to ratify:** a listener bound
+without a name is red — the Done when's "binds by name", read to leave none unjudged —; a `finally` inside the `afterEach`'s callback
+counts for the hook alone, which runs where a spec never settles and not where its body throws; the files that bind are held to a table.
+Red too, and said in the header: a listener wrapped in parentheses, `as` or `!` reads as bound without a name; one taken off by
+`process.removeAllListeners(event)` alone is never taken off, rightly — it would take vitest's own off with it. Not read: `addListener`,
+`prependListener` and `once`; another name for `process` — `globalThis.process` among them — or an element access; an event that is no
+literal, a `const`'s among them; a hook imported under another name, or with its callback handed over by name and written elsewhere;
+whether the `try` holds the binding and whether the call that takes off is made under a condition; which suite's hook it is — any of the
+file counts —; whether a listener left on outlives its file. One run under "name and
+event not matched" printed `Tests  no tests` through a filter that kept no error line; the same mutant applied again ran — INFRA-224.
+Gate on the final tree: `npm run check` 3975 in 63, 25 of them the spec's — its compile type-checks the spec: a first draft read
+`finalizer` of a `TryStatement`, a property it lacks, which vitest did not say; `finallyBlock` —; `npm run test:ext` on 1.149.0
+(v24.22.3) 364 passing, 8 pending, then 1 passing, `Exit code: 0` twice; `npm run test:ext:floor` on 1.74.0 (v16.14.2) 369 passing,
+3 pending, then 1 passing, `Exit code: 0` twice; `npx vsce ls` the six. Not run: the probe, CI, Linux, Windows. Review (loop-reviewer,
+foreground: 10.4 min, 140.6k tokens, 27 tool uses; it ran `npm run check` and the spec, read-only): CHANGES REQUIRED. Its must-fix taken: no test
+proved the folder read at any depth — with `recursive` dropped the spec stayed green —; since, a spec holds a nested file to be read, red
+under that mutant. Seven should-fix taken: INFRA-224's count and its title's "a minute later"; "no mutant turns the row green", which
+said nothing; the record's Not read without the header's limits; a wrapped listener called "not read", where the reading is red;
+`test.afterEach` read as no hook — read since, with a row and a mutant; a listener bound without a name printed as a function whatever
+it was — its text since, with a mutant; the parse refusal held by a throwaway alone — an `it` since, with a mutant. One nit taken:
+CHANGELOG's "any rejection" made "any rejection or exception". Its two follow-ups filed beside this item: INFRA-225, INFRA-226. A
+second pass on the fixes by the same reviewer (3.0 min, 163.3k tokens, 9 tool uses): APPROVE, no must-fix; two should-fix taken —
+INFRA-224's tally, named run by run since, and the days of the runs.
+**349 raw lines in five files for an `S`** — 254 the spec's, 82 the record's with its three items', 13 the three docs' — over the
+size's ~100: said here and in the commit.
+
+### [ ] INFRA-224 · One run of a unit spec under a mutant printed `Tests no tests` and no error: the same mutant ran again `S`
+**Why:** Running the mutants of INFRA-218's spec (2026-12-04): the pair that drops the listener's name and the event from what takes off,
+applied to `src/test/unit/unitListeners.test.ts`, printed `Tests  no tests` — through a filter that kept `×` and the `Tests` line alone, so
+an error's line, had one been printed, was lost —; the same mutant, applied again with the same text, ran 21 tests, 2 red as expected.
+Every other run of the file up to the second review loaded, eleven before that one — the first run, a second, a debug throwaway, two
+after fixes, four throwaway runs, the first gate, one mutant run — and eleven after — the re-run, five mutant runs, two gates, the run
+after the review's fixes, one mutant run more, the nested throwaway —, beside one that printed the same on purpose, the refusal of a
+file that does not parse. Not read: whether the file failed to load — its describe reads every `.ts` of the folder and parses it —, or
+the worker did.
+**Done when:** a mutant run is read through a filter that keeps a suite's own failure too — `FAIL`, `Error:`, `Failed Suites` — beside
+`×` and `Tests`; and a `Tests no tests` is made again before it is read into, what it printed recorded here. Until such a run comes,
+nothing to read.
+**Notes:** filed by lane tooling beside its parent, INFRA-218 — the lane has no inbox; the integrator routes.
+
+### [ ] INFRA-225 · The listener spec reads any `afterEach` and any `try` of a file: a hook in another suite reads green `S`
+**Why:** From the review of INFRA-218 (2026-12-04). `src/test/unit/unitListeners.test.ts` asks that the listener be taken off in the `finally`
+of a `try` and in an `afterEach` of its file — any of the file's. A refactor that moves the hook into another `describe` of the file, or a
+`try` that does not hold the binding, reads green; and where a spec never settles the listener stays on, the case the item guards.
+**Done when:** the `afterEach` is read in the suite that holds the binding — the `describe` callback the `process.on` stands in —, or in one
+that encloses it, and the `try`'s block holds the binding; red for a hook in another suite and for a `try` that does not hold the binding —
+said by a row of each —; green on the tree's one.
+**Notes:** filed by lane tooling beside INFRA-218, its parent; the spec's header names both limits.
+
+### [ ] INFRA-226 · The listener spec reads neither an event held in a `const` nor `globalThis.process`, `once` and the like `S`
+**Why:** From the review of INFRA-218 (2026-12-04): each is named under Not read in the header of `src/test/unit/unitListeners.test.ts`, and
+none is red. A spec that binds `process.on(EVENT, hear)` with `const EVENT = 'unhandledRejection'`, or `globalThis.process.on(…)`, or
+through `once`, `addListener` or `prependListener`, is green with its listener left on.
+**Done when:** a human decides for each whether the reading is widened or the limit stands; what is widened has a row of its own and a
+mutant, and the header's Not read names the rest.
+**Notes:** filed by lane tooling beside INFRA-218, its parent; needs a human's decision on each.
 
 ### [ ] P2-428 · P2-377's skip takes a key that reaches no file after one arrived for the window's: on 1.74.0 no mutant of the focus in a diff's command turns a spec red `S`
 **Why:** From the review of P2-197b, by reading. The specs of the focus (P2-180's, P2-185's and the two of P2-197b, `src/test/suite/fetchAndInsert.test.ts`)

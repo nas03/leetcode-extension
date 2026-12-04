@@ -814,7 +814,9 @@ written before that day — is this list.
   (`src/test/unit/pickProblem.test.ts`, BACKLOG P2-367) — in the spec's `finally` and in the `afterEach` of its describe, which alone runs
   where the spec never settles [read: a test's hooks run after its timeout; not run] —: left on, it keeps vitest from naming any rejection
   nothing handles after it. Not measured: whether a listener left on outlives its file, and `uncaughtException` — which the same function
-  treats so [read: `catchError` serves both events]. A `console.log` of a
+  treats so [read: `catchError` serves both events]. Since INFRA-218 `src/test/unit/unitListeners.test.ts` reads every TypeScript file of the unit
+  folder and is red unless each listener of the two events is taken off by name in the `finally` of a `try` and in an `afterEach` — a `finally` inside
+  the hook's callback counts for the hook alone —, and red for one bound without a name. A `console.log` of a
   spec printed nothing in the run's output [executed, the first throwaway: two calls of it in a passing spec, under
   `npm test -- <file> -t <title>`, about eight lines of output and neither of them; the cause not read] — a fact comes out of a spec through a
   failing `expect`.
