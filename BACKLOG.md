@@ -9366,7 +9366,7 @@ the file in two runs and not in one: hidden is no cause alone. The palette's err
 must-fix; its should-fix taken — the record above, the aria-label, a row without `data-index` last —; its follow-up filed as INFRA-223.
 CLAUDE.md's probe row unchanged: it names none of these messages. Windows is CI's to read: INFRA-223.
 
-### [!] INFRA-223 · Quick Open lists no file result for probe.md in 30 s: read the page CI's `windows` job and a hidden window give `S`
+### [x] INFRA-223 · Quick Open lists no file result for probe.md in 30 s: read the page CI's `windows` job and a hidden window give `S`
 **Why:** INFRA-222's record: every Windows run since INFRA-112 ended at `builtInsRegistered`'s `Quick Open did not list probe.md first`, and
 on macOS one run of four on 1.149.0 did too, its page `document.hasFocus() false, visibilityState hidden`, the input `probe.md`, the first
 row the recently opened `probe.txt` alone — the file search gave nothing in 30 s. Two passing runs had a hidden page too. Whether the
@@ -9376,6 +9376,33 @@ page to the front again (`Page.bringToFront`), retypes the name, or waits for th
 Windows run that passes, or the record says why it cannot.
 **Blocked:** no Windows reading until a human pushes and reads the `windows` job's log — unblocked when one does.
 **Notes:** the line names the four facts since INFRA-222; a local filter keeps it whole with `cut -c1-2600`. The user has no Windows machine.
+**Read (integrator, 2026-12-04):** CI run 47246964922 (`autonomy` @ 8c3b703, job `windows`, VS Code 1.149.0; the extension tests passed, 372
+passing) ended the probe with `Error: Quick Open did not list probe.md first within 30000 ms: … — the page as it fired: document.hasFocus()
+true, visibilityState visible, the input "probe.md", the first rows listed "probe.txt, recently opened"`. Focused and shown, the file search gave
+no row of probe.md in 30 s: neither the focus nor the page's being hidden is the cause there. Unblocked by that reading.
+**Done:** this commit (2026-12-04) — the probe's three Quick Opens no longer rest on VS Code's file search: each types its file's absolute path
+(`quickOpenText`, through the instance's `pathOf`), which Quick Open lists as a path — `builtInsRegistered`'s probe.md, `reachNotebook`'s
+probe.ipynb (edit mode's too) and `reachProblems`' probe.js, judged as the item asked: they typed the name into the same search. The folder is
+`fs.realpathSync.native` of the files' folder, links followed and on Windows an 8.3 short name (`RUNNER~1`) written out [inferred from libuv's
+realpath; not read, not run on Windows]. The window opens the folder as spelled, so on macOS the path typed (`/private/var/…`) is another spelling
+than the workspace's (`/var/…`), and every reach passed so; should Windows list a path of another spelling otherwise, the folder's own spelling
+(`path.join(work, name)`) is the one to try. Each error, its wait and INFRA-222's page reading are as they were; the waits too (reachNotebook's 5
+s). The cause on Windows is not read: the search on the runner's folder, the folder not yet open in that instance, the short name — none was looked
+at; the path takes the search out of the reach. [executed 2026-12-04, macOS arm64, a throwaway since removed, which printed the focused row after
+the text] By the path each file was the focused row at the first or second read of the page, 6 to 104 ms after the text, on 1.149.0 and 1.74.0, in
+the first Quick Open of each instance as in the later ones, its row `probe.md <the folder's real path>, file results` — the folder named whole,
+where the search's row in INFRA-222 was `probe.md, file results`; the notebook's row read `recently opened` from its second reach on. Whether VS
+Code still asks its search for a path was not read (the bundle carries no comment to find it by). A spec of `src/test/unit/keybindingProbe.test.ts`
+holds `quickOpenText`, the three reaches' typing it and `pathOf`'s folder; the stand-ins of the specs of INFRA-112, INFRA-26, INFRA-143, INFRA-126
+and INFRA-125 read `text /w/<file>`. Five mutants each red: each reach typing the name (three), the helper giving the name, `realpathSync.native`
+dropped. `npm run check` exit 0 (3950 unit tests). The probe [executed 2026-12-04, macOS arm64, a window the desktop did not show]: 1.149.0 `all
+checks passed; 2 chord(s) not pressed to the end`, 137 PASS, in four runs of four, and 1.74.0 with `--floor` the same in four of four — the first
+three of the eight with the throwaway; one floor run reached a notebook state at attempt 2 after a toast's Escape (INFRA-111's retry), none ended
+early. Review (loop-reviewer): approve, no must-fix; its three should-fix taken — the 8.3 claim tagged inferred, the two spellings said, the
+Problems view's spec refusing any text typed —; its follow-up is the Windows reading above. CLAUDE.md's probe row says the files are opened by their
+path; GOTCHAS.md has the fact. Windows is CI's to read after a human's push — the user has no Windows machine —: the line "ctrl+k in probe.md
+started the chord" and no "Quick Open did not list probe.md first" in the `windows` job; should probe.md pass and the notebook or the Problems view
+fail there, their own errors say so.
 
 ### [!] INFRA-221 · The first natural retry lines since INFRA-142 are to be read whole: what the extension host's log names in a miss `S`
 **Why:** INFRA-142 made the probe name, per attempt that missed, what VS Code's log of the extension host says was activated in it. In that

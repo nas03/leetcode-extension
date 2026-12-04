@@ -125,6 +125,8 @@ interface Probe {
   readPageHeld(app: { inPage(expression: string): Promise<unknown> }): Promise<string>;
   /** The error of a palette whose first row is not `title`, read from the page. */
   paletteRefusal(app: { inPage(expression: string): Promise<unknown> }, title: string): Promise<string>;
+  /** What Quick Open is typed to open one of the probe's files: its absolute path, as `app.pathOf` gives it (INFRA-223). */
+  quickOpenText(app: { pathOf(name: string): string }, name: string): string;
   builtInsRegistered(app: unknown, options: { version: string; deadline?: number; interval?: number; wait?: number }): Promise<{ presses: number; source: string | null }>;
   /** The key VS Code binds to notebook.cell.joinBelow under notebookEditorFocused on `platform`. */
   notebookKey(platform: string): string[];
@@ -658,6 +660,7 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     const standIn = (held: () => Promise<unknown>) => ({
       press: async (parts: string[]) => { steps.push(parts.join('+')); },
       text: async () => {},
+      pathOf: (name: string) => `/w/${name}`, // the absolute path quickOpenText types (INFRA-223)
       inPage: async (expression: string) => {
         if (expression === probe.PAGE_HELD) {
           steps.push('read the page');
@@ -727,6 +730,7 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     const app = {
       press: vi.fn(async (parts: string[]) => { steps.push(`press ${parts.join('+')}`); if (parts.join('+') === 'enter') active = 'probe.md'; }),
       text: vi.fn(async (text: string) => { steps.push(`text ${text}`); }),
+      pathOf: (name: string) => `/w/${name}`, // the absolute path quickOpenText types (INFRA-223)
       inPage: vi.fn(async (expression: string) => (expression.includes('aria-label') ? expression.includes(JSON.stringify(active)) : true)),
       resolve: vi.fn(async (parts: string[], options: { focus?: string }) => {
         steps.push(`resolve ${parts.join('+')} in ${active}`);
@@ -738,7 +742,7 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     const key = process.platform === 'darwin' ? 'cmd+k' : 'ctrl+k';
     const open = process.platform === 'darwin' ? 'cmd+p' : 'ctrl+p';
     expect(await probe.builtInsRegistered(app, { version: '1.74.0', interval: 10 })).toEqual({ presses: 3, source: 'built-in extension vscode.markdown-language-features' });
-    expect(steps).toEqual([`press ${open}`, 'text probe.md', 'press enter', ...Array(3).fill(`resolve ${key} in probe.md`), 'View: Revert and Close Editor']);
+    expect(steps).toEqual([`press ${open}`, 'text /w/probe.md', 'press enter', ...Array(3).fill(`resolve ${key} in probe.md`), 'View: Revert and Close Editor']);
     // Never: the start is not ready, an error that names the built-in extensions.
     sources.push(...Array(100).fill('built-in'));
     await expect(probe.builtInsRegistered(app, { version: '1.148.0', deadline: 100, interval: 10 })).rejects.toThrow(
@@ -748,7 +752,7 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     steps.length = 0;
     const unlisted = { ...app, inPage: vi.fn(async (expression: string) => (expression === probe.PAGE_HELD ? HELD : !expression.includes('monaco-list-row'))) };
     await expect(probe.builtInsRegistered(unlisted, { version: '1.74.0', wait: 50 })).rejects.toThrow('Quick Open did not list probe.md first within 50 ms');
-    expect(steps).toEqual([`press ${open}`, 'text probe.md', 'press escape']);
+    expect(steps).toEqual([`press ${open}`, 'text /w/probe.md', 'press escape']);
     // A Quick Open that does not open, and a file that does not become the active tab, are errors naming the wait too.
     const unopened = { ...app, inPage: vi.fn(async () => false) };
     await expect(probe.builtInsRegistered(unopened, { version: '1.74.0', wait: 50 })).rejects.toThrow('Quick Open did not open within 50 ms: VS Code 1.74.0 cannot open probe.md');
@@ -774,7 +778,7 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
       expect(settled).toBe('');
       await vi.advanceTimersByTimeAsync(2_000);
       expect(settled).toBe(`Quick Open did not list probe.md first within 30000 ms: VS Code 1.149.0 cannot open it, where the probe sees the keybindings of its built-in extensions registered — ${HELD_SAID}`);
-      expect(steps).toEqual([`press ${open}`, 'text probe.md', 'press escape']);
+      expect(steps).toEqual([`press ${open}`, 'text /w/probe.md', 'press escape']);
     } finally {
       vi.useRealTimers();
     }
@@ -791,6 +795,22 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     expect(text).not.toMatch(/sleep\(3000\)/);
     // `resolve` reports the source of each key it read, from the key's own lines as it reads the rest.
     expect(text.match(/source: bindingSource\(read\.slice\(before\), parts, \{ soft: terminal \}\)/g)).toHaveLength(1);
+  });
+
+  it('Quick Open is typed the absolute path of the file it opens — its folder as the disk names it —, which it resolves as a path, not the name, which VS Code\'s file search must find: probe.md, the notebook and probe.js alike (INFRA-223)', () => {
+    // By the name, the file search listed no row of probe.md in 30 s in every run of CI's `windows` job since INFRA-112 (run 47246964922,
+    // VS Code 1.149.0: the page focused and shown, the first row "probe.txt, recently opened") and in one of four on macOS (INFRA-222).
+    expect(probe.quickOpenText({ pathOf: (name) => `/w/${name}` }, 'probe.md')).toBe('/w/probe.md');
+    const text = readFileSync(script, 'utf8');
+    // Each of the three reaches types that, and none the name alone; the stand-ins of their specs read `text /w/<file>`.
+    for (const file of ['MARKDOWN', 'NOTEBOOK', 'PROBLEM_FILE']) {
+      expect(text.match(new RegExp(`await app\\.text\\(quickOpenText\\(app, ${file}\\)\\);`, 'g'))).toHaveLength(1);
+      expect(text).not.toMatch(new RegExp(`app\\.text\\(${file}\\)`));
+    }
+    // The instance's path is its files' folder as the disk names it: links followed, and on Windows an 8.3 short name (RUNNER~1) written
+    // out long, which `realpathSync.native` is for [inferred: libuv's realpath on Windows; not read, not run on Windows].
+    expect(text.match(/const realWork = fs\.realpathSync\.native\(work\);/g)).toHaveLength(1);
+    expect(text.match(/pathOf: \(name\) => path\.join\(realWork, name\),/g)).toHaveLength(1);
   });
 
   it('the notebook: opened by Quick Open, proven by the key VS Code binds under notebookEditorFocused, the key pressed in its list of cells — command mode, said by the page and by Escape —, and left as it was (INFRA-26, INFRA-68b)', async () => {
@@ -831,6 +851,7 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
         done,
         press: async (parts: string[]) => { done.push(parts.join('+')); },
         text: async (text: string) => { done.push(`text ${text}`); },
+        pathOf: (name: string) => `/w/${name}`, // the absolute path quickOpenText types (INFRA-223)
         inPage: async (expression: string) => (expression === probe.PAGE_HELD ? HELD
           : expression.includes('quick-input-widget .monaco-list-row.focused') ? page.listed ?? true
           : expression.includes('.notebookOverlay') ? page.focused ?? true
@@ -845,11 +866,11 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     const keyOf = probe.notebookKey(process.platform).join('+');
     const ok = app({});
     expect(await notebook.reach(ok)).toEqual({ proof: `${keyOf} ran notebook.cell.joinBelow, when: notebookEditorFocused`, tried: ['notebook.cell.joinBelow'] });
-    expect(ok.done).toEqual([quickOpen, 'text probe.ipynb', 'enter', `resolve ${keyOf} stay in the list`]);
+    expect(ok.done).toEqual([quickOpen, 'text /w/probe.ipynb', 'enter', `resolve ${keyOf} stay in the list`]);
     // Each step that does not come is said, and no key is pressed after it.
     const unlisted = app({ listed: false });
     expect(await notebook.reach(unlisted, 50)).toEqual({ proof: null, tried: [`Quick Open did not list probe.ipynb first — ${HELD_SAID}`] });
-    expect(unlisted.done).toEqual([quickOpen, 'text probe.ipynb', 'escape']);
+    expect(unlisted.done).toEqual([quickOpen, 'text /w/probe.ipynb', 'escape']);
     expect(await notebook.reach(app({ open: false }), 50)).toEqual({ proof: null, tried: ['Quick Open did not open'] });
     // A text editor of the notebook's JSON: the key is VS Code's join of lines, or nothing — no proof.
     expect(await notebook.reach(app({}, { command: null, when: null }))).toEqual({ proof: null, tried: ['nothing'] });
@@ -905,6 +926,7 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
           }
         },
         text: async (typed: string) => { done.push(`text ${typed}`); },
+        pathOf: (name: string) => `/w/${name}`, // the absolute path quickOpenText types (INFRA-223)
         inPage: async (expression: string) => (expression.startsWith('!(') ? read('closed')
           : expression.includes('quick-input-widget .monaco-list-row.focused') ? true
             : expression.includes('.notebookOverlay') ? true
@@ -926,7 +948,7 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     // Quick Open shown as it opens: typed into, as the reach of the row above goes on — no Escape.
     const shown = standIn();
     expect(await notebook.reach(shown, 50)).toEqual({ proof: `${keyOf} ran notebook.cell.joinBelow, when: notebookEditorFocused`, tried: ['notebook.cell.joinBelow'] });
-    expect(shown.done.slice(0, 3)).toEqual([quickOpen, 'read open', 'text probe.ipynb']);
+    expect(shown.done.slice(0, 3)).toEqual([quickOpen, 'read open', 'text /w/probe.ipynb']);
     expect(shown.done).not.toContain('escape');
     // Quick Open up from the key and not shown within the wait — nor after it, by a page that does not render it —: the wait runs out, an
     // Escape follows, which takes it down though the page never said it was up, and the page is read closed after it: once, where it says
@@ -1001,6 +1023,7 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
         done,
         press: async (parts: string[]) => { done.push(parts.join('+')); },
         text: async (text: string) => { done.push(`text ${text}`); },
+        pathOf: (name: string) => `/w/${name}`, // the absolute path quickOpenText types (INFRA-223)
         inPage: async (expression: string) => (expression === probe.PAGE_HELD ? HELD
           : expression.includes('quick-input-widget .monaco-list-row.focused') ? page.listed ?? true
           : expression.includes('.notebookOverlay') ? true
@@ -1015,7 +1038,7 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     const keyOf = probe.notebookKey(process.platform).join('+');
     const ok = app({});
     expect(await edit.reach(ok)).toEqual({ proof: 'enter ran notebook.cell.edit, when: notebookCellListFocused && !inputFocus', tried: ['notebook.cell.joinBelow', 'notebook.cell.edit'] });
-    expect(ok.done).toEqual([quickOpen, 'text probe.ipynb', 'enter', `resolve ${keyOf} stay in the list`, 'resolve enter stay in the list']);
+    expect(ok.done).toEqual([quickOpen, 'text /w/probe.ipynb', 'enter', `resolve ${keyOf} stay in the list`, 'resolve enter stay in the list']);
     // The notebook not opened, or not listed first by Quick Open: said as the reach of command mode says it, and Enter is not pressed.
     const unopened = app({ open: false });
     expect(await edit.reach(unopened, 50)).toEqual({ proof: null, tried: ['Quick Open did not open'] });
@@ -1973,6 +1996,7 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
         runCommand: async (title: string) => { done.push(title); },
         press: async (parts: string[]) => { done.push(parts.join('+')); },
         text: async (typed: string) => { done.push(`text ${typed}`); },
+        pathOf: (name: string) => `/w/${name}`, // the absolute path quickOpenText types (INFRA-223)
         focus: async (expression: string) => { done.push(`focus ${expression === problems.focus ? 'the list' : 'elsewhere'}`); },
         inPage: async (expression: string) => (expression === probe.PAGE_HELD ? (done.push('read the page held'), HELD)
           : expression.includes('Expression expected') ? read('the problem', answer.problem)
@@ -1984,14 +2008,14 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
     const quickOpen = process.platform === 'darwin' ? 'cmd+p' : 'ctrl+p';
     const ok = standIn({});
     await problems.reach(ok);
-    expect(ok.done).toEqual(['Problems: Focus on Problems View', quickOpen, 'read quick input open', 'text probe.js', 'read the row Quick Open lists first', 'enter', 'read the active tab', 'read the problem', 'focus the list', 'down']);
+    expect(ok.done).toEqual(['Problems: Focus on Problems View', quickOpen, 'read quick input open', 'text /w/probe.js', 'read the row Quick Open lists first', 'enter', 'read the active tab', 'read the problem', 'focus the list', 'down']);
     // A step that does not come is an error saying how long was waited — the problem is the TypeScript server's, which starts when the
     // file opens —, and nothing after it is pressed: Enter on a row that is not the file's would open another file, and `down` in a list
     // with no row to focus would leave Escape bound to nothing, a check failed for a state "not got to".
     const notOpened = standIn({ quickInput: false });
     await expect(problems.reach(notOpened, 300)).rejects.toThrow('Quick Open did not open within 300 ms: probe.js, which gives the Problems view a problem, cannot be opened');
     expect(notOpened.done.filter((step) => step === 'read quick input open').length).toBeGreaterThan(1);
-    expect(notOpened.done).not.toContain('text probe.js');
+    expect(notOpened.done.filter((step) => step.startsWith('text '))).toEqual([]);
     const unlisted = standIn({ listed: false });
     await expect(problems.reach(unlisted, 300)).rejects.toThrow(`Quick Open did not list probe.js first within 300 ms: its Enter would open another file, and the Problems view no problem of the probe's — ${HELD_SAID}`);
     expect(unlisted.done.slice(-2)).toEqual(['read the page held', 'escape']);

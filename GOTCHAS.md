@@ -818,3 +818,11 @@ written before that day — is this list.
   spec printed nothing in the run's output [executed, the first throwaway: two calls of it in a passing spec, under
   `npm test -- <file> -t <title>`, about eight lines of output and neither of them; the cause not read] — a fact comes out of a spec through a
   failing `expect`.
+- Quick Open typed a file's absolute path lists that file at once, where typed its name it waits on VS Code's file search [executed
+  2026-12-04, macOS arm64, VS Code 1.149.0 and 1.74.0, the keybinding probe with a throwaway since removed; BACKLOG INFRA-223]: by the path,
+  `probe.md`, `probe.ipynb` and `probe.js` were each the focused row at the first or second read after the text, 6 to 104 ms on, the row
+  `<name> <the folder's real path>, file results` — the folder named whole —, in a window the desktop did not show too. By the name, the search
+  listed no row of `probe.md` in 30 s in every run of CI's `windows` job since INFRA-112 (run 47246964922, 1.149.0, the page focused and
+  shown: the first row `probe.txt, recently opened`) and in one of four runs on macOS (INFRA-222). Whether VS Code asks its search for a path
+  was not read, nor what Windows lists for one: the probe types the folder as `fs.realpathSync.native` names it — links followed, and an 8.3 short name written out on Windows, inferred
+  and not read — where the window opened the folder as spelled (on macOS `/var` against `/private/var`, and the reaches passed so).
