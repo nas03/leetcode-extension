@@ -497,7 +497,20 @@ written before that day — is this list.
   that do not after them, and `slow` typed sends its one row to the end; two suite specs pin both on purpose (BACKLOG P2-81),
   so a VS Code that lists these rows in another order turns them red. Which rule of VS Code's gives these orders was not
   read. With the value empty the rows are listed as set — and again so once `value` was set to `''` on a list that stood
-  reordered —, so `showHints` clears the value whenever it reveals a hint (P2-81).
+  reordered —, so `showHints` clears the value whenever it reveals a hint (P2-81). Not read, and left so by a human's decision of
+  2026-12-04 — not measured, recorded as a limit (BACKLOG P2-431): the order of a hint's rows under text typed against a label that
+  holds the zero-width space the bullet on `$(name)` in a row speaks of — `$(error)`, `(error)` or `error` typed into the list of hints,
+  a row made harmless by `hintRows` (`src/text/hints.ts`) because its hint holds `$(` —, and against such a label as it came, in a
+  list of the spec's own. The reading above is of rows whose labels hold neither: the two specs that pin it
+  (`src/test/suite/showHints.test.ts`) type `the` and `slow` into the hints of the spec's own — the third typing of `the`, in the
+  spec below them, reads an order only after the text was cleared —; and P2-23b's spec reads its row, made harmless, from `items`
+  alone: nothing was typed there, nor into the page that P2-23b read (the bullet on `$(name)` in a row). No user is known to meet
+  it: LeetCode has not been seen to send `$(` in a hint [read 2026-12-04: the tree keeps three, Two Sum's
+  (`src/test/unit/responses/live-hints-two-sum.json`), and none holds one; the other three captures hold `[]`, `[]` and `null`]. Nor is
+  anybody held up by it, read from the code: every row always shows, so the text
+  hides none; Enter reveals the next hint — or closes the list on the last — whatever row has the focus, for `onDidAccept` reads
+  none (`src/showHints.ts`); and each hint is revealed with the text cleared. At most the order of the rows under text standing is
+  another than the one read above, which README leaves to VS Code ("may list the rows in an order of its own").
 - A QuickPick VS Code makes has `matchOnDescription` and `matchOnDetail` on, and `showHints` turns both off, for the number of a hint is
   not text to match [executed 2026-12-01, VS Code 1.74.0 and 1.148.0; the same on both]: `matchOnDescription` decides which rows are
   listed — on rows without `alwaysShow`, `Hint 2` typed lists none with it off and the row described so alone with it on —, never their
@@ -762,7 +775,9 @@ written before that day — is this list.
   1.149.0, of 9 rows 6 on 1.74.0, in the suite's window —, so a row past them is not there to read; and a row of one line keeps the element of the
   detail of a row its element stood for before — on 1.149.0 hidden (`display: none`, its `aria-label` that of the old row, `two-sum` under `$(error) L1`);
   on 1.74.0 in the row's `innerText` as a second line (` L1`, a line break, `cat-and-mouse`), whether drawn or not not read —, so what a row shows is read
-  from the text of its label and of its detail, not from a row's `aria-label` or its `innerText` whole.
+  from the text of its label and of its detail, not from a row's `aria-label` or its `innerText` whole. Not read: what text typed
+  into a list does to the order of rows whose labels hold the space — a limit recorded, in the bullet on rows that all `alwaysShow`
+  (BACKLOG P2-431).
 - VS Code shows no dialog in a test host [executed 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0, BACKLOG P2-22; a throwaway spec of the
   suite, since removed, the page read as the bullet on reading it from the suite says]: `vscode.window.showInformationMessage(text, { modal:
   true })` rejects with `DialogService: refused to show dialog in tests. Contents: <text>` on 1.149.0 and with `DialogService: refused to show

@@ -8671,7 +8671,7 @@ each names P2-23a's reading now —; README's tree, the row of `text/hints.ts`. 
 3745 in 58 files; ext on VS Code 1.149.0: 368 passing, 3 pending, then 1 passing, exit 0 for both launches; the floor (`npm run test:ext:floor`)
 on 1.74.0: 368 passing, 3 pending, then 1 passing, exit 0 for both. Not run: the probe, CI. (2026-12-03)
 
-### [ ] P2-431 · Text typed into the list of hints against a label that holds the zero-width space: measured by nobody `S`
+### [x] P2-431 · Text typed into the list of hints against a label that holds the zero-width space: measured by nobody `S`
 **Why:** From the review of P2-23b. Since P2-23b the label of a hint's row holds a zero-width space between the `$` and the `(` of each `$(` of
 the hint, for VS Code reads `$(name)` in a label as an icon. VS Code filters the rows of a QuickPick by their label against the text typed:
 whether `$(error)`, a part of it, or `error` typed lists and orders a row whose label holds the space as it did the hint as it came was not
@@ -8686,6 +8686,24 @@ integrator to route: the list of hints is `src/showHints.ts`, its spec `src/test
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** not measured, recorded as a limit: a Gotcha says the order of
 a hint's rows under typed text, against a label holding the zero-width space, was not read; no user is known to meet it — LeetCode has not been
 seen to send `$(`. Close with that record.
+**Done:** this commit — the decision's road, and nothing measured. GOTCHAS.md, in its bullet on rows that all `alwaysShow` (the order of a
+hint's rows under text typed), records the limit: the order under `$(error)`, `(error)` or `error` typed into the list of hints was not read
+against a label that holds the zero-width space — a row made harmless by `hintRows` (`src/text/hints.ts`) —, nor against such a label as it
+came in a list of the spec's own; the reading the bullet had is of rows whose labels hold neither — the two specs that pin it
+(`src/test/suite/showHints.test.ts`) type `the` and `slow` into the hints of the spec's own, and P2-23b's spec reads its row from `items`
+alone, nothing typed there nor into the page that P2-23b read —; no user is known to meet it; and nobody is held up by it, as read from the
+code: every row always shows, `onDidAccept` reads no row (`src/showHints.ts`), and each hint is revealed with the text cleared. The bullet on
+`$(name)` in a row points there. Read for it [2026-12-04]: the tree's four captures of hints — Two Sum's three
+(`src/test/unit/responses/live-hints-two-sum.json`), none holding `$(`, and `[]`, `[]` and `null` in the other three — as P2-23b's record said
+of the three hints. No source, spec, README or CHANGELOG line changed: a Gotcha is no user's change, and README's "typing in the list hides no
+row, but while the text stands VS Code may list the rows in an order of its own" says what is known. Review (loop-reviewer, foreground: 1.5
+min / 100.1k tokens / 24 tool uses; read-only): APPROVE, no must-fix; two should-fix taken — the Gotcha said P2-23b's spec reads its row
+from `items` alone, as if no page had read a row made harmless: P2-23b read the page too, with nothing typed, and the Gotcha says both now;
+the third typing of `the` in the suite's spec, which reads an order only after the text was cleared, is named beside the two that pin the
+reading —; the checkbox and the two lines filled here were the rest. Follow-ups: none. Gate: check 3950 in 62 files; ext on VS Code 1.149.0:
+364 passing, 8 pending, then 1 passing, exit 0 for both launches — run before the record's last lines were written and two lines of the Gotcha
+were wrapped anew, no word changed by either; `npm run check` once more after the last edit: 3950 again. Not run: the page, the floor, the
+probe, Linux, Windows. (2026-12-04)
 
 ### [x] P2-25 · Enter on a problem row, on VS Code's own QuickPick `S`
 **Why:** P0-9b built a way to run the command on the real list (write its `value` to type, read `activeItems` for the listed
@@ -15283,7 +15301,7 @@ whether that or this item's refusal is the road for the three commands is for th
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
-### [ ] P2-448 · On a Windows whose Store alias answers `python`, Run Examples reports an exit code and names no way out `S`
+### [!] P2-448 · On a Windows whose Store alias answers `python`, Run Examples reports an exit code and names no way out `S`
 **Why:** Found by the review of INFRA-210 [remembered of Windows, not run: the user has no machine, INFRA-185]. Where the setting names no
 interpreter, `interpreterOf` starts `python` on Windows since INFRA-210, as it started `python3` before. With the Microsoft Store's execution alias
 on and no Python installed, each name is answered by the alias, as a shell is remembered to show: it prints `Python was not found; run without
@@ -15296,6 +15314,15 @@ alias on and no Python installed; the channel's line for that exit ends with the
 `python.defaultInterpreterPath`, or turn the alias off —, README's Troubleshooting has its row, and a spec gives the command that exit as a
 stand-in does.
 **Notes:** needs a human's reading on a Windows machine before any lane takes it; nothing to build before it. The features lane's, by its files.
+**Blocked:** that reading: the user has no Windows machine (INFRA-185) and a lane runs on the user's own, so no session here can make it;
+nothing was built, as the Notes say. Read from the code instead [2026-12-04]: the channel's own lines name the setting on the `not-started`
+one alone; the line for an exit code is `Python ended with exit code <code> before it reported on the examples.`, and what the process
+printed follows under it; README's row of that message says "Check the interpreter's version; the lines below the message say more". Unblocked
+when a human decides one of: set aside, as the Windows halves of P2-322, INFRA-128 and INFRA-149 were on 2026-12-03 — closed unmeasured, the
+line as it is —; or built on the answer as remembered, the alias's text and the exit code 9009, with a spec's stand-in, the reading waived
+and the Notes' first clause changed with that decision; or the reading is put into this record, from a machine that has it or from a run of
+CI's `windows` job that a human reads (INFRA-185: CI is the only Windows evidence; whether that runner can be made to answer `python` by the
+alias was not read). **Attempts:** 0 — nothing was built; no WIP branch.
 
 ### [ ] P2-442 · An untitled document made by the API reads `isDirty` true whatever it holds: reported so by fiat as it is made `S`
 **Why:** Found by P2-199. The Gotcha on a document opened empty reading `isDirty === true` while it is empty has its cause [read 2026-12-03, in each
