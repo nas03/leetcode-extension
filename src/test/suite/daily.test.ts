@@ -8,11 +8,13 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
 import { DailyCommandDeps, fetchDailyProblem } from '../../daily';
+import { outputPanelMessage } from '../../fetchAndInsert';
 import { LeetCodeCrawler, LeetCodeProblem } from '../../leetcodeCrawler';
 import { AUTO, unsupportedLanguageMessage } from '../../text/languages';
 import { formatProblemContent } from '../../text/python';
 import { noWait } from '../unit/fixtures';
 import { inLineEndingsOf } from './everyOS';
+import { withOutputChannel } from './outputPanel';
 import { openUntitled } from './untitled';
 
 // BACKLOG P1-1e. The first suite and the last give no reader of `leetcode.language` in their specs, so the command's own reads VS
@@ -288,6 +290,23 @@ suite('LeetCode: Fetch Daily Problem', () => {
         assert.deepStrictEqual(shown.errors, ['No active editor found. Please open a file first.']);
         assert.deepStrictEqual(shown.information, []);
     });
+
+    // BACKLOG P2-42. With the Output panel focused, VS Code's active editor is the channel's — the premise is `showOutputChannel`'s —, and it cannot hold
+    // the problem: an edit of it resolves `true` and changes nothing [executed 2026-12-04, VS Code 1.74.0 and 1.149.0]. So it is reported as with no file
+    // open, before LeetCode is asked; up to this item the challenge was fetched and the message said it was inserted. That it is the command that reports
+    // it — and not the seam, whose own check would report the same message before the fetch is asked for — is the next suite's spec of the order against
+    // the setting that holds it: under a command without its check this spec passes
+    test('with the Output panel focused, it is reported before LeetCode is asked', async () => {
+        await withOutputChannel(async () => {
+            const shown = nothingShown();
+            const requests: Request[] = [];
+            await fetchDailyProblem(crawlerOn(requests), recording(shown));
+
+            assert.deepStrictEqual(requests, []);
+            assert.deepStrictEqual(shown.errors, [outputPanelMessage]);
+            assert.deepStrictEqual(shown.information, []);
+        });
+    });
 });
 
 // BACKLOG P1-1e. The language today's challenge is fetched in: the one the setting `leetcode.language` names, or, at `auto`, the
@@ -358,6 +377,23 @@ suite('the language LeetCode: Fetch Daily Problem fetches in', () => {
         assert.deepStrictEqual(shown.information, []);
         assert.strictEqual(progress.runs, 0, 'no progress notification');
         assert.deepStrictEqual(requests, []);
+    });
+
+    // BACKLOG P2-42. The Output panel comes before the setting too, as the missing file does: the command reports it itself, where its seam would report it
+    // only after the setting was read — under a seam alone this spec read the setting's message [executed 2026-12-04, VS Code 1.74.0]. The editor is
+    // `showOutputChannel`'s, as by the first suite's spec of it
+    test('with the Output panel focused, it is what is reported: it comes before a setting that names no language', async () => {
+        await withOutputChannel(async () => {
+            const shown = nothingShown();
+            const requests: Request[] = [];
+            const progress = { runs: 0 };
+            await fetchDailyProblem(crawlerOn(requests), { ...recording(shown), withProgress: progressCounted(progress), languageSetting: () => 'python' });
+
+            assert.deepStrictEqual(shown.errors, [outputPanelMessage]);
+            assert.deepStrictEqual(shown.information, []);
+            assert.strictEqual(progress.runs, 0, 'no progress notification');
+            assert.deepStrictEqual(requests, []);
+        });
     });
 });
 

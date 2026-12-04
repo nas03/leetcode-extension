@@ -5,6 +5,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ## [Unreleased]
 
 ### Fixed
+- **With the Output panel focused, `LeetCode: Fetch Problem` and `LeetCode: Fetch Daily Problem` said the problem was fetched, and nothing was
+  there**: VS Code's active editor is then the channel's, and it takes no text: the edit went through as far as VS Code reported, and the
+  success message named a problem that was in no file. Both commands now say that the Output panel cannot hold the problem — the first opens
+  no list, and neither asks LeetCode —; click into the file of your solution and run the command again. A file that is read-only on disk
+  takes the problem as it does text you type; the save fails while the file is read-only (BACKLOG P2-42).
 - **A search finds the problems of the day before while LeetCode cannot be reached**: every search runs over LeetCode's problem list, which
   the extension keeps for 24 hours. The next day a search downloaded the list again, and when LeetCode did not answer — offline, or
   LeetCode down — the search ended in its error row although the list from the day before was still there. The search now runs over that

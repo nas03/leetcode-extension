@@ -3,7 +3,7 @@
 // does the lookup — in the language the setting `leetcode.language` and the language of the active file choose
 // (`problemLanguage`, src/text/languages.ts; BACKLOG P1-1e).
 import * as vscode from 'vscode';
-import { FetchAndInsertDeps, fetchAndInsert, noEditorMessage } from './fetchAndInsert';
+import { FetchAndInsertDeps, fetchAndInsert, isOutputChannel, noEditorMessage, outputPanelMessage } from './fetchAndInsert';
 import { languageSetting } from './languageSetting';
 import type { LeetCodeCrawler } from './leetcodeCrawler';
 import { problemLanguage, unsupportedLanguageMessage } from './text/languages';
@@ -24,7 +24,8 @@ export type DailyCommandDeps = Pick<FetchAndInsertDeps, 'withProgress' | 'insert
  * `leetcode.insertPosition` says —, with the progress, the messages and the errors of a picked
  * problem — in the language the setting `leetcode.language` and that editor's document choose (`problemLanguage`),
  * as `LeetCode: Fetch Problem` writes a picked one (src/pickProblem.ts). With no editor, that is reported, and so is
- * a setting that names no language the extension supports: the missing file first. Both end the command there, before
+ * an Output channel as the active editor, which cannot hold the problem (BACKLOG P2-42): each before the setting is read, so before a setting that
+ * names no language the extension supports is reported. Each ends the command there, before
  * LeetCode is asked for the challenge and without a progress notification. `deps` replaces the setting and what the
  * command shows (they default to VS Code's own), so that a test can read them instead of showing them.
  */
@@ -37,6 +38,11 @@ export async function fetchDailyProblem(crawler: Pick<LeetCodeCrawler, 'fetchDai
   const editor = vscode.window.activeTextEditor;
   if (!editor) {
     showErrorMessage(noEditorMessage);
+    return;
+  }
+  // The Output panel focused: VS Code's active editor is then the channel's, which cannot hold the problem (BACKLOG P2-42)
+  if (isOutputChannel(editor.document)) {
+    showErrorMessage(outputPanelMessage);
     return;
   }
 

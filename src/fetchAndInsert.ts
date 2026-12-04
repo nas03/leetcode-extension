@@ -69,6 +69,24 @@ export function insertPositionSetting(): unknown {
 export const noEditorMessage = 'No active editor found. Please open a file first.';
 
 /**
+ * Whether `document` is an Output channel's: one shown in the Output panel — any extension's channel, Tasks among them. While one has the focus, VS Code
+ * calls its editor the active one — a document of the scheme `output`, in the language `Log`, among the visible editors with no column —, and it cannot
+ * hold the problem: an edit of it resolves `true` and leaves its text as it was, so a success message would speak of a problem that is not there
+ * [executed 2026-12-04, VS Code 1.74.0 and 1.149.0]; so does the channel's document shown as a text editor, by `showTextDocument` of its URI
+ * [executed the same day, 1.74.0]. Told by the scheme alone: `Log` is the language of a `.log` file on disk too. Other editors that are
+ * no file's — a notebook cell's, the accessible view of a terminal — are left alone: whether they hold the problem was not measured (BACKLOG P2-454).
+ */
+export function isOutputChannel(document: { readonly uri: { readonly scheme: string } }): boolean {
+    return document.uri.scheme === 'output';
+}
+
+/**
+ * Shown when the editor active as the command ran shows an Output channel (BACKLOG P2-42): by `fetchAndInsert` and by each command that reads the editor
+ * before it has anything done, before anything is fetched — as `noEditorMessage` is when there is no editor at all.
+ */
+export const outputPanelMessage = 'The Output panel cannot hold the problem. Click into a file, then run the command again.';
+
+/**
  * Shown when the editor did not take the problem, although LeetCode gave it — its document was closed meanwhile, or changed before
  * each of the seam's two edits (BACKLOG P2-188: a first refusal is tried once more). It names the editor as the commands read it: the
  * file that was active when the command ran.
@@ -209,7 +227,8 @@ async function editorShowing(editor: vscode.TextEditor): Promise<vscode.TextEdit
  * language that is, is the fetch's: the command chose one before and asks the crawler for it — and the problem comes in it, or,
  * LeetCode having no starter in it, in the one language sharing the file that LeetCode offers (BACKLOG P2-60) — and the message says
  * so where the two differ (BACKLOG P2-301). A missing editor is reported
- * before anything is fetched. When another file was shown in front of the editor's while LeetCode answered, the problem goes into the
+ * before anything is fetched, and so is one showing an Output channel, which cannot hold the problem (BACKLOG P2-42). A file that is read-only on disk is
+ * left as VS Code has it: it takes the problem as it takes typed text, and the save is VS Code's to refuse. When another file was shown in front of the editor's while LeetCode answered, the problem goes into the
  * editor that shows its document: the one in another group when the document is shown there — as either side of a diff editor too, in
  * that group or in the file's own (P2-186, P2-198) —, else the one that shows it again in its
  * own group, in front — the diff editor it is open in alone, where that is so (P2-197), and the diff the command ran in, open still (P2-433) —: with the focus when that group is VS Code's active one, otherwise without taking it (`editorShowing`;
@@ -230,9 +249,14 @@ export async function fetchAndInsert<TProblem>(
   const showErrorMessage = deps.showErrorMessage ?? ((message: string) => vscode.window.showErrorMessage(message));
   const showInformationMessage = deps.showInformationMessage ?? ((message: string) => vscode.window.showInformationMessage(message));
 
-  // Before anything is fetched: with no editor to insert into, there is nothing to ask LeetCode for
+  // Before anything is fetched: with no editor to insert into, there is nothing to ask LeetCode for — none at all, or an Output channel shown as the
+  // active editor, which cannot hold the problem (BACKLOG P2-42)
   if (!editor) {
     showErrorMessage(noEditorMessage);
+    return;
+  }
+  if (isOutputChannel(editor.document)) {
+    showErrorMessage(outputPanelMessage);
     return;
   }
 

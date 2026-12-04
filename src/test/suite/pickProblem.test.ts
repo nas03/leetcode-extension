@@ -8,12 +8,14 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
 import { favouritesStore, globalState } from '../../extension';
+import { outputPanelMessage } from '../../fetchAndInsert';
 import { FAVOURITES_STORE_KEY, FavouritesStore, SyncedStore, syncFavourites } from '../../favourites';
 import { LeetCodeError, Transport } from '../../leetcodeApi';
 import { LeetCodeCrawler, LeetCodeProblem, ProblemListStore } from '../../leetcodeCrawler';
 import { pickAndNewProblemFile } from '../../newFile';
 import { PickCrawler, PickProblemDeps, pickAndFetchProblem, ProblemList } from '../../pickProblem';
 import { FakeList } from './fakeList';
+import { withOutputChannel } from './outputPanel';
 import { ListedProblem, searchProblemList } from '../../search/local';
 import { formatProblemContent } from '../../text/python';
 import { AUTO, unsupportedLanguageMessage } from '../../text/languages';
@@ -1033,6 +1035,31 @@ suite('LeetCode: Fetch Problem', () => {
         assert.strictEqual(list.shown, 0);
         assert.deepStrictEqual(asked, []);
         assert.deepStrictEqual(fetched, []);
+    });
+
+    // BACKLOG P2-42. With the Output panel focused and no file shown, VS Code's active editor is the channel's — the premise is `showOutputChannel`'s —,
+    // and it cannot hold the problem: an edit of it resolves `true` and changes nothing [executed 2026-12-04, VS Code 1.74.0 and 1.149.0]. So it is
+    // reported as with no file open, before the list opens; up to this item the list opened, the problem was fetched, and the message said it was
+    // inserted. The file the suite shows before each spec (`setup`) is closed first, as by the spec above: a channel shown right after that file was
+    // shown left it the active editor, the channel's among the visible editors [executed 2026-12-04, VS Code 1.149.0, three runs; the floor not so run];
+    // where VS Code leaves another editor the active one, `showOutputChannel` shows the channel's document as a text editor (`./outputPanel.ts`)
+    test('with the Output panel focused, it is reported at once: no list opens, and nothing is searched or fetched', async () => {
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+        await withOutputChannel(async () => {
+            const fetched: Fetched[] = [];
+            const list = new FakeList();
+            const asked: Asked[] = [];
+            const shown: string[] = [];
+            const run = pickAndFetchProblem(crawlerAskedBy(asked, fetched), onList(list, shown));
+            // Escape, should a list have opened after all: no test waits for input
+            list.escape();
+            await run;
+
+            assert.deepStrictEqual(shown, [outputPanelMessage]);
+            assert.strictEqual(list.shown, 0);
+            assert.deepStrictEqual(asked, []);
+            assert.deepStrictEqual(fetched, []);
+        });
     });
 
     /** The message of an insert that did not happen, as `src/fetchAndInsert.ts` spells it. */

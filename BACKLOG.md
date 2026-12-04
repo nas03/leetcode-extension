@@ -4030,6 +4030,32 @@ sentence in README, whichever it is.
 **Notes:** needs human, the decision alone. The lane core's files, the command's (`src/pickProblem.ts`) and the crawler's: the crawler would
 have to say that the list it answered with was the saved one — `searchProblems` resolves with problems alone today.
 
+### [ ] P2-454 · The terminal's accessible buffer or a notebook cell as the active editor — the Debug Console too: does it hold the problem? `S`
+**Why:** Found while finishing P2-42, by reading; not run. P2-42 reports an Output channel as the active editor before anything is fetched, told
+by the scheme of its document (`isOutputChannel`, `src/fetchAndInsert.ts`). The other editors of VS Code that are no file's are left alone: the
+accessible buffer of a terminal — the active editor once focused, where it stays (CLAUDE.md, Gotchas; BACKLOG P2-70b) — and a notebook cell's,
+which `activeTextEditor` names with a notebook open (BACKLOG P2-191's record). What `TextEditor.edit` does in each was not measured: the Output
+channel's resolved `true` and changed nothing, the defect P2-42 closed, and the seam cannot tell a document that takes no text from one that does.
+The Debug Console focused is one more view that is no file's (the second look of P2-42's review): whether `activeTextEditor` then names a file's
+editor, `undefined`, or an editor of no file's was not read either.
+**Done when:** each measured on both VS Code versions — `edit` on a focused terminal's accessible buffer and on a notebook cell's editor: what
+it resolves and what the text holds after —, and what `activeTextEditor` names with the Debug Console focused; then a decision per case as
+P2-42's, report before the fetch or leave it, and README says so.
+**Notes:** The lane core's files, the seam's and the two commands'. The suite has a helper for the buffer (`focusTerminalBuffer`,
+`src/test/suite/terminalBuffer.ts`, whose specs `index.ts` lists last); a notebook is opened by Quick Open in the probe (INFRA-26). P2-42's two
+decisions are a human's to ratify with it.
+
+### [ ] P2-455 · `withOutputChannel`'s failure paths are held by no spec: a unit spec with `vscode` mocked, as `openUntitled`'s has `S`
+**Why:** The review of P2-42 and its third session's repairs, by reading and by one throwaway. The suite's helper (`src/test/suite/outputPanel.ts`)
+shows an Output channel, runs a spec's body and closes by the panel first. Its four specs hold the road where all goes well; none holds where
+something fails — the body's error kept where the closing fails too, the closing's error where the body passes, and the channel closed, the first
+error thrown, where the showing as a text editor is refused. [executed 2026-12-04, vitest 5.1.2, `vscode` mocked, by a throwaway spec at the end of
+`src/test/unit/untitled.test.ts`, since removed] each of the three as the helper's comments say.
+**Done when:** a unit spec of a file of its own — as `src/test/unit/untitled.test.ts` is `openUntitled`'s (P2-201a), with a mocked `vscode` of its
+own — holds the three paths, and is red under a helper that throws the closing's error over the body's, one that leaves the channel undisposed
+where the showing is refused, and one that swallows the closing's error where the body passes.
+**Notes:** The lane core's files. Left out of P2-42 for its size. The throwaway's refusal came from `vscode.ViewColumn`, undefined on that file's
+mock — the helper reads it off the module, not off `window` —; the path of a refusal all the same, and a spec of its own defines it.
 ### [x] P2-433 · A side of a diff still open but hidden, its file also in a hidden text tab: the text tab is shown again, not the diff `S`
 **Why:** The review of P2-415, by reading; not run. Since P2-415 an editor of no column is shown again in the group of the file's text tab
 (`textTabColumn`, `src/fetchAndInsert.ts`), and `diffShownAgain` is reached only where no text tab holds the file. So a command run in a
@@ -4895,6 +4921,13 @@ ended `270 passing, 4 pending, 3 failing`, `Exit code: 1`, in a minute where the
 runs around it in BACKLOG.md alone. Its four pending say the window was unfocused, so these three failed for no reason of the focus's. None
 of the three titles was read — the pipe kept the summary's lines alone —, and the two runs after it ended `273 passing, 4 pending`. Whether
 another lane's suite was running at the same moment was not looked at.
+**Seen again (lane core, 2026-12-04, on 1.74.0, the window with the desktop's focus for two of the three; a run of P2-42's third session, two
+throwaway specs of the suite at the head of `fetchAndInsert.test.ts`, since removed):** one `npm run test:ext:floor` ended `375 passing, 1 pending,
+3 failing`, `Exit code: 1`. Two are the throwaways', their facts read from their assertions; the third title was not kept — the run's filter was
+written around the throwaways' titles. By its counts two of the three self-skipping specs ran, one passed and one failed. The two floor runs after,
+the throwaways still in, ended `374 passing, 3 pending, 2 failing`, the throwaways alone; the two runs of the tree without them, before and after
+that item's review, ended `374 passing, 3 pending` and failed none. Whether a person was at the desktop, and whether the throwaway that called
+`document.save()` on a read-only file had a part, was not read.
 
 ### [x] P2-206 · On the floor, a `showTextDocument` started in the turn of an edit to the editor in front does not settle, and at times its file is not shown within 2 s — not read; not reproduced 2026-12-01, the promise settles as its editor is shown `S`
 **Why:** Seen by the probe of P2-204 on VS Code 1.74.0, and on 1.148.0 not. In the last form of the probe the promise of a
@@ -8106,7 +8139,7 @@ README (Quick Start step 6, Troubleshooting) says so. From the review: a closed 
 show the document too (`hasTab`) — without it the file was opened again (spec "a file on disk closed …"); specs for the focus in another
 group (shown again in its own group) and for `cursor` on a file shown again; `npm run test:ext:floor` passes (2026-11-30)
 
-### [ ] P2-42 · An editor that cannot hold the problem: a read-only file takes the insert, an output panel drops it `S`
+### [x] P2-42 · An editor that cannot hold the problem: a read-only file takes the insert, an output panel drops it `S`
 **Why:** [executed 2026-11-29] A file whose mode is 0o444, opened in VS Code 1.74.0 and 1.148.0: `TextEditor.edit` resolves `true` and
 the document is dirty — the extension reports success, and saving fails later. An output channel shown as the active editor (measured
 once, on 1.148.0 only): `edit` resolved `true` and its text did not change — success is reported and nothing is there. Both predate
@@ -8116,6 +8149,62 @@ says so.
 **Notes:** How a spec could know: the file's mode is not in the floor's `@types/vscode` (`workspace.fs.stat` is newer), a panel's
 `languageId`/`uri.scheme` is. Also seen in the probe: `workbench.action.closeAllEditors` left the editor of a disposed output channel
 open — a spec that shows one must not rely on a teardown. Not measured: a diff editor, a webview, the Settings UI.
+**Done:** this commit — (2026-12-04; three sessions: the first was cut off after its measurements, its build and most of its specs, the second
+after its gate runs and its first writing of this record, before any review, and the third reviewed, repaired and commits). Measured on VS Code
+1.149.0 and on 1.74.0 [macOS arm64; the first session's throwaway spec of the suite, since removed, and the two specs it left in
+`src/test/suite/fetchAndInsert.test.ts`, which the suite's runs hold on both versions; read again by the third on both versions, by two throwaway
+specs since removed]. (1) An Output channel shown by `channel.show()` is the active editor where the focus is — a document of the scheme
+`output`, in the language `Log` —, and it takes no text: `TextEditor.edit` resolves `true` and its text stays [read again: `output line 1\n` still,
+the document not dirty, the editor of no column], so up to here the seam said `Successfully fetched problem` of a problem that was in no file; the
+channel's document shown as a text editor (`showTextDocument` of its URI) likewise [executed 2026-12-04, 1.74.0]. (2) A file of mode 0o444 takes
+the problem as it takes typed text: `edit` resolves `true`, the document is dirty, and `document.save()` resolves `false`, the document staying
+dirty with its text [read again: `save()` `false`, dirty still, its 14 lines kept]. Decisions, one per case, a human's to ratify: the Output
+channel is reported before anything is fetched; the read-only file is left as VS Code has it — the problem is in the editor, so the success
+message is true, and the save is VS Code's to refuse —, for the file's mode does not say that a save will fail (`workspace.fs.stat` reports no
+permission for it). What VS Code shows for the save that fails was not read, so README and CHANGELOG say that the save fails and no more. Built:
+`isOutputChannel` (the scheme alone) and `outputPanelMessage` (`src/fetchAndInsert.ts`); the seam, `pickAndFetchProblem` — before its list opens —
+and `fetchDailyProblem` — before it reads the setting — report it; `LeetCode: New Problem File` reads no editor and goes on. Specs: three of the
+unit seam's with `vscode` mocked (`src/test/unit/fetchAndInsert.test.ts`); in the suite the seam's on a real channel, the pick command's and two
+of the daily command's (`pickProblem.test.ts`, `daily.test.ts`), and one of the read-only file — the four of the panel through `withOutputChannel`
+(`src/test/suite/outputPanel.ts`, new), which shows the channel, runs the spec's body and closes by the panel first: a channel disposed of with the
+panel open has the Tasks output shown in its place, as the active editor (CLAUDE.md, Gotchas). The daily command's first spec passes under a
+command without its check too — the seam reports the same message before the fetch is asked for —; its spec of the order against the setting is
+what holds the command's own check. Red under mutants [the second session, on 1.74.0; the third ran each again on 1.149.0 — the two unit ones by
+vitest, on the tree as the second left it; the two commands' by `npm run test:ext`, once on that tree and once more on the final one —]: the seam
+going on to the edit — one fetch: `1 failed | 29 passed (30)` —; `isOutputChannel` answering `true` for every scheme — `29 failed | 1 passed
+(30)` —; the pick command's check off — its spec alone, its list opened: `373 passing, 3 pending, 1 failing`, and on the final tree `368 passing,
+8 pending, 1 failing` —; the daily command's check off — its spec of the setting's order alone, the setting's message shown: `373 passing, 3
+pending, 1 failing`, and on the final tree `368 passing, 8 pending, 1 failing`, the same run's first line `Extension tests on VS Code 1.149.0`.
+The pending of a 1.149.0 run were 2, 3 or 8, by the window's focus at each spec that skips itself.
+What the first session left, the second repaired: a lost space in CLAUDE.md's Layout, an orphaned doc comment and a closing never seen
+needed in the helper, and its premise failing on 1.74.0 in two floor runs — two of its three specs —: in a window without the desktop's focus
+`channel.show()` does not make every channel the active editor, so where none is a second on, the helper shows the channel's document as a text
+editor, which makes an editor of it the active one by the API (CLAUDE.md, Gotchas). What the second left, the third: this record's runs were one
+session's, written as the item's; the helper's showing as a text editor was unguarded — a refusal left the channel undisposed and the panel open
+—, and a spec's body that failed lost its error to its cleanup's; the read-only spec wrote its file outside its `try`; a Layout entry's spacing
+was changed; "VS Code reports the error when you save it" told of a notification nobody had read; and the inbox item sat under an id `autonomy`
+had taken meanwhile (P2-453; now P2-454). The helper's own failure paths — the body's error kept where the closing fails too, the closing's error
+where the body passes, the channel closed where the showing as a text editor throws — were read by a throwaway unit spec with `vscode` mocked,
+since removed, and are held by none (P2-455). Gate [the third session, windows mostly without the desktop's focus]: `npm run check` 3915 passed,
+before its repairs, after them, and last on the final tree; `npm run test:ext` on 1.149.0 375 passing, 2 pending, then 1 passing — the tree as
+the second left it —, and 369 passing, 8 pending, then 1 passing on the final tree, exit 0; `npm run test:ext:floor` on 1.74.0 374 passing, 3
+pending, then 1 passing — the tree as the second left it, and the final one —, exit 0; the pending are the specs that skip themselves when keys
+reach no window (P2-377). The second session's lines said 377 passing and none pending on
+both — by its counts, a window with the desktop's focus at each of the three's start —; those runs the third did not see. One floor run of the
+third's, two throwaway specs in it, ended `375 passing, 1 pending, 3 failing`: the two throwaways, and a third spec whose title the run's filter
+did not keep — P2-289's symptom, written under its record. Review (loop-reviewer, foreground, read-only: 12.2 min, 51 tool uses): CHANGES
+REQUIRED — one must-fix, this record's runs and sessions, taken; seven should-fix, all seven taken (the helper's guard and `withOutputChannel`,
+the read-only spec's `try`, the Layout entry, the hedges of README, CHANGELOG and GOTCHAS, the daily spec's comment).
+Second look (the same agent's definition, a context of its own: 14.3 min, 40 tool uses): CHANGES REQUIRED — one
+must-fix, the mutants' versions and counts, taken: both commands' mutants run again on the final tree, their lines above; four should-fix, all
+four taken (the gate's lines on the final tree, the size, the closing's message naming what stays shown, `isOutputChannel`'s comment pointing at
+P2-454); its three follow-ups — the channel disposed where the panel's closing is refused, built into the helper and so in the final gate; the
+Windows job's reading of the read-only spec, with README's sentence of it, left for the human; the Debug Console, a case more in P2-454 —.
+Size: 547 raw lines in 14
+files for an `S` — past the 400 of the rule; 465 of them stood when the third session began. Not run: Linux, Windows — the read-only spec's
+premise by the file's mode, for CI's jobs to read, and with it README's "nothing is refused", if VS Code there does not take the edit —, a
+window with the desktop's focus on 1.74.0 — whether there `channel.show()` makes every channel the active editor —, the Tasks output edited, a
+notebook cell's editor, a terminal's accessible buffer and the Debug Console (P2-454).
 
 ### [x] P2-22 · The row of a failed search: can the whole cause be read? `S`
 **Why:** Since P0-9b a failed search leaves one row, label `Search error` with the cause as its `detail`, that stays whatever

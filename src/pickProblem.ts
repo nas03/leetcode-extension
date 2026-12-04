@@ -6,7 +6,7 @@
 // crawler that never reaches LeetCode.
 import * as vscode from 'vscode';
 import { FAVOURITES_STORE_KEY, Favourite, favouritesAsListed, favouritesFirst, favouritesOf, FavouritesStore, isStarred, toggledFavourites } from './favourites';
-import { fetchAndInsert, FetchAndInsertDeps, noEditorMessage, ProblemSelection } from './fetchAndInsert';
+import { fetchAndInsert, FetchAndInsertDeps, isOutputChannel, noEditorMessage, outputPanelMessage, ProblemSelection } from './fetchAndInsert';
 import { languageSetting } from './languageSetting';
 import { pickedProblem } from './pickedProblem';
 import { parseSearchQuery } from './search/query';
@@ -225,7 +225,8 @@ function toRow(problem: LeetCodeProblemInfo, alwaysShow: boolean, favourites?: r
  * editor's document choose (`problemLanguage`): the one the setting names, whatever the document's; under `auto`, the
  * setting's default, the document's language, and Python3 for a document in a language the extension does not write in.
  *
- * With no editor at all, the command reports that and ends before the list opens; so it does when the setting names no
+ * With no editor at all, the command reports that and ends before the list opens — and with an Output channel as the active editor, which
+ * cannot hold the problem (BACKLOG P2-42) —; so it does when the setting names no
  * language the extension supports. Resolves once the list is closed and, when a problem was picked, its fetch and
  * insert are done. `deps` replaces the list, the delay, the setting and what the command shows (they default to VS
  * Code's own), so that a test can drive the command and read what it would have shown.
@@ -238,6 +239,11 @@ export async function pickAndFetchProblem(crawler: PickCrawler, deps: PickProble
   const editor = vscode.window.activeTextEditor;
   if (!editor) {
     showErrorMessage(noEditorMessage);
+    return;
+  }
+  // The Output panel focused: VS Code's active editor is then the channel's, which cannot hold the problem (BACKLOG P2-42)
+  if (isOutputChannel(editor.document)) {
+    showErrorMessage(outputPanelMessage);
     return;
   }
 

@@ -288,6 +288,45 @@ written before that day — is this list.
   document's start too, and as it was on 1.74.0 [executed 2026-11-30; `src/test/suite/fetchAndInsert.test.ts`, its spec of a closed
   editor at `cursor`]. Since P0-9c the pick command opens no list without
   an editor: both suites of `src/test/suite/pickProblem.test.ts` show an untitled document before each spec.
+- An Output channel shown is the active editor where the focus is, and it cannot hold the problem; a file that is read-only on disk takes the
+  problem as typed text does [executed 2026-12-04, macOS arm64, VS Code 1.149.0 and 1.74.0, in windows that read `state.focused` `true` where it
+  was read; BACKLOG P2-42's record; a throwaway spec of the suite, since removed, and the two specs it left in
+  `src/test/suite/fetchAndInsert.test.ts`]. A channel of the extension's own, shown by `channel.show()`: its editor is `activeTextEditor` and
+  among `visibleTextEditors`, its `viewColumn` `undefined`; its document is of the scheme `output` —
+  `output:extension-output-<publisher>.<extension>-%23<n>-<channel>` —, in the language `Log`, not untitled; no tab of `tabGroups` names it. Given
+  to the seam, it took the problem as VS Code resolves an edit of it, `true`, and its text stayed as it was — an `edit` on the editor alone
+  likewise —: the message said `Successfully fetched problem`, the document not dirty. Which editor is the active one follows the focus [executed
+  the same day, both versions]: with no file shown the channel's is; a file shown without the focus asked for (`preserveFocus`) leaves it so, the
+  file among the visible editors; shown with the focus the file is, the channel's still among the visible. A file the suite's `setup` showed right
+  before `channel.show()` was the active editor 2 s later, the channel's among the visible [executed the same day, 1.149.0, three runs; not run so
+  on the floor]. Since BACKLOG P2-42 the seam and the two commands report an Output channel as the active editor before anything is fetched
+  (`outputPanelMessage`, told by the scheme). For a spec that shows one: `workbench.action.closeAllEditors` leaves the editor of a channel that
+  lives the active one; a channel disposed of with the panel open has the Tasks output (`output:tasks`) shown in its place, as the active editor,
+  within 300 ms — after a file was shown beside it too, and when the editors were closed right after the disposal —; with the panel closed first
+  (`workbench.action.closePanel`), then the channel disposed of and the editors closed, nothing stays [executed the same day, both versions, a
+  throwaway since removed]: `src/test/suite/outputPanel.ts` does so. In windows that read `state.focused` `false` [executed 2026-12-04, macOS
+  arm64, both versions, by the second of P2-42's three sessions: a throwaway spec at the head of `fetchAndInsert.test.ts`, since removed, and the helper's
+  lines of the suite's runs] 1.74.0 did not make every channel the active editor: the first shown in the window was made it, 42 ms after
+  `channel.show()`; a later one stayed among the visible editors, none active with no file shown and the file active with one shown — the same channel
+  after `workbench.action.closePanel` likewise —, and `channel.show()` again, `workbench.action.focusPanel`, a pause of 1 s after the editors were
+  closed and a file shown 300 ms before changed nothing; a file shown and the channel right after it made it active once, and four of six channels of
+  a later part of the same probe were active 700 ms after `show()`: why was not read. 1.149.0 made every channel shown the active editor, three of a
+  run. The channel's document shown as a text editor — `vscode.window.showTextDocument` of the URI of its editor's document, in column One —: an
+  `edit` of the editor returned resolved `true` and its text stayed, as the panel's did [executed, 1.74.0], and `activeTextEditor` was an editor of
+  the channel from then on: the text editor's on 1.149.0, three times, and on 1.74.0 the text editor's once and the panel's, of no column, once, the
+  two both among the visible editors each time [executed, the same day: the helper's second way forced for three of the suite's specs on both versions, before
+  the fourth was written, and met on 1.74.0 by one of a suite's run; by the seam's spec again in three floor runs of the committing session — 1.49 to 1.50 s
+  each, the first wait's second and the second way's, by the helper's pauses — a fourth run's time was not kept —, and not in its last, 0.46 s, where two
+  of the helper's four specs went each way]. So `showOutputChannel` shows the channel's document that way where its own `show()` has left
+  no editor of it the active one a second on, and hands over the active editor. A file of mode 0o444 [executed the
+  same day, both versions]: `edit` resolves `true`, the document is dirty, a key typed goes in, `document.save()` resolves `false` and the
+  document stays dirty with its text — VS Code logs `Unable to write file … (EntryWriteLocked (FileSystemError): Error: EACCES: permission
+  denied, open …)` on 1.74.0 —; `workspace.fs.stat` reports no `permissions` for it on either version; after `closeAllEditors` the document is
+  still open and no longer dirty. Read again by the committing session on both versions, by two throwaway specs of the suite, since removed: on
+  the channel's active editor an `edit` resolved `true`, its text `output line 1\n` still, the document not dirty — of no column, in the language
+  `Log` —; the read-only file, after the seam's insert: `save()` resolved `false`, the document dirty still, its 14 lines kept. Not read of the
+  read-only file: what VS Code shows for the save that fails; not read either: the Tasks output with the focus, Linux, Windows, a window without
+  the focus — the paragraph above on windows that read `state.focused` `false` is of the Output channel.
 - A file switched away from in the turn of the seam's edit does not have that edit refused [executed 2026-12-01, VS Code 1.74.0 and
   1.148.0; a throwaway spec of the suite since removed: four scenarios, 200 runs of each on each version]: from `deps.beforeEdit`,
   `showTextDocument(other)` started and not waited for, before the first attempt alone — the first edit was applied in 400 of 400 on each
