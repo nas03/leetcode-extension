@@ -554,7 +554,11 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   none of the four pages no spec imported; all five once `src/test/unit/capturedList.ts` imported them]. So a module under `src/test/unit/` that
   imports captures loads in the extension suite too, from `out/`: `capturedDifficulties` there does — the difficulties of LeetCode's list as
   five captured pages give them, by id, and `capturedPaidOnly` since P2-379, whether LeetCode makes each Premium-only —, and
-  `src/test/suite/pickProblem.test.ts` imports it (P2-298), as `newFile.test.ts` and `acceptance.test.ts` do since P2-380. Reading a capture by
+  `src/test/suite/pickProblem.test.ts` imports it (P2-298), as `newFile.test.ts` and `acceptance.test.ts` do since P2-380. The difficulty a
+  spec writes for a fetched problem — the `question` of an answer to the problem query, a `LeetCodeProblem` — is the fixture's choice, which no
+  spec has to hold to a capture (P2-397, a human's decision of 2026-12-04; one does and stays: `src/test/unit/text/comments.test.ts` spells
+  the header of the captured problem 175); a list entry's is LeetCode's own wherever the captured pages hold its problem, as the lines naming
+  P2-380 in the specs say. Reading a capture by
   eye, take one
   problem a command line (`git grep -o`): seventeen entries in one listing were misread once.
 

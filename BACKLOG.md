@@ -6458,7 +6458,7 @@ unattended `npm run test:ext:floor` keeps its pending titles (mocha prints them 
 and `src/test/suite/showHints.test.ts`. Whether the loop can bring a loss and a return of the focus about inside one spec is not known: the
 probes of P2-377's record waited for losses that other windows brought.
 
-### [ ] P2-397 · A fetched problem's difficulty is spelled in fifteen files under `src/test`; no reading holds one to a capture `S`
+### [x] P2-397 · A fetched problem's difficulty is spelled in fifteen files under `src/test`; no reading holds one to a capture `S`
 **Why:** P2-380's sweep, which read problem-list entries alone. Also spelled in the specs is a fetched problem's difficulty — the `question` of an
 answer to the problem query as a spec writes it, a `LeetCodeProblem` as `fetchProblem` resolves with one —: [measured 2026-12-03, `git grep
 "difficulty: '" -- src/test`] fifteen files spell one, every
@@ -6472,6 +6472,26 @@ with a sentence here that such a difficulty is a fixture's choice. If read: a li
 **Notes:** lane search's, its own follow-up (filed beside P2-392, as that lane has no inbox). The files are other lanes'.
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** the difficulties are not read against a capture: a fetched
 problem's difficulty in a spec is the fixture's choice, and one sentence says so where the item names. Close.
+**Done:** this commit — the human's decision above, the Done when's other road: **a fetched problem's difficulty in a spec is the fixture's choice.**
+The `question` of an answer to the problem query, a `LeetCodeProblem` as `fetchProblem` resolves with one: the `difficulty` a fixture spells for
+one is held to no capture through `capturedDifficulties`, and no spec has to hold one to a capture. One does, through a capture of the query,
+and stays as it is (rule 4): `src/test/unit/text/comments.test.ts` builds the captured problem 175 of `combine-two-tables.json` in four places
+with `difficulty: question.difficulty`, and its spec "writes the captured problem 175 in MySQL as comments alone" spells the header it
+expects, `# LeetCode 175 - Difficulty: Easy` [read 2026-12-04, `git grep -n -E "question\.difficulty|Difficulty: (Easy|Medium|Hard)" -- src/test`:
+`question.difficulty` of a captured answer goes into a `LeetCodeProblem` in that file alone, and of a captured problem's that is the one
+header line spelled]. That `capturedDifficulties` holds list entries alone was read again before the closing: [measured the same day,
+`git grep -n capturedDifficulties -- src/test`] every use is in nine spec files — the suite's `acceptance`, `newFile` and `pickProblem`; the
+unit `favourites`, `leetcodeCrawler.network`, `pickProblem`, `pickedProblem`, `readme` and `search/local` —, each on a problem-list entry by
+`questionId` or `frontendQuestionId`, as the lines naming BACKLOG P2-380 in the specs say; `suiteCaptures.test.ts` names the import in rows
+of text alone, and `capturedList.ts` is where it is defined. So a list entry's difficulty stays LeetCode's own where the captured pages hold
+the problem, as P2-380 has it, and a fetched problem's is what its fixture says. No line was added to a spec: the files are other lanes',
+and the sentence the decision asks for is this record's, where the Done when names it. [measured the same day,
+`git grep -l -F "difficulty: '" -- src/test`] 24 files spell a difficulty today: the Why's fifteen; `terminalBuffer.test.ts`, a
+`LeetCodeProblem` of P2-70b's, the kind in a sixteenth file; and eight whose lines are a list entry's, a made-up problem's, a type's or a
+parsed query's. CLAUDE.md's Testing says the decision in one sentence, so that a session which reads no Done record files no such item
+again. No source, spec, README block or CHANGELOG entry changed. Gate on the changed tree, after the last edit: `npm run check` 3950 tests
+in 62 files; `npm run test:ext` on VS Code 1.149.0 364 passing, 8 pending, then 1 passing, exit 0 — the baseline the same. Not run: the
+floor, the probe, CI, Linux, Windows. (2026-12-04)
 
 ### [x] P2-123 · The star seen by a human in VS Code's own QuickPick `S`
 **Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** every row shows its star at the right; a click stars and unstars the problem with the list kept open and the focus where it was; a starred problem is listed before anything is typed — as README "Favourites" says. VS Code 1.74.0 was not looked at.
