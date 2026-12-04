@@ -15085,7 +15085,7 @@ whether that or this item's refusal is the road for the three commands is for th
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
-### [ ] P2-448 · On a Windows whose Store alias answers `python`, Run Examples reports an exit code and names no way out `S`
+### [!] P2-448 · On a Windows whose Store alias answers `python`, Run Examples reports an exit code and names no way out `S`
 **Why:** Found by the review of INFRA-210 [remembered of Windows, not run: the user has no machine, INFRA-185]. Where the setting names no
 interpreter, `interpreterOf` starts `python` on Windows since INFRA-210, as it started `python3` before. With the Microsoft Store's execution alias
 on and no Python installed, each name is answered by the alias, as a shell is remembered to show: it prints `Python was not found; run without
@@ -15098,6 +15098,15 @@ alias on and no Python installed; the channel's line for that exit ends with the
 `python.defaultInterpreterPath`, or turn the alias off —, README's Troubleshooting has its row, and a spec gives the command that exit as a
 stand-in does.
 **Notes:** needs a human's reading on a Windows machine before any lane takes it; nothing to build before it. The features lane's, by its files.
+**Blocked:** that reading: the user has no Windows machine (INFRA-185) and a lane runs on the user's own, so no session here can make it;
+nothing was built, as the Notes say. Read from the code instead [2026-12-04]: the channel's own lines name the setting on the `not-started`
+one alone; the line for an exit code is `Python ended with exit code <code> before it reported on the examples.`, and what the process
+printed follows under it; README's row of that message says "Check the interpreter's version; the lines below the message say more". Unblocked
+when a human decides one of: set aside, as the Windows halves of P2-322, INFRA-128 and INFRA-149 were on 2026-12-03 — closed unmeasured, the
+line as it is —; or built on the answer as remembered, the alias's text and the exit code 9009, with a spec's stand-in, the reading waived
+and the Notes' first clause changed with that decision; or the reading is put into this record, from a machine that has it or from a run of
+CI's `windows` job that a human reads (INFRA-185: CI is the only Windows evidence; whether that runner can be made to answer `python` by the
+alias was not read). **Attempts:** 0 — nothing was built; no WIP branch.
 
 ### [ ] P2-442 · An untitled document made by the API reads `isDirty` true whatever it holds: reported so by fiat as it is made `S`
 **Why:** Found by P2-199. The Gotcha on a document opened empty reading `isDirty === true` while it is empty has its cause [read 2026-12-03, in each
