@@ -8031,7 +8031,7 @@ the whole list showing an id that is not a number reopens it, the decision still
 **Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** it is not, as the loop recommends. LeetCode's list holds no id that is not a number (the captures of 2026-11-30 and 2026-12-01), so there is no id to match `LCP 06` against; the item closes as it stands. A capture of the whole list showing such an id reopens it. P2-400's rewording of the spec list's doc goes on.
 **Attempts:** 0
 
-### [ ] P2-400 · The spec's list is documented as LeetCode's full one, with two ids that are not a number; LeetCode's list holds none `S`
+### [x] P2-400 · The spec's list is documented as LeetCode's full one, with two ids that are not a number; LeetCode's list holds none `S`
 **Why:** Found in the review of P2-307's record (above). The list of `src/test/unit/search/local.test.ts` is documented as one that "stands
 for LeetCode's full one", "with two problems whose id is not a number — LeetCode has such ids, and `parseInt` gives NaN for them". LeetCode
 has such problems; its list does not hold them: a human's capture of 2026-12-01 found no id that is not a number among the 4128 entries
@@ -8042,6 +8042,57 @@ fixture of the order alone —, as P2-171's decision keeps the crawler's handlin
 assertion and no entry of the list changes; `npm run check` exits 0. For the integrator, beside it: P2-171's Done when (the inbox of the
 final lane) still asks for a capture of such an entry and for the acceptance pass to list it, which its Decision of 2026-12-01 dropped.
 **Notes:** in no lane's line — `scripts/lanes.conf` is the integrator's to edit —, the search lane's by its file: the spec is the lane's.
+**Done (2026-12-05):** this commit — the doc comment of the list (`src/test/unit/search/local.test.ts`) says what the two entries stand
+for. As it was, the list "stands for LeetCode's full one", "with two problems whose id is not a number — LeetCode has such ids". Now: the
+list stands for LeetCode's full one — in no order of its own, with two Premium-only problems — but in two entries, `LCP 42` and `LCP 07`,
+whose id is not a number: they stand for no entry of it and are no capture. LeetCode has such problems (P2-171's record, quoted: "the `LCP`
+problems are not in it"), but its problem list holds no id that is not a number: a human's capture of 2026-12-01 read all 4128 entries and
+found none, and the five captured pages hold none (P2-307's record). No capture of such an entry is to be made while the list holds none,
+there being none to capture (P2-307's Decision of 2026-12-03: a capture of the whole list that shows such an id reopens that item). The two
+entries have an id that is not a number for the order's sake alone — no spec depends on their standing for an entry of LeetCode's list
+—, `parseInt` giving NaN for such an id: the spec below, "an id that is not a number comes after every number, in the order of the ids"
+(P0-10a). P2-171's Decision of 2026-12-01 keeps the crawler's handling of such an id what its unit specs say. The rest of the doc as it
+was: not a capture, the two titles made up; the difficulties Easy and the two flags by design; P2-379's spec and its three left out, named.
+No row, no assertion and no entry of the list changed: every changed line of the spec is a ` * ` line of that comment, its text 12 lines
+where 5 stood. [executed 2026-12-05, macOS arm64, vitest 5.1.2; a throwaway top-level `it` in that spec, run before the comment was
+changed and removed at once — `git status --short` empty after it] The five captured pages, as `capturedDifficulties` holds them, give
+500 ids, every one digits alone: none that is not a number. [read] P2-171's record, Decision and Done when; P2-307's Why, Notes, Blocked
+record and Decision; P0-10a's Done when and record.
+Not run, and not read from LeetCode: the loop is offline — nothing was captured; the form of the ids of all 4128 entries was read from
+the human's capture of 2026-12-01 alone (the capture of 2026-11-30 "says nothing of their form", P2-307's Notes), the entries of the
+pages other than the five are in no file under `src/test/` — a sixth page is captured, the one past the end of the list,
+`"total":4128,"questions":[]` [read by `git grep`] —, and that LeetCode has problems with such ids is this item's Why's and P2-171's
+record's — "the `LCP` problems are not in it". Left as they are, each a claim about no list: the comment above the order's spec (`parseInt`
+of "LCP 07" is NaN) and `numberOf` of `src/search/local.ts`, which names `LCP 06` as an id that is not a number. No source, README,
+CHANGELOG or CLAUDE.md line changed: nothing is user-visible. For the integrator, as the Done when says and not done here — another
+lane's item: P2-171's Done when still asks for a capture of such an entry and for the acceptance pass to list it, which its Decision of
+2026-12-01 dropped. Gate on the first comment, before the review: `npm run check` 4230 tests in 63 files; `npm run test:ext` on VS Code
+1.149.0 369 passing, 8 pending, then 1 passing, exit 0 for both launches — the baseline the same.
+Review (loop-reviewer, foreground: 9.6 min / 187.1k tokens / 77 tool uses; read-only, `npm run check` run by it, 4230 in 63): CHANGES
+REQUIRED — two must-fix, both in this record as it first stood, both taken: "14 lines where 6 stood" — five stood, the line of P2-379 among
+those rewrapped —; and "the file back to the index" after the throwaway, which the tree did not show, the comment being the file's diff
+since. Five should-fix taken: "save in two entries" read as a verb — "but in two entries" —; "for no capture" — "are no capture" —; "LeetCode
+has such problems", stated flat, is attributed to P2-171's record; "the fixture of the order alone" — five title assertions in three specs
+list the entries by their made-up titles and one by the list's own order, so "alone" is said of the id alone: they have an id that is not
+a number for the order's sake —; and the comment's citation of this item is gone, as is the Blocked record's quote — asked for by no Done
+when —, the reopening clause kept to P2-307's Decision. It verified every quote and date; that `LCP 42`, `LCP 07`, "Pair Sum" and "Sum of"
+Two Coins" are in no other file under `src/test` [run again by `git grep -l`]; that `captureHeaders.test.ts` reads this file's header,
+which ends at `function problem`, and `unitListeners.test.ts` parses it, a comment being no node — both green for the right reason —; and
+that nothing outside BACKLOG's records makes the stale claim — P2-307's Why still does, corrected by its Notes: history. Its follow-ups,
+none built here: for the integrator, beside P2-171's Done when — its Captured line names the field `questionFrontendId`, where the captures
+say `frontendQuestionId` (`src/test/unit/capturedList.ts`); a note for the human: P2-307's Decision credits "the captures of 2026-11-30"
+and 2026-12-01" with the list's holding no such id, where its Notes say the earlier one "says nothing of their form" — the comment cites
+2026-12-01 alone. Its observation, read again by `git grep`: the pages of 2026-12-02 (`skip0`, `skip600`, `skip700`, `skip800`, by the
+header of `capturedList.ts`) report `total` 4129; `skip100`, of 2026-11-30, and the page past the end report 4128 — "all 4128 entries" is
+true of the capture the comment cites.
+A second pass by the same agent (2.6 min / 209.2k tokens / 14 tool uses; `npm run check` run by it on the final comment, 4230 in 63):
+APPROVE, no must-fix; four should-fix taken — "five title specs" is five assertions in three specs, `ids('SUM')` reading the order too;
+"nothing else in the tree" is "nothing outside BACKLOG's records"; the gate before the review is labelled so, and the runs after it are
+named next; two short lines a rewrap had left are joined. Gate on the final tree: `npm run check` 4230 tests in 63 files, three times
+beside the second pass and once more after this record's last line; `npm run test:ext` on VS Code 1.149.0 369 passing, 8 pending, then
+1 passing, and `npm run test:ext:floor` on 1.74.0 374 passing, 3 pending, then 1 passing — exit 0 for both launches of each. Not run:
+the probe, CI, Linux, Windows. **70 raw lines in two files for an `S`**: BACKLOG.md 53 — this record 51 and the checkbox —, the spec's
+comment 17: 12 lines where 5 stood.
 
 ### [x] P2-55 · A Premium-only problem is listed like a free one, although every search now knows which is which `S`
 **Decision (human, 2026-11-30):** mark it in the row: "Premium" beside the difficulty in the `description` (plain text, no `$(…)` icon). Build it.
