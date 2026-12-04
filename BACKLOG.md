@@ -4211,6 +4211,20 @@ through `once`, `addListener` or `prependListener`, is green with its listener l
 mutant, and the header's Not read names the rest.
 **Notes:** filed by lane tooling beside INFRA-218, its parent; needs a human's decision on each.
 
+### [ ] INFRA-227 · README's shortcut section and CLAUDE.md's probe row say the palette, edit mode and the Problems view were not run on Windows `S`
+**Why:** From the review of INFRA-166 (2026-12-05). README's section says "Edit mode, the palette and the Problems view were measured on macOS
+and, in CI, on Linux; on Windows not yet", and a line on "On Windows it was measured in every place and state but edit mode, the
+palette and the Problems view"; CLAUDE.md's row of the keybinding probe says of its four places "Run on Linux in CI in both passes in run
+47051737807 …; not run on Windows". INFRA-223's Read on Windows — CI run 47255356477 (`autonomy` @ `6e9e8a5`), job `windows`, VS Code 1.149.0,
+2026-12-04 —: the probe, its files opened by their path, `all checks passed; 2 chord(s) not pressed to the end`, 137 PASS, 2 SKIP, no FAIL
+or DISTURBED — the count of Linux's whole run (INFRA-121's record).
+**Done when:** both places say what that run showed, with its number — those states and places pressed on Windows and passed —, and every other
+"not yet on Windows" of README's section is read against the records of the job; `src/test/unit/readme.test.ts` and `claudeMd.test.ts` stay
+green; no code changes.
+**Notes:** filed by lane tooling beside INFRA-224 to 226, its lane having no inbox heading — for the integrator to route. [read from the
+record, not from the log] Which PASS lines are those states's was not read: before the places change, a human or the integrator reads the
+run's log for them, and should a state have been skipped there the places stand and this says so.
+
 ### [ ] P2-428 · P2-377's skip takes a key that reaches no file after one arrived for the window's: on 1.74.0 no mutant of the focus in a diff's command turns a spec red `S`
 **Why:** From the review of P2-197b, by reading. The specs of the focus (P2-180's, P2-185's and the two of P2-197b, `src/test/suite/fetchAndInsert.test.ts`)
 skip themselves when the key typed after the problem reaches no file and VS Code then says the window has not the desktop's focus: P2-377 read that as a
@@ -4542,7 +4556,7 @@ row alone red; `showAndClose`'s guard without `document.isClosed ||`: the new ro
 `npm run check` green (3700 passed); `npm run test:ext` green on 1.149.0 (364 passing, then 1). Reviewed by loop-reviewer: the set cleared
 per row from its should-fix; its other, an explicit `shown` of `[]` for the row, left — the filtered assertions read `[]` already.
 
-### [ ] INFRA-166 · `hears a real pipe closed under a Node writing to it`: one red gate is recorded at `control.status` alone, unexplained `S`
+### [x] INFRA-166 · `hears a real pipe closed under a Node writing to it`: one red gate is recorded at `control.status` alone, unexplained `S`
 **Why:** P2-383's record [executed 2026-12-02, lane text] names line 87 of `src/test/unit/brokenOutput.test.ts`, `expect(control.status).toBe(1)`,
 for one red gate of three, two other lanes running vitest beside it: by its lines the child died of `EPIPE` — line 86 passed — and of
 something else than the uncaught exception; or the session read the line off the code frame's neighbourhood and it was INFRA-153's
@@ -4552,6 +4566,42 @@ suite running beside, the status was 1 every time.
 assertion's message is the child's report —, and this record says what ended the child (`null`: a signal; 7: a failure inside Node's handling
 of an uncaught exception); or ten clean gates of lanes and CI later this record says so and the item is closed as not seen again.
 **Notes:** free to take. Nothing starts such a run on purpose: a red gate is the only road.
+**Done:** this commit — the Done when's second road: not seen again, ten clean gates later (2026-12-05). [executed 2026-12-05, macOS arm64,
+Node v24.18.0, lane tooling, the tree `51ba9d6` with BACKLOG.md alone changed] Eleven gates of this lane, each `npm run check` whole:
+3975 tests in 63 files every time, the control green in each. The baseline at 00:14:29. Five at 00:22:57, 00:23:13, 00:23:32, 00:23:48 and
+00:24:01 beside two runs of the unit suite started from this worktree — the stand-in for the two lanes beside P2-383's gate —: the suite's
+part of the first three beside two to their end, and of the last two beside none. Five at 00:25:43, 00:26:26, 00:27:00, 00:27:28 and
+00:27:48 beside three such runs: the suite's part of the first four beside them to their end, 16 to 23 s against 9.6 s alone, and the fifth
+beside none. The runs beside: sixteen whose count was not kept — eight of them 36 s each against 9.6 to 12.9 s, which tells that the
+throwaway below was still in the spec [inferred: their output holds the times alone] — and twenty-four green, 3975 each. In no gate was the
+throwaway: each counted 3975 tests, and its `it` would have made 3976. `npm run test:ext` at the baseline: 364 passing, 8 pending, then 1
+passing, exit 0. CI since the filing (`81afe08`, 2026-12-03 at 01:15), as the integrator read and four records hold: run 47051737807 —
+Node 22 and Node 24 passed the gate (INFRA-172's); 47090259084 — both reached their restore, which no job red at the gate does: the step
+carries no condition, and INFRA-172's Reads say of such jobs "did not reach their restore"; 47114214272 — the gate passed in job `windows`
+(INFRA-214's Why) and in Node 22 and Node 24, whose suite then ran (INFRA-200's Done); 47255356477 — green in all four jobs (INFRA-223's),
+three of them a gate, `floor` running none: ten gates of CI beside the lane's eleven. No red run of the control at the status alone came:
+the first road has nothing to read. Red the control was since the filing, in the job `windows` of runs 47013268234, 47051737807 and
+47090259084, at the line before the status: `writeErrorOf` named no Windows wording until INFRA-185 (`0ec13c8`) — INFRA-185's Why counts
+it among the two red of the first run, the spec's comment keeps the control's report from the third, and the helper at `6f56aed` names
+`Error: write E…` alone for the second [read]. The status line was reached in none. The Notes say nothing starts such a run on purpose;
+one was tried. [executed, the same day] A throwaway `it` in the spec (since removed) started the control's child as the spec does and had
+the parent destroy its end of the pipe 0, 20, 100, 500 and 2000 ms after the first chunk, its loop busy meanwhile — a loaded worker's
+destroy comes late —; 12 children at each delay, two runs of the unit suite beside: 60 of 60 died with status 1 and `Error: write EPIPE`,
+no `ENOTCONN` among them. [read] At `802a767`, P2-383's commit, line 86 of the spec is `expect(control.stderr).toContain('EPIPE')` and
+line 87 `expect(control.status).toBe(1)`: the record names the file's line 87, and whether its red was there or at line 86
+is not known still.
+Not counted: other lanes' gates since the filing. Not run: the floor, the probe, Linux, Windows. CLAUDE.md's Testing bullet and the spec's
+doc say so. The clause of each that called the gate of the job `windows` unread (INFRA-128) was stale — that item is closed, set aside by
+a human, and the job's gate has been read since (INFRA-185) — and now says what runs 47114214272 and 47255356477 read.
+A red at the status alone that comes again is a new item. `npm run test:ext` on the tree committed, after the review's fixes: 364 passing,
+8 pending, then 1 passing, exit 0; the check there 3975 in 63, and once more after this record's last line. Review (loop-reviewer, in the
+foreground; it ran `npm run check` itself, 3975 in 63): APPROVE WITH FIXES. Its must-fix, taken: "no red run of the control came" was not
+so — the control had been red in the job `windows` of three of CI's gates since the filing, at `writeErrorOf`'s line —, and the record
+says so now. Two should-fix, both taken: CI's gates are ten by four records, `floor` running none, where the record said eight; the eight
+runs of 36 s are tagged as inferred from their lengths, with the proof that no gate held the throwaway — each counted 3975 tests. A
+follow-up filed for the integrator, INFRA-227: README's shortcut section and CLAUDE.md's probe row still say the palette, edit mode and
+the Problems view were not run on Windows; INFRA-223's run passed there. Size: 64 raw lines in three files — BACKLOG.md 51, INFRA-227's
+entry 14 among them; CLAUDE.md's bullet 5; the spec's doc 8.
 
 ### [x] P2-391 · Nothing standing holds the cancel error to one builder: its literal written again in a product source turns no spec red `S`
 **Why:** The review of P2-384. `cancelledError` (`src/leetcodeApi.ts`) is what `giveUp` of `sendWithTimeout` and the crawler's `waitFor` reject
