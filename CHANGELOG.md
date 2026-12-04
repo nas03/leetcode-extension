@@ -207,6 +207,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   `@types/node`.
   A link, a bundled dependency and a dependency from git are refused by name until the tree decides what one should vouch for. No
   change to the extension's behaviour (BACKLOG INFRA-33).
+- The lockfile spec names an entry filed outside `node_modules/` by its path. The name it holds an entry by was read after the last `node_modules/`
+  of the entry's path, so an entry filed elsewhere, with no `name`, was named by whatever followed the twelfth character of its path: `f`, for
+  `packages/leaf`. Such an entry is now named by the path itself. What INFRA-33's rule leaves unread is recorded as limits, by a decision: an
+  alias is trusted by the `name` its entry states, and whether `npm ci` holds an alias to the root's `npm:` spec was not run; whether a version
+  with a build is spelled in the registry's address was not read; and a lockfile written under another registry was not read. No change to the
+  extension's behaviour (BACKLOG INFRA-219).
 - A unit spec holds README's Troubleshooting table to every message the extension's sources raise or show, not to LeetCode's errors alone: each `new Error(`, and
   each message handed to `showErrorMessage`, `showWarningMessage` or `showInformationMessage`, must carry a piece of a row's first column, as each `new LeetCodeError(`
   has since INFRA-8. Until now a command's own message — no active editor, a link that is not found —, a plain `Error` and a success message without a row kept

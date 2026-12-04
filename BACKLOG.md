@@ -9460,7 +9460,7 @@ extension's activation at the level VS Code starts with.
 ready" | cut -c1-2600`; a CI log needs none, and a line printed by CI's `ubuntu` or `windows` job says too whether the log is found and read
 whole there.
 
-### [ ] INFRA-219 · What INFRA-33's rule leaves unread: a path outside `node_modules/`, an alias's `name`, a build in a version, another registry `S`
+### [x] INFRA-219 · What INFRA-33's rule leaves unread: a path outside `node_modules/`, an alias's `name`, a build in a version, another registry `S`
 **Why:** INFRA-33's review. (a) `lockName` of `src/test/unit/manifest.test.ts` takes the text after the last `node_modules/` of a path: one filed
 elsewhere, with no `name`, is named by whatever follows the twelfth character of its path — nothing, for most —: red all the same, said crooked.
 (b) An alias is trusted by its `name` wherever `resolved` agrees with it: `node16-types` is `@types/node` by the third spec alone, and one to come
@@ -9475,6 +9475,30 @@ lockfile npm writes under another registry — and the spec follows what was rea
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** build (a): `lockName` names a path outside `node_modules/` by
 the path itself, one row; (b), (c) and (d) are recorded as not read, limits — the loop's `npm ci` names `registry.npmjs.org` alone, so a user's
 mirror turning the spec red is a known limit.
+**Done:** this commit — (a) is built, one row: `lockName` of `src/test/unit/manifest.test.ts` names an entry filed outside `node_modules/`, with
+no `name`, by its path itself, and a spec of its own holds it — `packages/leaf` with an address and a hash is named so in the one line,
+`… is not the registry's URL of packages/leaf@1.0.0: https://registry.npmjs.org/packages/leaf/-/leaf-1.0.0.tgz` [executed 2026-12-04, macOS arm64,
+the spec alone: VS Code is run nowhere in this]. Before the change the row was red, its line saying `f@1.0.0` — what followed the twelfth
+character of the path —; under a mutant naming such a path as nothing, red on that row alone, `@1.0.0: https://registry.npmjs.org//-/-1.0.0.tgz`,
+the other forty green. The row is written, not copied: no entry of this tree's lockfile is filed outside `node_modules/` but the root's [read the
+same day by `git grep -c`: 435 lines begin at two tabs with `"node_modules/`, 436 with a quote, the one more the root's `""` at line 7;
+`lockfileVersion` 3]. That a package named as its folder gets no `name` is npm's own: `name` is written to an entry alone where its package is
+named otherwise than as its node or as its folder, and for the root's (`metaFromNode`, lines 234 to 241 of npm 11.16.0's
+`@npmcli/arborist/lib/shrinkwrap.js`), and a node is named by its folder — `nameFromFolder(path || package.name || realpath)`, the folder's last
+name with its scope (`node.js`, lines 137 to 140; `@npmcli/name-from-folder`, eight lines) [read the same day through a throwaway spec since
+removed: the first before the review, the other two after it]. Not read: a node made with a `name` of its own, which the constructor allows
+where no path is set (`node.js`, line 94), and what such an entry holds beyond that — whether it has an address or a hash. One that comes is red
+as the three kinds are; what it should vouch for is decided that day. GOTCHAS.md's bullet on the lockfile says both, the path as the name and the
+mirror as a known limit. (2026-12-04)
+Review (loop-reviewer, foreground): CHANGES REQUIRED; the must-fix taken — the claim that a package named as its folder gets no `name` stood on
+`shrinkwrap.js` alone, whose line 239 tests `node.name` too; `node.js` and `name-from-folder` were read after it — and the three should-fix: a
+name said to start at the twelfth character of the path, where it starts at the thirteenth; a `so` that hung the mirror's red on the loop's
+`npm ci`; the CHANGELOG's clause on the alias.
+**Not read, limits — by the decision above:** (b) an alias is held by the `name` its entry states and by nothing else: that `node16-types` is
+`@types/node` is the third spec's and the lockfile's own `name`; an alias to come is read against nothing, and whether `npm ci` holds it to the
+root's `npm:` spec was not run. (c) No version of the lockfile holds a build or a prerelease, and whether the registry's address spells a build's
+`+` so was not read. (d) What npm writes under another registry was not read: the address names `registry.npmjs.org` alone, and a mirror's in
+`resolved` would turn the spec red on every entry — the loop's `npm ci` names that registry alone, so it is a known limit.
 
 ### [ ] INFRA-217 · INFRA-33's five rows for a link, a bundled dependency and a git dependency are written, not copied: a human's to compare `S`
 **Why:** INFRA-33's Notes asked for entries copied from a lockfile that has the three kinds. None was at hand in the loop — not this one, none among

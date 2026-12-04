@@ -237,10 +237,15 @@ type LockEntry = { inBundle?: unknown; integrity?: unknown; link?: unknown; name
 
 /**
  * The package an entry of a lockfile's `packages` is: its `name` where it has one — an alias writes the real package's there, and
- * `node16-types` is `@types/node` —, else the last of its path (INFRA-33).
+ * `node16-types` is `@types/node` —, else the last of its path after `node_modules/`, or the whole path of an entry filed outside it
+ * (INFRA-33, INFRA-219).
  */
 function lockName(path: string, entry: LockEntry): string {
-    return typeof entry.name === 'string' ? entry.name : path.slice(path.lastIndexOf('node_modules/') + 'node_modules/'.length);
+    if (typeof entry.name === 'string') {
+        return entry.name;
+    }
+    const after = path.lastIndexOf('node_modules/');
+    return after === -1 ? path : path.slice(after + 'node_modules/'.length);
 }
 
 /**
@@ -359,6 +364,19 @@ describe('package-lock.json', () => {
         expect(folderless[alias].resolved).not.toBe(packages[alias].resolved);
         expect(lockfileFaults(folderless)).toEqual([
             `node_modules/node16-types: resolved "${folderless[alias].resolved}" is not the registry's URL of @types/node@${folderless[alias].version}: ${packages[alias].resolved}`
+        ]);
+    });
+
+    it('names an entry filed outside node_modules, with no name, by its path', () => {
+        // (a) of INFRA-219. A path outside `node_modules/` has no last `node_modules/` to take its name from, and the name was read after
+        // the twelfth character of the path — nothing, for most. npm writes `name` to an entry alone where its package is named otherwise
+        // than as its node or as its folder, and for the root's (`metaFromNode`, lines 234 to 241 of npm 11.16.0's
+        // `@npmcli/arborist/lib/shrinkwrap.js`), and a node is named by its folder (`node.js`, lines 137 to 140), so an entry filed there,
+        // its package named as its folder, has none [both read 2026-12-04]. No entry of this tree's lockfile is filed outside `node_modules/`
+        // but the root's [read the same day], and the row is written, not copied.
+        expect(lockfileFaults({ 'packages/leaf': { version: '1.0.0', resolved: 'https://registry.npmjs.org/leaf/-/leaf-1.0.0.tgz', integrity: 'sha512-abc' } })).toEqual([
+            'packages/leaf: resolved "https://registry.npmjs.org/leaf/-/leaf-1.0.0.tgz" is not the registry\'s URL of packages/leaf@1.0.0: '
+            + 'https://registry.npmjs.org/packages/leaf/-/leaf-1.0.0.tgz'
         ]);
     });
 
