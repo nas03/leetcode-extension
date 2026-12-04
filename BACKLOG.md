@@ -7610,7 +7610,7 @@ themselves in every run after the baseline, and the fourth `suiteRun`'s own.] Re
 in — the prefix's exemption in README and in the first spec, "a need and not the whole rule" of a space (P2-417 filed), README without `str str`,
 and two stale counts in comments. Not measured: a tab typed between two words, Linux, Windows, CI (2026-12-03).
 
-### [ ] P2-417 · A space of the line is what the filter needs for one typed, and not all it asks: `str str` hides a row whose line has one `S`
+### [x] P2-417 · A space of the line is what the filter needs for one typed, and not all it asks: `str str` hides a row whose line has one `S`
 **Why:** Found in the review of P2-399. P2-306's five readings were summed up as "a space typed matches a space of the line, one for one". P2-399's
 spec reads `str str` hiding `0606. Construct String from Binary Tree`, whose line has a space between its two "str", four characters after the
 first: by that rule alone the row would be listed. So a space of the line is something the filter needs, and not all it asks. VS Code's source is
@@ -7625,6 +7625,21 @@ and on the floor, their record here.
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** the wording stays "a need" — a space typed needs a space of
 the line, and that is not all the filter asks —; VS Code's rule is recorded as not read. Close with that record; no source reading, no new
 measuring spec.
+**Done:** this commit — the human's decision above, the Done when's other road: **the wording stays "a need" — a space typed needs a space
+of the line, and that is not all the filter asks.** VS Code's rule for a space typed is recorded as not read: no source was read, no
+measuring spec was added, and no measurement was run as a throwaway — the loop's part the Notes said could go first, and did not. The
+Done when's four inputs are measured by no spec today: `construct string`, `str string`, a tab between two words and `two  sum` against a
+line long enough for a weak first match [read 2026-12-04: every text a spec of the suite types into a QuickPick — `list.type(…)` and
+`pick.value = …` under `src/test/suite` —; `two  sum` is typed by P2-399's spec alone, over five problems, and no line was read for a weak
+first match]. As P2-399 left it, and unchanged: README's "Search Examples" says VS Code "matches the spaces too" and names `two  sum` and
+`n queens`, and the Gotcha says the need, "a need, and not the whole rule". The Gotcha has one sentence more, recording that VS Code's
+source was not read for the rule and that by the decision the loop reads none of it (GOTCHAS.md, the QuickPick's filter), so that a
+session which reads no Done record files no such reading again; the comment above the suite's three specs said "its source unread"
+already and is as it was. No source, spec, README or CHANGELOG line changed. Review (loop-reviewer): approve, no must-fix; its two
+should-fix are in — the Gotcha's sentence names the source and not the app's minified `out/`, a file the same list records readings of,
+and the throwaway measurements the Notes asked for are said here to have been run by none. Gate on the changed tree, after the last edit:
+`npm run check` 3950 tests in 62 files; `npm run test:ext` on VS Code 1.149.0 364 passing, 8 pending, then 1 passing, exit 0 — the
+baseline the same. Not run: the floor, the probe, CI, Linux, Windows. (2026-12-04)
 
 ### [x] P2-307 · An id that is not a number — `LCP 06` — is searched for in the titles and finds nothing `S`
 **Why:** Found in the review of P2-56. `parseSearchQuery` (`src/search/query.ts`) reads leading digits alone as a number (its spec
