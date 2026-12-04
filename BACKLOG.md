@@ -9403,6 +9403,10 @@ Problems view's spec refusing any text typed —; its follow-up is the Windows r
 path; GOTCHAS.md has the fact. Windows is CI's to read after a human's push — the user has no Windows machine —: the line "ctrl+k in probe.md
 started the chord" and no "Quick Open did not list probe.md first" in the `windows` job; should probe.md pass and the notebook or the Problems view
 fail there, their own errors say so.
+**Read on Windows (the integrator, 2026-12-04 — the user asked the integrator to read waiting runs for them):** CI run 47255356477
+(`autonomy` @ `6e9e8a5`), green in all four jobs. Job `windows`, VS Code 1.149.0: the extension tests 372 passing, then the probe — the files
+opened by their path — `all checks passed; 2 chord(s) not pressed to the end`, 137 PASS, 2 SKIP, no FAIL or DISTURBED: the first whole run of
+the probe on Windows since INFRA-112, and its first on 1.149.0 there. Why the file search listed nothing was not read.
 
 ### [!] INFRA-221 · The first natural retry lines since INFRA-142 are to be read whole: what the extension host's log names in a miss `S`
 **Why:** INFRA-142 made the probe name, per attempt that missed, what VS Code's log of the extension host says was activated in it. In that
