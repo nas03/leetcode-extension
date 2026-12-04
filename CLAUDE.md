@@ -427,9 +427,13 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   as the headers of `leetcodeCrawler.network.test.ts` and `languages.test.ts` name it; every batch after the first a script numbered higher — `capture2.mjs` ran
   that day too), and the record under the item that asked for it, in BACKLOG — a `Captured (human, …)` line; two read `Capture (human, …)` — names the day,
   the script and what the capture holds. Each capture's header names its source (P2-299): the path under `handoff/repro/`, or, for a human's, the day and the
-  script — or the BACKLOG item whose record names it. `src/test/unit/captureHeaders.test.ts` holds it (P2-398): every TypeScript file under `src/test`
-  that reads a capture — imports one, hands a reader its name, or calls the suite's `capturedCrawler` — is red where its header (its text up to its
-  first statement that is no import) names no script, `capture<n>.mjs`, for a `live-*.json` it reads, or no `handoff/repro/` for any other.
+  script — or the BACKLOG item whose record names it. `src/test/unit/captureHeaders.test.ts` holds it (P2-398, P2-436): every TypeScript file under
+  `src/test` that reads a capture — imports one, hands a reader its name, or calls the suite's `capturedCrawler` — is red where its header (its text up
+  to its first statement that is no import, that statement's own comments with it) names no script, `capture<n>.mjs`, for a `live-*.json` it reads — a BACKLOG
+  item named alone does not do —, or no `handoff/repro/` for any other; and where it reads a capture by name — a literal slug of `capturedCrawler` names
+  one —, red until the header names that capture's own source: the script that made it, from the spec's table `SCRIPT_OF` — a row per human's capture,
+  read from BACKLOG's records; a capture new to the folder is red until its row is added from its record —, or, for one of the investigation's that no
+  import names, the capture's own name.
   A body too large to copy is an inlined excerpt that names its source file.
 - `fetchProblem`, `fetchDailyProblem`, `fetchHints`, `fetchExamples`, `searchProblems`, `fetchProblemList` and `refreshProblemList` reject with a `LeetCodeError` and nothing else (P0-4b, P0-4c, P0-10b, P1-2, P0-10f, P1-10e, P1-11b),
   cache nothing from a failed request, and report an answer of an unexpected shape as `blocked`: a new

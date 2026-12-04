@@ -17,12 +17,14 @@ import { exampleInputs, sampleCalls } from '../../../text/runnable';
 // the record says what that reopens.
 //
 // Captured from LeetCode and copied byte for byte into src/test/unit/responses/, each by its source as CLAUDE.md's "Network" convention asks
-// (BACKLOG P2-299). `combine-two-tables.json` is the investigation's of 2026-11-28 (handoff/repro/text-pipeline/live/); the rest a human
-// captured from 2026-11-30 to 2026-12-01 with the scripts `capture.mjs` to `capture5.mjs` of .claude/loop/live-capture/. The record that
-// names each: P1-1a `combine-two-tables.json`;
+// (BACKLOG P2-299, P2-436). `combine-two-tables.json` is the investigation's of 2026-11-28 (handoff/repro/text-pipeline/live/); the rest a human
+// captured from 2026-11-30 to 2026-12-02 with scripts of .claude/loop/live-capture/, the one that made each named with the record that names it:
+// P1-1a `combine-two-tables.json`;
 // P2-59, P2-62 and P2-63 the `live-*.json` of 2026-11-30 — two-sum, add-two-numbers, merge-k-sorted-lists, minimum-window-substring,
 // binary-tree-maximum-path-sum, lru-cache, find-median-from-data-stream, reverse-bits, number-of-1-bits, second-highest-salary and
-// word-frequency —; P2-171 `live-binary-tree-inorder-traversal.json`; P2-87, P2-182, P2-193 and P2-194 the ten `live-examples-*.json`.
+// word-frequency —, each made with capture.mjs; P2-171 `live-binary-tree-inorder-traversal.json` (2026-12-01, capture3.mjs); and the ten
+// `live-examples-*.json`: four of P2-87's five (2026-11-30, capture2.mjs), P2-182's two (2026-12-01, capture3.mjs), P2-193's two
+// (2026-12-01, capture4.mjs) and P2-194's two (2026-12-02, capture5.mjs).
 
 /** A captured answer, as read here: its `question` with the description LeetCode sent and the starters it offers. */
 interface Answer {

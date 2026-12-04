@@ -6986,13 +6986,64 @@ text (each red at its table row and its row of text). Gate: `npm run check` exit
 3 pending, then 1 passing, exit 0. Not run: the floor, the probe, CI. Review: loop-reviewer, foreground: APPROVE, no must-fix or should-fix; its
 follow-ups — the check is by kind, not by capture or script: P2-436 below —; the spec's limits written into its header ("Not seen").
 
-### [ ] P2-436 · The header of a file that reads a capture is held to naming a kind's source, not each capture's script `S`
+### [x] P2-436 · The header of a file that reads a capture is held to naming a kind's source, not each capture's script `S`
 **Why:** Found in the review of P2-398. `src/test/unit/captureHeaders.test.ts` asks a header for any `capture<n>.mjs` where the file reads a
 `live-*.json`: a file that comes to read `live-examples-reorder-list.json` (capture4.mjs) under a header naming capture2.mjs alone stays green, and
 so does a header naming the wrong script. Not seen either: `capturedCrawler` under another name, a template with `live-` past its head, a folder
 of captures read whole.
 **Done when:** a decision — keep the check by kind, or hold each capture a file reads to its own name or script in the header, against a table of
 captures and scripts built from BACKLOG's records — and, for the second, the table and a row per capture. An orphan beside P2-398.
+**Done:** this commit (2026-12-05) — the second, decided by a session of the loop (a decision to ratify): each capture a file reads by name is
+held to its own source. The table was built first from BACKLOG's records and is whole — each of the 35 human's captures has its script in a record:
+15 capture.mjs's (P2-31a, P2-46, P2-47, P2-59, P2-62, P2-63), 9 capture2.mjs's (P2-73, P2-87), 3 capture3.mjs's (P2-171, P2-182), 2
+capture4.mjs's (P2-193), 2 capture5.mjs's (P2-194) and 4 capture6.mjs's (P2-298) —, so P2-398's check by kind is left to what no name tells: a
+template (`live-examples-${slug}.json`) and `capturedCrawler` on a slug that is no literal. In `src/test/unit/captureHeaders.test.ts`:
+`SCRIPT_OF`, the table, held to the folder — a row for every `live-*.json` and no other, the six scripts named —; a capture read by a literal
+slug of `capturedCrawler`, in quotes or in a template with no substitution, is read by name now; a header is red where it names no source of a
+kind read, as before, or, for a capture read by name, neither the script that made it — a human's — nor its own name — one of the
+investigation's, which only a read by a call asks, the imports being part of a header —. A spec row per capture: 35 of a human's — no script
+red by the capture and the kind, the capture named under another script red by the capture alone, its own script green — and 3 of the
+investigation's; thirty-one rows on text of its own, sixteen new. On the tree as it stood the spec was red once, in `text/capturedInputs.test.ts`:
+its header named its scripts as a range, `capture.mjs` to `capture5.mjs`, and the days "2026-11-30 to 2026-12-01", where nine of its 22 human's
+captures are capture2's, capture3's and capture4's and its two of P2-194 were captured on 2026-12-02; it names each group's script and day now.
+Mutants, each red then restored: `capture4.mjs` written `capture2.mjs` in the header of `suite/runExamples.test.ts` — red naming the file and its
+two captures of capture4, where the check by kind alone was green —; this spec's own header without `capture4.mjs` — red naming this file for the
+same two —, both in one run; each capture asked by its kind alone — 43 red, the 38 rows per capture and five on text of its own —; a row of the
+table removed — red, 34 rows against 35 — and the row of `live-list-page-skip100.json` naming capture2.mjs — red in the three files that read
+it by name —, both in one run; two pairs of rows with their scripts swapped, P2-457's mutant — 2 red of 73, the rest as P2-457 says. Before
+their fixes, red: the rows of the two should-fix below, 3. CLAUDE.md's "Network" convention and the CHANGELOG's bullet say the rule. Left: the
+table is read by eye and no spec holds a row to its record — P2-457 below —; the reading's three "Not seen" stand and it refuses no source it
+cannot parse — P2-458 below —. 292 raw lines in 5 files for an `S`, the table 41. Gate: `npm run check` exit 0, 4005 in 62; `npm run test:ext`
+on VS Code 1.149.0 364 passing, 8 pending, then 1 passing, exit 0. Not run: the floor, the probe, CI, Linux, Windows. Review: loop-reviewer,
+foreground: APPROVE, no must-fix; two should-fix taken — `name in SCRIPT_OF`, which read a name every object has (`constructor`) as a capture:
+`hasOwnProperty` now, two rows —; a slug in a template with no substitution, read as no name: a name now, three rows —; and the CLAUDE.md
+bullet's two phrases, the header's definition and "an item named alone does not do". Follow-ups: P2-457, P2-458; the reviewer's P2-457 mutation,
+said to pass, is caught by one header — the record below has the run.
+
+### [ ] P2-457 · The table of captures and scripts in `captureHeaders.test.ts` is held to no record in BACKLOG `S`
+**Why:** Found in the review of P2-436. `SCRIPT_OF` (`src/test/unit/captureHeaders.test.ts`) was read from BACKLOG's records by eye, and no spec
+holds a row to its record: the tree asks a row only through the headers of the files that read its capture. [executed 2026-12-05, macOS, a mutant
+since restored] two pairs of rows with their scripts swapped — `live-examples-two-sum.json` with `live-examples-rotate-array.json`, and
+`live-examples-add-two-numbers.json` with `live-examples-merge-sorted-array.json` (capture2.mjs and capture3.mjs) — left 71 of the 73 rows green,
+the 38 rows per capture and the six scripts among them; red were the files' check, by one header — `suite/acceptance.test.ts`, which names
+capture.mjs and capture2.mjs alone, for `live-examples-two-sum.json` — and one row on text of its own, which writes `capture2.mjs` for two-sum's
+slug. The three other swapped rows went unmarked: every file that reads their capture names both scripts.
+**Done when:** a unit spec reads BACKLOG.md as text and holds each row to a record — a `Captured (human, …)` or `Capture (human, …)` line, two
+read `Capture`, that names the row's script on the day the table's comment gives, in a paragraph that names the capture too: by its file's name,
+by what a record elides (`-skip600` for `live-list-page-skip600.json`), or by the slug the records of the `live-examples-*` and `live-hints-*`
+name them by —; red on a row without one, on a day that is not its record's, and on the second pair above, which no header asks. An orphan
+beside P2-436, as the text lane has no inbox: the integrator routes it.
+
+### [ ] P2-458 · The reading of `captureHeaders.test.ts` refuses no source it cannot parse, and reads no slug held in a name `S`
+**Why:** Found in the review of P2-436, by reading; none of it was run. The spec parses every TypeScript file under `src/test` with
+`ts.createSourceFile` and reads on whatever nodes come back, where `readme.test.ts` and `fetchAndInsert.source.test.ts` refuse a source with a
+parse diagnostic, naming file, line and message (CLAUDE.md, Testing; P2-372). Moot while `npm run check` compiles `src/test`, and so since P2-398.
+With it: `capturedCrawler(slug)` where `slug` is a name (`const slug = 'two-sum'`), the helper imported under another name (`capturedCrawler as
+on`, which `suiteCaptures.test.ts` sees on its side) and a capture's name made by concatenation (`'live-examples-' + slug + '.json'`; a template
+alone is read) give a capture whose name is not read, asked by kind only; P2-436's Why named the first two "Not seen".
+**Done when:** decided and built, or decided and recorded here: the reading refuses a source with a parse diagnostic, naming file, line and
+message; and either a slug held in a string literal of the file, the helper's aliased import and a name made by concatenation are read as the
+names they give, or the spec's header says of each that it is not seen and why. An orphan beside P2-436, as the text lane has no inbox.
 
 ### [x] P2-60 · Under `auto`, a problem LeetCode offers in Pandas alone, or in one SQL dialect that is not MySQL, is refused `S`
 **Why:** Found while building P1-1a. VS Code gives Pandas the language `python` and every SQL dialect `sql`, so under `auto` a `python` file
