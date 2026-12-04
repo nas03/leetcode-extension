@@ -401,8 +401,10 @@ describe("the row that says a search waits for LeetCode's problem list (BACKLOG 
             },
         },
     });
-    // A day: a fetched list is kept for one (`PROBLEM_LIST_TTL` of the crawler), and is not served past it
+    // A day: a fetched list is kept for one (`PROBLEM_LIST_TTL` of the crawler), and is not served past it. A minute: the pause after a failed
+    // download of the list (`LIST_RETRY_PAUSE_MS`), for which a search asks LeetCode for nothing (BACKLOG P2-450)
     const DAY = 24 * 60 * 60 * 1000;
+    const MINUTE = 60 * 1000;
 
     it('is what the list shows while a refresh with nothing kept downloads the list: the search shares that download and asks for no request of its own', async () => {
         let release: () => void = () => undefined;
@@ -479,8 +481,10 @@ describe("the row that says a search waits for LeetCode's problem list (BACKLOG 
     });
 
     // BACKLOG P2-48, a human's decision of 2026-11-30. The day after, LeetCode cannot be reached: the search waits for the refresh to fail —
-    // the row says so meanwhile — and is then answered from the list saved the day before; no row of a failed search comes. The next search
-    // tries LeetCode again. What the crawler answers is its own spec's (src/test/unit/leetcodeCrawler.network.test.ts)
+    // the row says so meanwhile — and is then answered from the list saved the day before; no row of a failed search comes. For a minute
+    // after that failure the next searches ask LeetCode for nothing (BACKLOG P2-450, a human's decision of 2026-12-04 — until it the next
+    // search tried LeetCode again, seven calls of the transport in all —), and a minute on a search tries LeetCode again. What the crawler
+    // answers is its own spec's (src/test/unit/leetcodeCrawler.network.test.ts)
     it('gives way to the rows of the list saved, and no row of a failed search, once the kept list is a day old and LeetCode cannot refresh it', async () => {
         let release: () => void = () => undefined;
         const gate = new Promise<void>((resolveGate) => { release = resolveGate; });
@@ -515,8 +519,16 @@ describe("the row that says a search waits for LeetCode's problem list (BACKLOG 
         expect(transport).toHaveBeenCalledTimes(4);
         expect(crawler.keepsProblemList()).toBe(false);
 
-        // The next search tries LeetCode again, and is answered from the saved list again
+        // The next search, a moment on, is answered from the saved list at once: LeetCode is asked for nothing, and the row is gone
+        // once it has answered
         await typed(list, 'sum');
+        expect(transport).toHaveBeenCalledTimes(4);
+        expect(labels(list)).toEqual(['0001. Two Sum']);
+        expect(list.busy).toBe(false);
+
+        // A minute on, a search tries LeetCode again, and is answered from the saved list again
+        vi.setSystemTime(Date.now() + MINUTE);
+        await typed(list, 'two');
         expect(transport).toHaveBeenCalledTimes(7);
         expect(labels(list)).toEqual(['0001. Two Sum']);
         expect(list.busy).toBe(false);

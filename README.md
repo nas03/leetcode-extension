@@ -277,7 +277,9 @@ Command Palette to download the list again then and there (about 42 requests) an
 holds. When LeetCode does not deliver it, the command reports the cause (see "Troubleshooting") and the list the
 extension had is left as it was. A search asks LeetCode for the list again once the list is a day old, and when LeetCode
 does not deliver it then, the search runs over the list kept from before, however old it is: offline, you still find
-every problem that list held, and the next search asks LeetCode again.
+every problem that list held. For a minute after such a failure the searches that follow run over that saved list at
+once, asking LeetCode for nothing, so that no keystroke waits for LeetCode to fail again; a minute on, a search asks
+LeetCode again. `LeetCode: Refresh Problem List` asks LeetCode as soon as it is run, whatever failed before.
 Every window is meant to take the refreshed list: when another VS Code window searches
 next, it takes the list this command stored, which is newer than the one it kept in memory. Whether one window sees what
 another stored has not been measured, the extension's tests opening one window, so that is a check to run by hand; until it
@@ -861,9 +863,10 @@ error notification, which stays in the notification centre. Before, a failed sea
 <summary><strong>Autocomplete is slow</strong></summary>
 
 - A search starts 50 ms after you stop typing, then runs over LeetCode's problem list in memory and asks LeetCode for nothing. The
-  exception is the first search of a day, and any typed while it is still on its way: they wait for the list to download first
-  (about 42 requests in a row), and the list says so in one row, `Awaiting LeetCode's catalogue`, until they answer (see
-  "Search Examples")
+  exceptions are the first search of a day; any typed while that download is still on its way; and, once the list is a day old, a search
+  typed a minute or more after LeetCode last failed to deliver a new one (see "Refresh Problem List"): they wait for the list to
+  download first (about 42 requests in a row), and the list says so in one row, `Awaiting LeetCode's catalogue`, until they answer
+  (see "Search Examples")
 - The problem list is kept for 24 hours, in the window and in VS Code's storage for the extension. A problem you fetched is kept for
   5 minutes, so fetching it again asks LeetCode for nothing
 - An earlier search's answer that arrives after a newer one is dropped: the list keeps the rows of what you typed last

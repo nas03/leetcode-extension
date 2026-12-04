@@ -168,7 +168,10 @@ src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem, fetchH
                         — while `refreshProblemList` asks for the list again on purpose, whatever memory and the store hold (P0-10f);
                         a list older than a day is downloaded again by the search that finds it so, and when that download fails the search is answered from
                         the list kept from before, in memory or in the store, whichever LeetCode answered later, however old — the failure is told to nobody,
-                        the list stays dated as it was, and the next search asks LeetCode again; with none kept the search rejects as before, and the
+                        the list stays dated as it was, and the next search asks LeetCode again — from a minute after the failure on: within it
+                        no download starts, a search with a list saved being answered from it at once (`LIST_RETRY_PAUSE_MS`, kept in the
+                        crawler's memory alone; a cancelled download no failure; the command of the refresh never held back; P2-450, a
+                        human's decision of 2026-12-04) —; with none kept the search rejects as before, at each search, and the
                         command of the refresh reports its failure (P2-48, a human's decision of 2026-11-30);
                         `keptProblemList()`: that list while it is younger than a day, from memory or the store, else `undefined` —
                         LeetCode asked for nothing, no download started (P2-122);

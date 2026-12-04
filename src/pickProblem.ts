@@ -277,9 +277,10 @@ export async function pickAndFetchProblem(crawler: PickCrawler, deps: PickProble
  * row, which says the cause (`failureRow`); nothing pops up while the list is open. Enter on that row closes the list and
  * shows the cause whole, once the list is closed, through `deps.showErrorMessage` — VS Code's error notification by default,
  * which stays in its notification centre (BACKLOG P2-424, a human's decision). A search that waits for LeetCode's problem
- * list — the crawler keeps none (`keepsProblemList`), so the list is downloaded first, by the search as the first search of a day
- * does or by a refresh the search shares — is said by one row under the rows the list shows, from the moment it is asked until it
- * answers (`downloadingRow`).
+ * list — the crawler keeps none (`keepsProblemList`) and the search is not one answered from the list saved after a failed
+ * download (BACKLOG P2-450), so the list is downloaded first, by the search as the first search of a day does or by a refresh
+ * the search shares — is said by one row under the rows the list shows, from the moment it is asked until it answers
+ * (`downloadingRow`).
  * Resolves once the list is closed, and an answer still on its way then reaches nothing.
  *
  * Typed with a difficulty prefix ("e:", "m:", "h:"), a search runs over the problems of that difficulty alone — read by the

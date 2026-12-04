@@ -5,6 +5,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ## [Unreleased]
 
 ### Fixed
+- **Offline the day after, every search waited for LeetCode to fail before the saved list answered**: a search typed once the kept
+  problem list is a day old asks LeetCode for a new one, and while LeetCode cannot be reached each one waited for that download to fail —
+  seconds where the connection is refused, the best part of a minute where LeetCode never answers — before it ran over the list saved
+  from before, at every keystroke. No download is started for a minute after such a failure: the searches of that minute run over the
+  saved list at once, and a search a minute on asks LeetCode again. `LeetCode: Refresh Problem List` asks LeetCode as soon as it is
+  run, whatever failed before (BACKLOG P2-450).
 - **A problem list LeetCode counts shorter than the pages already read is not kept**: the list is downloaded in pages of 100 and kept
   whole or not at all. A page whose `total` had shrunk below the page in hand was taken with its entries, so 120 problems could be kept
   for 24 hours as LeetCode's list where its last page counted 50. The download now fails as one of an unexpected shape does: nothing is
@@ -18,7 +24,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - **A search finds the problems of the day before while LeetCode cannot be reached**: every search runs over LeetCode's problem list, which
   the extension keeps for 24 hours. The next day a search downloaded the list again, and when LeetCode did not answer — offline, or
   LeetCode down — the search ended in its error row although the list from the day before was still there. The search now runs over that
-  saved list, however old it is, once LeetCode has failed to answer, and asks LeetCode again at the next search; `LeetCode: Refresh
+  saved list, however old it is, once LeetCode has failed to answer, and asks LeetCode again at the next search — until BACKLOG P2-450;
+  now a minute after the failure, the searches of that minute asking LeetCode for nothing —; `LeetCode: Refresh
   Problem List` still reports the failure (BACKLOG P2-48).
 - **`LeetCode: Run Examples` starts `python` on Windows where no interpreter is set**: the command started `python3` on every system when
   `python.defaultInterpreterPath` named none — a name a Windows install of Python may not have, where it is at most the alias that opens

@@ -3982,6 +3982,32 @@ the heading said `S`.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-461 · P2-450's pause is built on four readings of its decision that nobody has ratified `S`
+**Why:** The review of P2-450, by reading; not run. The decision — "no download starts within a minute of the last failed refresh, and in that
+minute the saved list answers at once" — did not say four things, and the loop read it so: (1) `refreshProblemList()` is never held back — the
+command asks LeetCode whenever it is run, being the user's way to make the extension try —, and its failure starts the minute for the searches
+after it; (2) with no list saved the pause holds nothing back, there being nothing to answer with: a first-time user offline still pays 1.5 to 48
+seconds at every keystroke for the row of a failed search — the other road keeps the failure's error for the minute and rejects at once with it;
+(3) a failure dated in the future — the clock put back — holds nothing back; (4) the time of the failure is the crawler's own: one window's, gone
+at a reload, so the first search of every window and of every session waits for a download to fail once. Each is pinned by a spec of
+`src/test/unit/leetcodeCrawler.network.test.ts`, (1) and (2) by README's "Refresh Problem List" too.
+**Done when:** a human ratifies each reading or decides another way for it; one changed is built with its row turned, and README with it; `npm run
+check` and `npm run test:ext` exit 0 after either.
+**Notes:** needs human, the decisions alone. The lane core's files, the crawler's; (2) is the command's too if its row of a failed search is to
+come at once. Not one of the four, since it follows from "at once": a search typed within the minute while a refresh is on its way is answered
+from the saved list at once and not joined to that download — by the order of the two checks, pinned by no spec.
+
+### [ ] P2-462 · Within P2-450's pause the row `Awaiting LeetCode's catalogue` is made and replaced a microtask later, at every keystroke `S`
+**Why:** The review of P2-450, by reading; not run. Within the minute after a failed download a search is answered from the saved list at once,
+but `keepsProblemList()` reads false — as P2-451's decision keeps it —, so `pickProblem` (`src/pickProblem.ts`) puts the waiting row on the list
+as each search is asked, and the answer replaces it a microtask later. Whether VS Code paints a row that lives a microtask was not measured: by
+reading, no macrotask lies between the two assignments to `items`.
+**Done when:** read on a real QuickPick — the suite's, `src/test/suite/pickProblem.test.ts` — whether the row shows within the pause; then a
+decision: the row left out for a search the crawler answers at once — the crawler saying so before the search is asked —, or kept as it is; built
+with a spec of the command's seam and one of the suite; `npm run check` and `npm run test:ext` exit 0.
+**Notes:** To read with P2-452, whose row under the results — the list is the one kept from before — is the one that stays within the pause. The
+lane core's files, the command's.
+
 ### [ ] P2-456 · P2-47's two rules of the download are pinned by its table, and no item asks for the ratification its comment names `S`
 **Why:** The review of P2-446, by reading; not run. P2-47's record pinned "to ratify" two rules the crawler has kept since P0-10c's second
 review, as three rows of the table in `fetchProblemList` (`src/test/unit/leetcodeCrawler.network.test.ts`): a page needs at least what
@@ -4028,7 +4054,7 @@ the rule without the refusal; the comment above P2-47's table named all its rows
 and every fake of the list under `src/test`. Its follow-up is P2-456: the three rows left ask for a ratification no item names. Size: 86
 raw lines in 4 files, `S` — the clause is one line of them.
 
-### [ ] P2-450 · Offline the day after, every search waits for the refresh to fail before the saved list answers `S`
+### [x] P2-450 · Offline the day after, every search waits for the refresh to fail before the saved list answers `S`
 **Why:** Found while building P2-48, by reading the code against the decision; not run. The decision has the refresh tried again at the next
 search, and a network failure is sent again twice (BACKLOG P1-7): a search whose LeetCode refuses the connection waits 1.5 to 3 seconds for
 it, its three requests apart, before the saved list answers; one whose LeetCode never answers waits for three timeouts of a request —
@@ -4042,6 +4068,35 @@ the rows; the decision built with a spec, whichever it is.
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** wait before the next try: no download starts within a minute
 of the last failed refresh, and in that minute the saved list answers at once; a unit spec on the crawler. A refresh in the background is rejected
 as more complex.
+**Done:** this commit — `LIST_RETRY_PAUSE_MS` (`src/leetcodeCrawler.ts`), a minute. A download of the problem list that fails with a LeetCodeError
+is dated in the crawler's memory (`listFailedAt`, by `noteListFailure`) — never one cancelled, never a rejection that is no LeetCodeError —, and for
+a minute from then `currentProblemList` answers a search from the list saved at once, starting no download (`listDownloadHeld`); at the minute the
+next search downloads again, and each new failure starts the minute again. `refreshProblemList()` is untouched: run on purpose, it asks LeetCode
+whenever it is run, and its failure starts the minute for the searches after it. A failure dated in the future — the clock put back — holds nothing
+back. [executed 2026-12-05, vitest 5.1.2] The specs (`src/test/unit/leetcodeCrawler.network.test.ts`): a table over P2-48's two failures, at the
+minute's last millisecond and at the minute, by `searchProblems` and `fetchProblemList` alike, the minute begun again by the failure at the minute;
+the refresh run on purpose; a download cancelled, which is no failure; the clock put back; the list in memory alone; a list another window stored in
+the minute, served as any fresh one is; the cap's timeout, on fake timers; and the reading below of a search with no list saved. P2-48's "tries the
+refresh first, and again at the next search" is turned — again a minute after the failure, to the millisecond — and so is the command's spec of it
+(`src/test/unit/pickProblem.test.ts`: the next search asks LeetCode for nothing, 4 calls; a minute on, 7). A rejection that is no LeetCodeError is
+noted neither: the search after it gets the defect again (two assertions more in P2-48's row). README's "Refresh Problem List" says the minute, and
+"Autocomplete is slow" names the day-after retry among its exceptions — a gap since P2-48 —; the reader `listRetryPause`
+(`src/test/unit/readme.test.ts`) holds the minute to the code by a search's requests at the millisecond. The cap spec's title lost
+"and the next search asks again", which its body never read and which is false within the minute. [executed, the same day] Red before the change:
+the table's two rows, the turned spec, the cap's row (a timeout at 5 s), the command's spec (7 calls expected, 4 made). Mutants, each red and
+its file restored from the index: the pause never applied (9 specs); `since >= 0` dropped (1); `kind !== 'cancelled'` dropped (1 — once the spec
+was given a turn of the loop after the call's rejection, the download's own end coming later); `since <` as `<=` (6); a plain `Error` noted (1).
+`npm run check` 3965 tests in 62 files — 3955 on the clean tree —; `npm run test:ext` on 1.149.0 369 passing, 8 pending, then 1 passing, exit 0,
+as on the clean tree (2026-12-05). Not run: the floor (1.74.0), Linux, Windows.
+**Readings of the decision, built and pinned — a human's to ratify (P2-461):** the pause holds back searches alone, the command of the refresh
+never; with no list saved it holds nothing back, each search downloading and failing as before; a failure dated in the future holds nothing back;
+the time of the failure is the crawler's own, one window's and gone at a reload. By the order of the two checks and pinned by none: a search typed
+within the minute while a refresh is on its way is answered from the saved list at once, not joined to that download.
+**Review (loop-reviewer): APPROVE, no must-fix; its should-fix are taken.** The cap spec's title; three JSDoc the change had left false ("nothing is
+kept of the failure"; "with none kept, `searchProblems` downloads the list first"; the constant's "each search") and four sentences of comments;
+the comment of `src/pickProblem.ts` on the row that says a search waits. Its follow-ups are P2-461 and P2-462. Size: 471 raw lines in 9 files — `L`
+by the table, where the heading said `S`: the specs 281, the crawler 101, over half of them JSDoc, the record 57, the rest documents; one change,
+reviewed whole.
 
 ### [ ] P2-451 · The favourites are listed as kept, without the list's difficulty and Premium mark, once the list is a day old `S`
 **Why:** Found while building P2-48, by reading; not run. Since P2-48 a search is answered from the list saved the day before once LeetCode

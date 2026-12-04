@@ -17,7 +17,7 @@ import { LANGUAGES, ProblemLanguage, problemLanguage } from '../../text/language
 import { docstringUrl, formatProblemContent, problemUrl, uncommentClassDefinitions } from '../../text/python';
 import { underDeadline } from '../vscodeDownload';
 import { capturedDifficulties, capturedPaidOnly } from './capturedList';
-import { tooManyRequests, treeSnippet, twoSumQuestion } from './fixtures';
+import { noWait, tooManyRequests, treeSnippet, twoSumQuestion } from './fixtures';
 // Captured by a human on 2026-11-30 (`.claude/loop/live-capture/capture.mjs`, unauthenticated, HTTP 200), byte for byte (BACKLOG P2-59)
 import twoSumCapture from './responses/live-two-sum.json';
 
@@ -828,6 +828,37 @@ const READERS: Record<string, Reader> = {
       expect(await ended(), 'the download had not ended at the README\'s minutes').toBe(true);
       await expect(result).rejects.toMatchObject({ kind: 'timeout', message: expect.stringContaining('The problem list could not be downloaded in time') });
       expect(update, 'lists kept by a download that did not end in time').not.toHaveBeenCalled();
+    },
+  },
+  // Since BACKLOG P2-450. "For a minute after such a failure the searches that follow run over that saved list at once" under "Refresh
+  // Problem List": in words, as the download of VS Code's time is. The clock alone is faked: a list fetched a day before is not served
+  // without a request, and the pause is counted from the failure of the download it starts
+  listRetryPause: {
+    pattern: /For (\w+) minutes? after such a failure/g,
+    unlisted: true,
+    title: 'how long no download of the problem list is started for a search after one failed: one millisecond short of the README\'s time a search asks LeetCode for nothing, and at it a download starts',
+    holds: async (stated) => {
+      const pause = stated() * 60 * 1000;
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(0);
+      const saved = { fetchedAt: -24 * 60 * 60 * 1000, problems: [{ questionId: '1', title: 'Two Sum', titleSlug: 'two-sum', difficulty: 'Easy', paidOnly: false }] };
+      const asked = vi.fn<Transport>().mockRejectedValue(new Error('Network Error'));
+      // The store hands the list back as JSON keeps it, as `globalState` does
+      const crawler = new LeetCodeCrawler({ transport: asked, listStore: { get: () => JSON.parse(JSON.stringify(saved)), update: async () => undefined }, wait: noWait });
+      /** A search, answered from the list saved once LeetCode has failed, and how many requests that took in all. */
+      const search = async () => {
+        await expect(crawler.searchProblems('1')).resolves.toEqual(saved.problems);
+        return asked.mock.calls.length;
+      };
+
+      // The first search downloads, and LeetCode cannot be reached: the first page three times (BACKLOG P1-7), and the failure is dated now
+      const failed = await search();
+      expect(failed, 'requests of a download LeetCode cannot be reached for').toBeGreaterThan(0);
+      // One millisecond short of the README's time: asked for nothing; at it: a download of its own, costing the same again
+      vi.setSystemTime(pause - 1);
+      expect(await search(), 'requests one millisecond short of the README\'s time after the failure').toBe(failed);
+      vi.setSystemTime(pause);
+      expect(await search(), 'requests at the README\'s time after the failure').toBe(2 * failed);
     },
   },
   // Since INFRA-70. The README states the download's deadline once more in seconds and without its unit: "With `leetcode.requestTimeoutSeconds` above `120`, a page that is not answered ends with that message"
