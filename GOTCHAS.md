@@ -468,7 +468,9 @@ written before that day — is this list.
   not the whole rule: `str str` hides a row whose line has a space between its two "str" —, whatever the search finds without a difficulty
   prefix, whose rows stay listed: `two  sum` (0001, 0167 and 0170), `n queens` (`0051. N-Queens`) and `str str` (`0606. Construct String from
   Binary Tree`) each have the search list its rows and VS Code list none of them, where a text their lines hold lists them, and `m: two  sum`
-  lists 0167 [executed 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0; three specs of that file, BACKLOG P2-399]. To ask of one row
+  lists 0167 [executed 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0; three specs of that file, BACKLOG P2-399]. VS Code's source
+  was not read for the rule on a space typed, and by a human's decision of 2026-12-04 the loop reads none of it (BACKLOG P2-417: no source
+  reading and no new measuring spec). To ask of one row
   among several: give the
   QuickPick that row alone as its `items`, then read `activeItems`. `workbench.action.focusNextQuickPickItem` is no command of VS Code's:
   "command not found".
