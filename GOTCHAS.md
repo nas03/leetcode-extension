@@ -272,7 +272,19 @@ written before that day — is this list.
   TypeScript 5.9.3's emit to ES2022: the step under an `if`, an `await` before it — await, step, await, the step's microtask, edit —, and
   the same in a `finally`, in a head's condition or incrementor and of an `await using` block or loop before the step; the edit before the
   microtask with the `await` in the initializer or the iterable, or after the edit; the step a statement of the body — await, step, await,
-  the first step's microtask, step, edit, the second's]. A source that does not parse is refused since
+  the first step's microtask, step, edit, the second's]. Since P2-438 that rule holds for what the `continue` passes on its way too: where
+  the loop it goes on with calls the step again so, a waiting loop it goes on with or leaves, an `await using` of a scope it closes and a
+  `finally` it runs are not counted [executed 2026-12-03, Node v24.18.0, TypeScript 5.9.3's emit to ES2022: step, the wait, the first
+  step's microtask, step, edit, the second's — with the step under an `if` the next iteration skips: the wait, the microtask, edit]. Since
+  P2-437 it reads a later iteration with no `continue` too: a loop around the step whose iteration may not call the edit after it — the
+  edit after the loop, or in it outside the run of blocks, and of a `switch`'s clauses falling through, that holds the step, or past a
+  `break` between that leaves what holds the edit — has what it may evaluate
+  before the edit counted, by the same rules, a wait after the edit there among it save one that follows the edit surely; and a head's
+  `await` read as the loop ends, the edit after it, is counted though the step is called again, for it comes after the step called last
+  [executed 2026-12-03, Node v24.18.0, TypeScript 5.9.3's emit to ES2022: the edit after the loop, an `await` before the step under an `if`
+  — settle, step, settle, the step's microtask, edit —; the two under branches, an `await` after the `if` — step, after, the microtask,
+  edit, after —; a `for`'s condition, the step a statement — more, step, more, the first's microtask, step, more, the second's, edit]. A
+  source that does not parse is refused since
   P2-372: the parser still gives nodes of such a source, and [executed 2026-12-03, TypeScript 5.9.3] a brace too many and a keyword misplaced
   were each read as `{ awaited: [] }` before. The reading names the parser's first diagnostic by its line and its message —
   `parseDiagnostics`, which a `SourceFile` has at run time and its public type does not say, read through one cast in
