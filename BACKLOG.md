@@ -3995,6 +3995,9 @@ refuses such a page (`total <= skip`).
 saying why; `npm run check` and `npm run test:ext` exit 0 after either.
 **Notes:** needs human, the decision alone. The lane core's file, the crawler's. A live reading would say whether LeetCode ever answers a
 `skip` past its `total` with entries; none is needed to decide.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** refuse the page: one clause at the check in
+`downloadProblemList` — `total <= skip` with entries present is `blocked`, the "unexpected shape" message, nothing kept — and P2-47's fourth row
+turned from a KNOWN QUIRK into a spec; "whole or none" (P0-10c) holds.
 
 ### [ ] P2-450 · Offline the day after, every search waits for the refresh to fail before the saved list answers `S`
 **Why:** Found while building P2-48, by reading the code against the decision; not run. The decision has the refresh tried again at the next
@@ -4007,6 +4010,9 @@ so the list is usable; a user offline for a morning pays that wait at every keys
 failure, the saved list answering at once —; and the saved list answering at once with the refresh in the background, its answer replacing
 the rows; the decision built with a spec, whichever it is.
 **Notes:** needs human, the decision alone. The lane core's file, the crawler's. What the list shows meanwhile is the command's (P2-49).
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** wait before the next try: no download starts within a minute
+of the last failed refresh, and in that minute the saved list answers at once; a unit spec on the crawler. A refresh in the background is rejected
+as more complex.
 
 ### [ ] P2-451 · The favourites are listed as kept, without the list's difficulty and Premium mark, once the list is a day old `S`
 **Why:** Found while building P2-48, by reading; not run. Since P2-48 a search is answered from the list saved the day before once LeetCode
@@ -4018,6 +4024,9 @@ answered a search and shows the same problem with both once its number is typed.
 **Done when:** a human decides whether `keptProblemList()` answers the list a failed refresh served — `keepsProblemList()` unchanged, so that
 the list still says the next search waits (P2-49) — or stays as it is; if it does, a spec states it and README's "Favourites" bullet says so.
 **Notes:** needs human, the decision alone. The lane core's file, the crawler's; the list's reading of it is `pickProblem`'s.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** `keptProblemList()` also hands out the list a failed refresh
+served, so favourites show their difficulty and `(Premium)` offline; `keepsProblemList()` is unchanged, so P2-49's waiting row still shows; a spec
+states it and README's favourites bullet says so.
 
 ### [ ] P2-452 · The list does not say that a search was answered from the list saved, the day after while LeetCode cannot be reached `S`
 **Why:** Found in the review of P2-48, by reading; not run. Since P2-48 a search typed once the kept list is a day old is answered from the list
@@ -4029,6 +4038,9 @@ kept from before because LeetCode could not be reached; and a message once a ses
 sentence in README, whichever it is.
 **Notes:** needs human, the decision alone. The lane core's files, the command's (`src/pickProblem.ts`) and the crawler's: the crawler would
 have to say that the list it answered with was the saved one — `searchProblems` resolves with problems alone today.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** one row under the results says the list is the one kept from
+before, LeetCode not reached: `searchProblems` reports that it answered from the saved list; a spec through the command's seam and one README
+sentence. Built after P2-450, in the same lane.
 
 ### [x] P2-433 · A side of a diff still open but hidden, its file also in a hidden text tab: the text tab is shown again, not the diff `S`
 **Why:** The review of P2-415, by reading; not run. Since P2-415 an editor of no column is shown again in the group of the file's text tab
@@ -4061,6 +4073,9 @@ not read.
 **Done when:** a throwaway spec reads on both versions what the seam does with a cell's editor hidden meanwhile; then a unit row states
 it, or the seam shows the notebook again by a human's decision.
 **Notes:** free to take; the lane core's file, the seam's.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** recorded as a known limit: a throwaway spec reads what the
+seam does with a notebook cell's editor hidden, and a unit row pins today's "file closed" report as a KNOWN QUIRK; the seam does not show the
+notebook again.
 
 ### [!] P2-197c · The specs of P2-197b are red by the seam's two mutants of the focus only in a window with the desktop's focus, all but one: a human's run `S`
 **Why:** P2-197b's two suite specs state where a key typed after the problem goes once a diff is shown again (`openDiffAlone`,
@@ -4131,6 +4146,9 @@ pending).
 **Notes:** refused in P2-197b for that item's size and for platforms not measured: under xvfb or on Windows the window may have not the focus while keys
 reach, and a key that VS Code itself drops after a re-show — the pending of P2-180's spec on the floor may be that — would be red there. The four specs' file,
 the suite's; P2-197c is the human's road to the same readings.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** P2-377's skip stays as it is: the four focus specs go on
+skipping as today, and "no mutant of the diff's focus is red on 1.74.0 by the loop's run" is recorded as a known limit; P2-197c stays the human's
+road to those readings. Close the item with that record.
 
 ### [ ] P2-430 · The cursor is on the line after a problem that went in, and the view does not follow it: out of sight in a long file `S`
 **Why:** Found while building P2-90. The seam sets the cursor on the line after the problem through `editor.selection`, and a cursor set through
@@ -4191,6 +4209,10 @@ tab would go on reading as closed. Which ways of opening a diff make the other t
 does, `diffTabOf` knows it without naming a class the floor's typings lack — `original` and `modified` read structurally —, with a unit spec
 whose fake lists such a tab, and README's sentence and CLAUDE.md say so; where it does not, README's Troubleshooting row says it.
 **Notes:** needs human.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** closed with no code change: VS Code 1.149.0's extension host
+has no `TabInputTextDiffSideBySide` — only `TabInputText`, `TabInputTextDiff`, `TabInputTextMerge`, `TabInputTextMultiDiff` [read in
+`.vscode-test`'s bundle by the integrator's subagent, 2026-12-04] —, so `diffTabOf` misses no diff tab; a multi-diff editor is none the command
+opens. The record says so.
 
 ### [x] P2-415 · `editorShowing` compares two `viewColumn`s that may both be `undefined`: the focus is taken on a re-show where none should be `S`
 **Why:** Found building P2-192, by reading; not run. `editorShowing` (`src/fetchAndInsert.ts`) takes the focus on a re-show when VS Code's
@@ -4379,9 +4401,9 @@ around both calls, after which no edit runs at all — a `break` of the loop or 
 **Done when:** a human decides whether to read either; if so, each shape is run on Node first (TypeScript 5.9.3's emit to ES2022), a row
 per shape and a control, each turned red once by a mutant; else a KNOWN QUIRK row pins each. `npm run check` is green.
 **Notes:** needs human (the decision); the lane core's spec file, beside P2-437.
-**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** neither is read: the three over-counts
-stay, as "what may wait is counted" accepts — a false positive makes the reading stricter, never green on a wait that runs —, and a
-`KNOWN QUIRK (pinned, not endorsed)` row pins each of the three shapes, its Node run first. Ready.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** neither is read: the three over-counts stay, as "what may
+wait is counted" accepts — a false positive makes the reading stricter, never green on a wait that runs —, and a `KNOWN QUIRK (pinned, not
+endorsed)` row pins each of the three shapes, its Node run first. Ready.
 **Done:** this commit — three rows of `src/test/unit/fetchAndInsert.source.test.ts`, each tagged `KNOWN QUIRK (pinned, not endorsed)` and
 right when it reads nothing, pin what `readSeam` counts today: the head's `await more()` of `for (; await more();) { deps.beforeEdit?.();
 break; }` with the edit after it; `await settle()` before a step that is the one statement of `run: { … }` in a plain loop, the edit after
@@ -4917,6 +4939,8 @@ gives the reading its nodes, as one that did not parse did: `npm run check`'s `t
 with a row for a grammar error; or CLAUDE.md's Gotchas keep saying it is not refused, and this item is closed as kept.
 **Notes:** free to take once decided. To measure first, in a throwaway: what the reading makes of a seam in little whose function lost
 its `async` — whether its `await`s are counted the same. The decision is a human's.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** `readSeam` does not ask the checker: a grammar error the
+checker alone refuses is not refused there, as GOTCHAS.md says, `npm run check`'s `tsc` failing first. Close the item as kept.
 
 ### [x] P2-297 · An `await using` in a block that ends between the step and the edit waits there, and the reading of P2-189 sees nothing `S`
 **Why:** Found while P2-205 was built. Its Why says `await using` gives its object up at the end of the block, after the edit: so it is when the block
@@ -6446,6 +6470,8 @@ expects carries the fixture's word.
 being taken to give a problem the difficulty its page does, or through a capture of that query where one holds the problem —, or the item closes
 with a sentence here that such a difficulty is a fixture's choice. If read: a line of each file, as P2-380's are; README's blocks unchanged.
 **Notes:** lane search's, its own follow-up (filed beside P2-392, as that lane has no inbox). The files are other lanes'.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** the difficulties are not read against a capture: a fetched
+problem's difficulty in a spec is the fixture's choice, and one sentence says so where the item names. Close.
 
 ### [x] P2-123 · The star seen by a human in VS Code's own QuickPick `S`
 **Seen (human, 2026-12-01, the packaged autonomy build in their VS Code, the checklist `.claude/loop/manual-checklist.md`):** every row shows its star at the right; a click stars and unstars the problem with the list kept open and the focus where it was; a starred problem is listed before anything is typed — as README "Favourites" says. VS Code 1.74.0 was not looked at.
@@ -7576,6 +7602,9 @@ long enough for a weak first match —; then README's "Search Examples" and CLAU
 spec on VS Code's own QuickPick; or the sum stays "a need" and the item closes with that decision.
 **Notes:** needs human (the source). The loop's part can go first: the measurements above, in throwaway specs on VS Code's own list, on 1.149.0
 and on the floor, their record here.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** the wording stays "a need" — a space typed needs a space of
+the line, and that is not all the filter asks —; VS Code's rule is recorded as not read. Close with that record; no source reading, no new
+measuring spec.
 
 ### [x] P2-307 · An id that is not a number — `LCP 06` — is searched for in the titles and finds nothing `S`
 **Why:** Found in the review of P2-56. `parseSearchQuery` (`src/search/query.ts`) reads leading digits alone as a number (its spec
@@ -8018,6 +8047,10 @@ another platform's differs: not run on CI's Linux or Windows yet; whether a `des
 and 1.149.0; by P2-368's five specs, and by a throwaway probe since removed — eight favourites kept, `0707. Design Linked List` set first of
 them, and `list` typed: VS Code listed 0061, 0143 (Reorder List), 0707, the row, 0021, 0141 (Linked List Cycle), the other three hidden, the
 order set gone —]. Not a rule read: six cases on one platform.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** README says what VS Code lists: the favourites first only
+while nothing is typed, and under typed text VS Code's own match score orders the rows. `sortByLabel` is not set: it is a proposed API
+(`quickPickSortByLabel`) a published extension cannot declare [read in both versions' bundles by the integrator's subagent, 2026-12-04]. A spec
+holds the new sentence.
 
 ### [x] P2-47 · No live run shows that LeetCode's pages come back full to the last `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** 43 requests in a row (`limit: 100`, `skip` 0…4200), all HTTP 200, none refused, the slowest 3.7 s, 2.1 MB in all. `total` was 4128 on every page; 4128 entries fetched, 4128 distinct `frontendQuestionId`s; every page held 100 but `skip: 4100` (28, what `total` leaves) and `skip: 4200` (0: `{"data":{"problemsetQuestionList":{"total":4128,"questions":[]}}}`, captured as `live-list-page-past-end.json`; a full page as `live-list-page-skip100.json`). So no page is short in the middle and P0-10c's decision (1) stands. Left: a spec on the two captured pages; the second review's questions (a page longer than `total` leaves, a `total` that changes between pages) were not seen live.
@@ -8477,6 +8510,9 @@ are listed and in what order; the same typed into a list of the spec's own whose
 Gotchas; a difference between the two is filed for a human's decision with its reading, and none is recorded as none.
 **Notes:** LeetCode has not been seen to send `$(` in a hint (three captured, P2-23b's record), so no user is known to meet it. For the
 integrator to route: the list of hints is `src/showHints.ts`, its spec `src/test/suite/showHints.test.ts`.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** not measured, recorded as a limit: a Gotcha says the order of
+a hint's rows under typed text, against a label holding the zero-width space, was not read; no user is known to meet it — LeetCode has not been
+seen to send `$(`. Close with that record.
 
 ### [x] P2-25 · Enter on a problem row, on VS Code's own QuickPick `S`
 **Why:** P0-9b built a way to run the command on the real list (write its `value` to type, read `activeItems` for the listed
@@ -9141,6 +9177,9 @@ to the other; and the row's reason says what it rests on — the two captured st
 `capturedStarters.test.ts` hold it of every captured one and README say it unscoped; a spec holds each changed sentence.
 **Notes:** needs human, for the captures alone: whether more Pandas problems are captured (rule 9; `.claude/loop/live-capture/`, a script
 numbered higher than the last). Without them the item is `S`, with them `M`.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** the `S` road without new captures: the features row names
+Pandas beside Python3, the Settings row points to "Not built yet" for the second reason, the row's reason scoped to the two captured Pandas
+starters, each changed sentence held by a spec. More captures are a later item, a human's.
 
 ### [x] P2-75 · The README shows no file in a language other than Python3 `S`
 **Why:** Filed by P1-1d. Since it, `Fetch LeetCode Problem` writes a problem in the comments of another language, and the README says so in words
@@ -9433,6 +9472,9 @@ would turn the spec red on every entry.
 lockfile npm writes under another registry — and the spec follows what was read, or the record says nothing changes and why; one row per change.
 **Notes:** None is red in the tree today. (d) is a human's: it takes a lockfile written under another registry, and which registry the loop's own
 `npm ci` may name is a human's decision too.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** build (a): `lockName` names a path outside `node_modules/` by
+the path itself, one row; (b), (c) and (d) are recorded as not read, limits — the loop's `npm ci` names `registry.npmjs.org` alone, so a user's
+mirror turning the spec red is a known limit.
 
 ### [ ] INFRA-217 · INFRA-33's five rows for a link, a bundled dependency and a git dependency are written, not copied: a human's to compare `S`
 **Why:** INFRA-33's Notes asked for entries copied from a lockfile that has the three kinds. None was at hand in the loop — not this one, none among
@@ -9445,6 +9487,9 @@ That npm writes one so was not run.
 **Notes:** needs human, and not in `scripts/lanes.conf`'s infra line until the integrator lists it. What the spec holds of each kind — none is
 allowed — is the tree's decision and is held by the table; only the shape of the rows is unchecked. Until a row is compared, a kind that comes may be
 named by the line of another: the entry would be red all the same.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** recorded as a limit and closed: the five rows are written
+from arborist's source and not compared with a real lockfile; the spec refuses the three kinds either way, so a wrong shape changes only the wording
+of a failure that comes anyway.
 
 ### [ ] INFRA-220 · P2-410's specs of the suite rest on a fixed pause after the word is typed on: red once in four runs, on "list" with five `S`
 **Why:** [executed 2026-12-03, macOS arm64, VS Code 1.149.0; lane infra's gate of INFRA-33, a unit spec on the lockfile: nothing the suite loads]
@@ -9502,6 +9547,10 @@ file of each test that ends (`Runnable.file`), on the floor's host (v16.14.2) to
 of its own as it does for P2-79's count; or a reading of each file as TypeScript, which says a spec is declared, not that one ran.
 A trap for a "yes" [read, not run]: `workspaceFolder.test.js` is added in the second launch's branch alone, so in the first launch it runs
 no spec by design — the count is per launch, or over the two.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** yes, as the item recommends: a spec holds each file
+`src/test/suite/index.ts` names to at least one spec that ran, counted over both launches (so `workspaceFolder.test.js` is not flagged in the
+first), through the runner's file of each test in `suiteRun.test.ts`; seen red on a file whose specs were removed; the decision written under
+INFRA-118 too.
 
 ### [ ] INFRA-199 · The entry's reading cannot tell three listings from a loaded file, and names a spec file in a subfolder only as not named `S`
 **Why:** The review of INFRA-118, read and not run. `src/test/unit/suiteListing.test.ts` reads every call of `addFile` as a file named, whatever
@@ -9553,6 +9602,8 @@ unit — "10 results", "42 requests" — is read by nothing".
 "50 characters" and "50-character" —, or that those units stay out; either way the Gotcha says so, beside INFRA-176's hole.
 **Notes:** Found by the review of INFRA-40, out of its Done when. With `characters` in the list, every number in characters the README states
 needs a reader: the decision is a human's.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** `characters` stays out of `UNITS`: the README Gotcha says
+numbers in characters, requests and results are read by nothing, by choice, beside INFRA-176's hole.
 
 ### [ ] INFRA-187 · `readBy` takes a word `NUMBER_WORDS` lacks as `NaN`, and a reader of one place passes its one-number check on it `S`
 **Why:** The review of INFRA-40 asked that its record carry what the final spec prints under a mutant. With the README's "ten minutes" made
@@ -13422,6 +13473,9 @@ failed output (130; INFRA-150). A shell reading `$?` sees 1 for one phase and 14
 once the cleanup is over — and the decision is written here; if the latter, a spec of `src/test/unit/brokenOutput.test.ts` holds it.
 **Notes:** Filed beside INFRA-157 by the tooling lane, which has no inbox; the integrator routes it. Needs a human. The recommendation of
 INFRA-152's session: leave it at 1.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** status 1 everywhere, as INFRA-152's Done when ("as SIGINT
+does") has it: the download's `endAsSignalled` ends a SIGTERM or SIGHUP with 1 after its cleanup, held by a spec of
+`src/test/unit/brokenOutput.test.ts`; the probe's 130 for a failed output is another case and stays.
 
 ### [ ] INFRA-162 · A second SIGTERM or SIGHUP while VS Code closes: the forceful close is the library's, read and not run `S`
 **Why:** Review of INFRA-152. `interruptWhenSignalled` answers each signal with `interruptRun`, so the second is the library's `ctrlc2` —
@@ -15072,8 +15126,11 @@ for a file with content, nor whether a save of either of two documents of one fi
 **Done when:** a suite spec opens a file with content and unsaved edits through one spelling of its folder, runs the command with the other
 and states what is shown; a human decides whether the open document is the one shown, as for the empty file (P2-331), or the path's own;
 `npm run check` and `npm run test:ext` exit 0.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** show the open document with its unsaved edits, as for the
+empty file (P2-331), not a second clean document of the file: a suite spec opens a file with content and unsaved edits through one spelling of its
+folder, runs the command through the other, and states what is shown.
 
-### [ ] P2-411 · No captured lookup names a problem whose title gives not its slug `S`
+### [!] P2-411 · No captured lookup names a problem whose title gives not its slug `S`
 **Needs human:** a capture, which the loop cannot make (rule 9).
 **Why:** Review of P2-31a. The six specs it added to `src/test/unit/daily.test.ts` hold the guard to `live-daily.json`, whose problem
 (1459, "Apply Discount Every n Orders") has the slug its title gives: asked for by the title's slug, the captured spec that says the
@@ -15083,6 +15140,10 @@ a symbol) would hold it to LeetCode's answer too.
 **Done when:** a human captures the lookup's answer on such a day, byte for byte under `src/test/unit/responses/`, and this record names
 the day and the title; a spec of `src/test/unit/daily.test.ts` gives it as the lookup's answer and holds the slug asked of LeetCode to
 the capture's; a mutant asking for the title's slug is red; `npm run check` exits 0.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** stays blocked until a human makes the capture: no written
+stand-in for one.
+**Blocked:** a human captures LeetCode's daily lookup byte for byte under `src/test/unit/responses/`, on a day whose challenge title does not give
+its slug (an apostrophe or a symbol). Unblocked when the capture is in `src/test/unit/responses/` and its record names it.
 
 ### [ ] P2-409 · README's Two Sum is a written snapshot: two examples in code blocks, where LeetCode's page states three in inline code `S`
 **Why:** Found by P2-62. The docstring and the runnable file of README's demo are built from `twoSumQuestion`
@@ -15096,6 +15157,9 @@ states three examples (`readme.test.ts` green); or the snapshot states the examp
 the readers of `twoSumQuestion` in the unit specs and in the suite read one by one, red first. The loop recommends the sentence now;
 the snapshot is a change of many specs', and whether it is made is a human's call.
 **Notes:** `src/test/unit/text/capturedInputs.test.ts` holds what the capture gives: three inputs between single quotes, three calls.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** add the sentence now, as the item recommends: README says by
+its Two Sum blocks that they show a written snapshot and that LeetCode's page states three examples; `readme.test.ts` stays green and
+`twoSumQuestion` is unchanged.
 
 ### [ ] P2-405 · `newFile.test.ts`: the teardown of the suite of `leetcode.workspaceFolder` closes the editors only after it checks the setting `S`
 **Why:** Found by the review of P2-65. In `src/test/suite/newFile.test.ts` the suite `the setting leetcode.workspaceFolder` (about line 668) has a
@@ -15113,6 +15177,9 @@ By the second review of P2-65 [read]: hooks that close, write and check already 
 `fetchAndInsert.test.ts` (about 903), and are to be read in `pickProblem.test.ts` (1475), `newFile.test.ts` (733), `problemLink.test.ts`
 (30) and `defaultMessages.test.ts` (75) — each a row of the table; `cacheTtlMinutes`'s and `requestTimeoutSeconds`'s
 (`extension.test.ts`, 494, 548) write and check without closing, and open no editor.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** that teardown closes the editors first, then writes and
+checks the setting, `rm(root)` in a `finally`; `suiteTeardown.test.ts` reads every spec file under `src/test/suite`, this suite in its table;
+`judged()` is not widened to the two suites that close without checking.
 
 ### [ ] P2-406 · `suiteTeardown.test.ts`: a close under a condition is read too loosely both ways — a `finally` as none, a `return` ahead as made `S`
 **Why:** Found by the second review of P2-65. Its `isConditional` marks all under a `try` — its `finally` included —, an `if`, a `while`, a
@@ -15146,7 +15213,7 @@ at column 0 of any file of the suite runs after each of the three, and a `suiteT
 or a `suiteTeardown(` at column 0 of one, naming the file; red under a mutant that adds one to a spec file, and not green on an empty listing.
 **Notes:** For lane features: P2-70b's review named it as a follow-up, left out of that item for its size.
 
-### [ ] P2-393 · `hints` null is read as "a LeetCode Premium problem" on one capture alone, and a hint's other HTML on none `S`
+### [!] P2-393 · `hints` null is read as "a LeetCode Premium problem" on one capture alone, and a hint's other HTML on none `S`
 **Why:** Found by the review of P2-73. `fetchHints` (`src/leetcodeCrawler.ts`) reports `hints` null as `paid-only`, "is a LeetCode Premium
 problem". The captures (`src/test/unit/responses/live-hints-*.json`, 2026-11-30) show null for one Premium-only problem (`meeting-rooms`)
 and `[]` for two free problems without hints: a free problem LeetCode answers with null would be called Premium. So would
@@ -15158,6 +15225,11 @@ This item says what they show. Null for a free problem: `fetchHints` reports it 
 on purpose. A hint with an image or a list: a spec on its capture, and a rule of `hintRows` for a placeholder too long for a row where
 a human says one is wanted.
 **Notes:** needs human — the captures, and the decision on a row too narrow for a placeholder.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** stays blocked until a human captures more answers of the
+hints query: the "Premium" reading of `hints: null` and what `hintRows` does with an image or a list change only on what those captures show.
+**Blocked:** a human captures the hints query byte for byte under `src/test/unit/responses/` for a recent, a contest, a SQL and a no-hints Premium
+problem, and any whose hints hold an image or a list; then decides whether a row too narrow for a placeholder is wanted. Unblocked when the capture
+is in `src/test/unit/responses/` and its record names it.
 
 ### [ ] P2-394 · Two Sum's hints as text are written out twice: in the unit spec of `fetchHints` and in the suite's of Show Hints `S`
 **Why:** Found by the review of P2-73; not urgent. `twoSumHintsAsText` (`src/test/unit/hints.test.ts`,
