@@ -4379,6 +4379,9 @@ around both calls, after which no edit runs at all — a `break` of the loop or 
 **Done when:** a human decides whether to read either; if so, each shape is run on Node first (TypeScript 5.9.3's emit to ES2022), a row
 per shape and a control, each turned red once by a mutant; else a KNOWN QUIRK row pins each. `npm run check` is green.
 **Notes:** needs human (the decision); the lane core's spec file, beside P2-437.
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** neither is read: the three over-counts
+stay, as "what may wait is counted" accepts — a false positive makes the reading stricter, never green on a wait that runs —, and a
+`KNOWN QUIRK (pinned, not endorsed)` row pins each of the three shapes, its Node run first. Ready.
 
 
 ### [x] P2-438 · P2-432's step-again rule is applied in `evaluatedAgain` alone: three older counts of a `continue` still count a wait the step called again passes `S`
