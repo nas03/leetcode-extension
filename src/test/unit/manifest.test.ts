@@ -237,10 +237,15 @@ type LockEntry = { inBundle?: unknown; integrity?: unknown; link?: unknown; name
 
 /**
  * The package an entry of a lockfile's `packages` is: its `name` where it has one — an alias writes the real package's there, and
- * `node16-types` is `@types/node` —, else the last of its path (INFRA-33).
+ * `node16-types` is `@types/node` —, else the last of its path after `node_modules/`, or the whole path of an entry filed outside it
+ * (INFRA-33, INFRA-219).
  */
 function lockName(path: string, entry: LockEntry): string {
-    return typeof entry.name === 'string' ? entry.name : path.slice(path.lastIndexOf('node_modules/') + 'node_modules/'.length);
+    if (typeof entry.name === 'string') {
+        return entry.name;
+    }
+    const after = path.lastIndexOf('node_modules/');
+    return after === -1 ? path : path.slice(after + 'node_modules/'.length);
 }
 
 /**
@@ -296,7 +301,9 @@ describe('package-lock.json', () => {
         // is written from the code of npm 11.16.0 that writes such an entry and reads it back (`@npmcli/arborist/lib/shrinkwrap.js`)
         // and copied from nowhere: a link is `resolved` — the path of its target, from the root — and `link: true`, with no integrity; a
         // bundled dependency is marked `inBundle`, with the address and the hash or without; a dependency from git keeps its address as
-        // `resolved`, with an integrity or without. Whether the rows are right, a lockfile that has them says.
+        // `resolved`, with an integrity or without. Whether the rows are right was left unread — a known limit by a human's decision of
+        // 2026-12-04 (BACKLOG INFRA-217): a link or a bundled dependency that comes without its mark is refused by its address and hash all the
+        // same, save a bundled dependency written with both of its own, which is named by nothing — its mark alone names it (CLAUDE.md, Gotchas).
         const git = 'git+ssh://git@github.com/x/foo.git#0123456789abcdef0123456789abcdef01234567';
         const registry = 'https://registry.npmjs.org/foo/-/foo-1.0.0.tgz';
         const rows: [string, Record<string, LockEntry>, string[]][] = [
@@ -359,6 +366,19 @@ describe('package-lock.json', () => {
         expect(folderless[alias].resolved).not.toBe(packages[alias].resolved);
         expect(lockfileFaults(folderless)).toEqual([
             `node_modules/node16-types: resolved "${folderless[alias].resolved}" is not the registry's URL of @types/node@${folderless[alias].version}: ${packages[alias].resolved}`
+        ]);
+    });
+
+    it('names an entry filed outside node_modules, with no name, by its path', () => {
+        // (a) of INFRA-219. A path outside `node_modules/` has no last `node_modules/` to take its name from, and the name was read after
+        // the twelfth character of the path — nothing, for most. npm writes `name` to an entry alone where its package is named otherwise
+        // than as its node or as its folder, and for the root's (`metaFromNode`, lines 234 to 241 of npm 11.16.0's
+        // `@npmcli/arborist/lib/shrinkwrap.js`), and a node is named by its folder (`node.js`, lines 137 to 140), so an entry filed there,
+        // its package named as its folder, has none [both read 2026-12-04]. No entry of this tree's lockfile is filed outside `node_modules/`
+        // but the root's [read the same day], and the row is written, not copied.
+        expect(lockfileFaults({ 'packages/leaf': { version: '1.0.0', resolved: 'https://registry.npmjs.org/leaf/-/leaf-1.0.0.tgz', integrity: 'sha512-abc' } })).toEqual([
+            'packages/leaf: resolved "https://registry.npmjs.org/leaf/-/leaf-1.0.0.tgz" is not the registry\'s URL of packages/leaf@1.0.0: '
+            + 'https://registry.npmjs.org/packages/leaf/-/leaf-1.0.0.tgz'
         ]);
     });
 
