@@ -9500,7 +9500,7 @@ root's `npm:` spec was not run. (c) No version of the lockfile holds a build or 
 `+` so was not read. (d) What npm writes under another registry was not read: the address names `registry.npmjs.org` alone, and a mirror's in
 `resolved` would turn the spec red on every entry — the loop's `npm ci` names that registry alone, so it is a known limit.
 
-### [ ] INFRA-217 · INFRA-33's five rows for a link, a bundled dependency and a git dependency are written, not copied: a human's to compare `S`
+### [x] INFRA-217 · INFRA-33's five rows for a link, a bundled dependency and a git dependency are written, not copied: a human's to compare `S`
 **Why:** INFRA-33's Notes asked for entries copied from a lockfile that has the three kinds. None was at hand in the loop — not this one, none among
 the installed packages, none under the global `node_modules` four folders down —; none is made there: `npm install` and `git` are past its
 allowlist, and a Read outside the worktree is refused. The five rows of the kinds in `allows no link … each is named, with what it holds` of
@@ -9514,6 +9514,25 @@ named by the line of another: the entry would be red all the same.
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** recorded as a limit and closed: the five rows are written
 from arborist's source and not compared with a real lockfile; the spec refuses the three kinds either way, so a wrong shape changes only the wording
 of a failure that comes anyway.
+**Done:** this commit — closed on the Decision above as a known limit: no row changes, and no spec's verdict with it. The five rows of `allows no
+link … each is named, with what it holds` (`src/test/unit/manifest.test.ts`) are compared with no lockfile npm wrote — the Done when asked
+for one made by `npm install`, a person's, and the loop makes none. What the limit costs, as read from `lockfileFaults` and run once: the spec
+refuses the three kinds by what npm writes of each — `link: true`, `inBundle: true`, an address that is no registry URL —, and a link or a
+bundled dependency that comes without its mark by its address and hash all the same, save a bundled dependency written with an address and
+a hash of its own, which it names by nothing [executed 2026-12-04, macOS arm64, throwaway rows of that spec since removed: a link with no
+`link`, its `resolved` a folder's path, by two lines, the address and `no integrity`; a dependency from git — `github:x/foo#…` with a hash
+beside it — by one, its address; a bundled dependency with no `inBundle` and another's address by one; the same with an address and a hash
+of its own by none]. So a row shaped otherwise than npm's entry changes the wording of a failure that comes anyway, as the Decision says — but
+for that one, where the mark alone refuses it; what `npm ci` makes of a bundled dependency written so was not run, and the entry holds an
+address and a hash as any of the registry's does. GOTCHAS.md's lockfile bullet says the limit, the comment over the rows points there, and
+a clause of INFRA-219's bullet under `## [Unreleased]` of CHANGELOG.md names it beside the three limits there. No source or README line
+changed, and of the spec a comment alone; a decision taken unattended — no bullet of its own in the CHANGELOG, as P2-431's record before it:
+a documentation-only record. (2026-12-04)
+Review (loop-reviewer, foreground): APPROVE, no must-fix; four should-fix taken — the Gotcha's "the bundled dependency by none" named neither of
+the two bundled shapes run, and it now names both; the Done when, not the Notes, asked for the lockfile; the spec's comment named among what the
+commit touches; the marks written as the code reads them, `link: true` and `inBundle: true`. Its follow-up taken too: the CHANGELOG clause.
+Gate on the final tree: `npm run check` 3951 in 62; `npm run test:ext` on 1.149.0 364 passing, 8 pending, then 1 passing, exit 0; `npx vsce ls`
+the six. Not run: the floor, the probe, CI, Linux, Windows, `npm ci` on a lockfile holding one of the three kinds.
 
 ### [ ] INFRA-220 · P2-410's specs of the suite rest on a fixed pause after the word is typed on: red once in four runs, on "list" with five `S`
 **Why:** [executed 2026-12-03, macOS arm64, VS Code 1.149.0; lane infra's gate of INFRA-33, a unit spec on the lockfile: nothing the suite loads]

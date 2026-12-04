@@ -301,7 +301,9 @@ describe('package-lock.json', () => {
         // is written from the code of npm 11.16.0 that writes such an entry and reads it back (`@npmcli/arborist/lib/shrinkwrap.js`)
         // and copied from nowhere: a link is `resolved` — the path of its target, from the root — and `link: true`, with no integrity; a
         // bundled dependency is marked `inBundle`, with the address and the hash or without; a dependency from git keeps its address as
-        // `resolved`, with an integrity or without. Whether the rows are right, a lockfile that has them says.
+        // `resolved`, with an integrity or without. Whether the rows are right was left unread — a known limit by a human's decision of
+        // 2026-12-04 (BACKLOG INFRA-217): a link or a bundled dependency that comes without its mark is refused by its address and hash all the
+        // same, save a bundled dependency written with both of its own, which is named by nothing — its mark alone names it (CLAUDE.md, Gotchas).
         const git = 'git+ssh://git@github.com/x/foo.git#0123456789abcdef0123456789abcdef01234567';
         const registry = 'https://registry.npmjs.org/foo/-/foo-1.0.0.tgz';
         const rows: [string, Record<string, LockEntry>, string[]][] = [

@@ -77,7 +77,13 @@ written before that day — is this list.
   [executed 2026-12-03, macOS arm64, on the tracked lockfile] axios's URL with one character changed and the alias's with `@types/` cut out were
   each named, with the address wanted; a derivation by the path's last segment alone named `node_modules/node16-types`. No lockfile at hand holds
   one of the three kinds, and their rows in the spec are written from arborist's `shrinkwrap.js` as read through a throwaway spec — the Read of a
-  file outside the worktree is refused in the loop —, and copied from nowhere (BACKLOG INFRA-217).
+  file outside the worktree is refused in the loop —, and copied from nowhere; compared with no lockfile npm wrote, a known limit by a human's
+  decision of 2026-12-04 (BACKLOG INFRA-217): the spec refuses the three kinds by what npm writes of each — `link: true`, `inBundle: true`, an
+  address that is no registry URL —, and a link or a bundled dependency that comes without its mark by its address and hash all the same — a
+  link's address is a folder's path —, save a bundled dependency written with an address and a hash of its own, which the spec names by
+  nothing: its mark alone names it. [executed 2026-12-04, macOS arm64, throwaway rows of the spec since removed] So came the shapes: the link by
+  two lines, the dependency from git, with a hash, by one, a bundled dependency with another's address by one, and one with an address and a
+  hash of its own by none. What `npm ci` makes of a bundled dependency written without its mark was not run.
 - The extension suite cannot load on the floor with mocha 12 [executed 2026-11-29]. mocha 12.0.3 is an ES module
   (`"type": "module"`, `engines.node` `^20.19.0 || >=22.12.0`), and the extension host of VS Code 1.74.0 (Node
   v16.14.2) cannot `require()` one: `npm run test:ext:floor` failed in `out/test/suite/index.js` before a test ran

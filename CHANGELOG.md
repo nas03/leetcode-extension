@@ -211,7 +211,8 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   of the entry's path, so an entry filed elsewhere, with no `name`, was named by whatever followed the twelfth character of its path: `f`, for
   `packages/leaf`. Such an entry is now named by the path itself. What INFRA-33's rule leaves unread is recorded as limits, by a decision: an
   alias is trusted by the `name` its entry states, and whether `npm ci` holds an alias to the root's `npm:` spec was not run; whether a version
-  with a build is spelled in the registry's address was not read; and a lockfile written under another registry was not read. No change to the
+  with a build is spelled in the registry's address was not read; a lockfile written under another registry was not read; and the spec's rows
+  for a link, a bundled dependency and a dependency from git were compared with no lockfile npm wrote (BACKLOG INFRA-217). No change to the
   extension's behaviour (BACKLOG INFRA-219).
 - A unit spec holds README's Troubleshooting table to every message the extension's sources raise or show, not to LeetCode's errors alone: each `new Error(`, and
   each message handed to `showErrorMessage`, `showWarningMessage` or `showInformationMessage`, must carry a piece of a row's first column, as each `new LeetCodeError(`
