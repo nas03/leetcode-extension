@@ -330,6 +330,54 @@ const PALETTE_INPUT_ELEMENT = '.quick-input-widget .quick-input-box input, .quic
 const PALETTE_INPUT = `document.querySelector(${JSON.stringify(PALETTE_INPUT_ELEMENT)})?.value`;
 /** An expression of the page, true while the row the palette's Enter would run is titled `title`: the command the probe means, no other. */
 const paletteLists = (title) => `(${PALETTE_ROW}) === ${JSON.stringify(title)}`;
+// How many rows of a quick input PAGE_HELD reads, and how much of each row's text it keeps.
+const HELD_ROWS = 3;
+const HELD_ROW_TEXT = 60;
+// What the page holds as a wait of a quick input runs out (INFRA-222): whether the window has the desktop's focus and is shown — which a
+// covered or unfocused window may not be, and which no error said before —, the input's text, and the first rows listed, in the list's
+// own order (`data-index`; VS Code places its rows absolutely, so the order of the elements is not that; a row without one goes last).
+// A row is read by its `aria-label` — its label and what follows it, comma-separated —, where its text runs them together
+// ("probe.txtrecently opened" on 1.149.0 [executed 2026-12-04, macOS arm64]); by its text where it has none.
+const PAGE_HELD = `(() => {
+  const at = (row) => { const index = Number(row.getAttribute('data-index') ?? NaN); return Number.isNaN(index) ? Infinity : index; };
+  const rows = [...document.querySelectorAll('.quick-input-widget .monaco-list-row')]
+    .sort((a, b) => at(a) - at(b))
+    .slice(0, ${HELD_ROWS}).map((row) => (row.getAttribute('aria-label') || row.textContent || '').replace(/\\s+/g, ' ').trim());
+  return { focused: document.hasFocus(), visibility: document.visibilityState, input: document.querySelector(${JSON.stringify(PALETTE_INPUT_ELEMENT)})?.value ?? null, rows };
+})()`;
+/** The words for what PAGE_HELD read — `answer` — said after an error: each row cut to HELD_ROW_TEXT characters; an answer of another shape is given as it came. */
+function pageHeld(answer) {
+  if (!answer || typeof answer !== 'object' || !Array.isArray(answer.rows)) {
+    return `the page as it fired answered no state of its own: ${JSON.stringify(answer)}`;
+  }
+  const cut = (text) => (text.length > HELD_ROW_TEXT ? `${text.slice(0, HELD_ROW_TEXT)}…` : text);
+  const rows = answer.rows.length ? answer.rows.map((row) => JSON.stringify(cut(String(row)))).join(', ') : 'none';
+  const input = typeof answer.input === 'string' ? JSON.stringify(answer.input) : 'none';
+  return `the page as it fired: document.hasFocus() ${answer.focused}, visibilityState ${answer.visibility}, the input ${input}, the first rows listed ${rows}`;
+}
+/**
+ * The error of a palette whose first row is not `title`, read from the page through `app.inPage` before its Escape: the row and the text
+ * typed, as before INFRA-222, then what readPageHeld says of the page — the first row's title read alone is the "nothing" of a list with
+ * no row titled, which the rows listed tell apart.
+ */
+async function paletteRefusal(app, title) {
+  let row = 'unread';
+  let typed = 'unread';
+  try {
+    [row, typed] = await app.inPage(`[${PALETTE_ROW} ?? 'nothing', ${PALETTE_INPUT}]`);
+  } catch {
+    // said by readPageHeld, which reads the same page
+  }
+  return `the Command Palette lists "${row}" first for the text "${typed}", not "${title}": its Enter would have run another command — ${await readPageHeld(app)}`;
+}
+/** Reads PAGE_HELD through `app.inPage` and gives pageHeld's words; a page that cannot answer is said so, never thrown over the error this is said with. */
+async function readPageHeld(app) {
+  try {
+    return pageHeld(await app.inPage(PAGE_HELD));
+  } catch (error) {
+    return `the page as it fired could not be read: ${error?.message ?? error}`;
+  }
+}
 // An editor is open in the editor area: the instance opens one file and nothing else. Read from the editor groups — not from
 // the page's code editors, which VS Code 1.148.0 keeps in its panels with no file open, and which show no line of an open
 // file while the window is hidden (covered, on a desktop) [executed 2026-11-30, 1.148.0].
@@ -573,8 +621,9 @@ async function reachNotebook(app, wait = 5000) {
   }
   await app.text(NOTEBOOK);
   if (!(await waitFor(() => app.inPage(`!!document.querySelector('.quick-input-widget .monaco-list-row.focused')?.textContent.includes(${JSON.stringify(NOTEBOOK)})`), wait))) {
+    const held = await readPageHeld(app); // before the Escape, which closes what it reads (INFRA-222)
     await app.press(['escape']);
-    return { proof: null, tried: [`Quick Open did not list ${NOTEBOOK} first`] };
+    return { proof: null, tried: [`Quick Open did not list ${NOTEBOOK} first — ${held}`] };
   }
   await app.press(['enter']);
   if (!(await waitFor(() => app.inPage(FOCUS_IS_INSIDE('.notebookOverlay')), 10_000))) {
@@ -770,8 +819,9 @@ async function reachProblems(app, timeout = DEADLINE) {
   await app.text(PROBLEM_FILE);
   const listedFirst = `!!document.querySelector('.quick-input-widget .monaco-list-row.focused')?.textContent.includes(${JSON.stringify(PROBLEM_FILE)})`;
   if (!(await waitFor(() => app.inPage(listedFirst), timeout))) {
+    const held = await readPageHeld(app);
     await app.press(['escape']);
-    throw new Error(`Quick Open did not list ${PROBLEM_FILE} first within ${timeout} ms: its Enter would open another file, and the Problems view no problem of the probe's`);
+    throw new Error(`Quick Open did not list ${PROBLEM_FILE} first within ${timeout} ms: its Enter would open another file, and the Problems view no problem of the probe's — ${held}`);
   }
   await app.press(['enter']);
   if (!(await waitFor(() => app.inPage(ACTIVE_TAB(PROBLEM_FILE)), timeout))) {
@@ -1574,8 +1624,9 @@ async function builtInsRegistered(app, { version, deadline = REGISTER_DEADLINE, 
   }
   await app.text(MARKDOWN);
   if (!(await waitFor(() => app.inPage(`!!document.querySelector('.quick-input-widget .monaco-list-row.focused')?.textContent.includes(${JSON.stringify(MARKDOWN)})`), wait))) {
+    const held = await readPageHeld(app);
     await app.press(['escape']);
-    throw new Error(`Quick Open did not list ${MARKDOWN} first within ${wait} ms: VS Code ${version} cannot open it, where the probe sees the keybindings of its built-in extensions registered`);
+    throw new Error(`Quick Open did not list ${MARKDOWN} first within ${wait} ms: VS Code ${version} cannot open it, where the probe sees the keybindings of its built-in extensions registered — ${held}`);
   }
   await app.press(['enter']);
   if (!(await waitFor(() => app.inPage(ACTIVE_TAB(MARKDOWN)), wait))) {
@@ -1739,9 +1790,9 @@ async function launch(executable, version, extension, { contexts = false, env = 
       if (!(await waitFor(() => evaluate(QUICK_INPUT_OPEN)))) throw new Error('VS Code did not open the Command Palette (F1)');
       await cdp.send('Input.insertText', { text: title });
       if (!(await waitFor(() => evaluate(paletteLists(title))))) {
-        const [row, typed] = await evaluate(`[${PALETTE_ROW} ?? 'nothing', ${PALETTE_INPUT}]`);
+        const refusal = await paletteRefusal(app, title);
         await app.press(['escape']);
-        throw new Error(`the Command Palette lists "${row}" first for the text "${typed}", not "${title}": its Enter would have run another command`);
+        throw new Error(refusal);
       }
       await app.press(['enter']);
     },
@@ -2157,5 +2208,5 @@ if (require.main === module) {
     process.exit(1);
   });
 } else {
-  module.exports = { waitFor, connect, loggedKey, dispatchedKey, resolution, unresolvedKey, outcome, inTerminal, reread, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, reachAndPress, REACH_ATTEMPTS, attemptsSaid, activatedIn, extensionHostLog, activationsSince, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, downloadHelper, libraryOptions, focusedSuggestion, reachFocusedSuggestion, registered, bindingSource, builtInBinding, builtInsRegistered, strayKeys, notReadyDetail, notSeenDetail, verdict, summary, notebookKey, joinedBelow, reachNotebook, reachNotebookEdit, PROBLEM_FILE, PROBLEM_SOURCE, outsideEditors, applyingIn, leftOut, contributedChords, launch, endRun, endWhenOutputFails };
+  module.exports = { waitFor, connect, PAGE_HELD, pageHeld, readPageHeld, paletteRefusal, loggedKey, dispatchedKey, resolution, unresolvedKey, outcome, inTerminal, reread, ready, paletteLists, removeProfile, SHOWN, pressedKeys, downloadVSCode, CONTEXTS, VIEWS, TERMINAL, firstKeys, reachAndPress, REACH_ATTEMPTS, attemptsSaid, activatedIn, extensionHostLog, activationsSince, seenIn, unboundKey, unboundSeen, CLEAR_ALERTS, refusingProxy, pressChord, unstartedDetail, EDITOR_OPEN, LAUNCHED, startedIn, statusBarSaid, unresolvedKeyError, askedVersion, versionOf, downloadHelper, libraryOptions, focusedSuggestion, reachFocusedSuggestion, registered, bindingSource, builtInBinding, builtInsRegistered, strayKeys, notReadyDetail, notSeenDetail, verdict, summary, notebookKey, joinedBelow, reachNotebook, reachNotebookEdit, PROBLEM_FILE, PROBLEM_SOURCE, outsideEditors, applyingIn, leftOut, contributedChords, launch, endRun, endWhenOutputFails };
 }
