@@ -303,7 +303,12 @@ written before that day — is this list.
   `parseDiagnostics`, which a `SourceFile` has at run time and its public type does not say, read through one cast in
   `parseDiagnosticsOf`, which throws naming the property were a file to lack it. The two rows pin the wording of TypeScript's messages, so
   a `typescript` minor that rewords one turns them red. Not refused: a source that parses but the checker refuses for a grammar error
-  alone — `await` outside an `async` function, a modifier misplaced —, a semantic diagnostic and `tsc`'s to report (BACKLOG P2-401).
+  alone — `await` outside an `async` function, a modifier misplaced —, a semantic diagnostic and `tsc`'s to report, `npm run check`'s
+  compile failing on it before the spec runs: kept so, a known limit by a human's decision of 2026-12-04 (BACKLOG P2-401). [executed
+  2026-12-06, TypeScript 5.9.3, a throwaway in the spec since removed] Two seams in little with `async` taken off their function — one with
+  nothing between the calls, one with `await pause(25)` there — had no parse diagnostic, and the reading read each as it reads the `async`
+  one, `{ awaited: [] }` and that `await` counted; a program of each gave one TS1308 per `await` — `'await' expressions are only allowed
+  within async functions…` —, from `getSemanticDiagnostics` alone, `getSyntacticDiagnostics` none.
   A spec cannot wrap a `TextEditor`'s `edit` [1.148.0]: `Object.defineProperty` on the
   instance answers `TypeError: Cannot redefine property: edit`. A closed
   editor makes it reject with `Error: TextEditor#edit not possible on closed editors`, and so does one hidden by another file shown in

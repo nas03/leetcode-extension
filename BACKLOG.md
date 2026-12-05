@@ -5178,7 +5178,7 @@ size); of five follow-ups one is held by a spec now (the order of the closing), 
 Notes. The fixes were not reviewed a second time. 544 raw lines over five files — over the ~400, said plainly: an `S` by its heading, an
 `M` by its lines (the unit spec 286, the suite 112, BACKLOG 64, the helper 56, CLAUDE.md 26).
 
-### [ ] P2-401 · A source that parses but the checker refuses for a grammar error alone is read as the seam's: shall `readSeam` ask the checker? `S`
+### [x] P2-401 · A source that parses but the checker refuses for a grammar error alone is read as the seam's: shall `readSeam` ask the checker? `S`
 **Why:** The review of P2-372, by reading; not run. `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) refuses a source with a
 parse diagnostic alone (P2-372). The checker's grammar errors — `await` outside an `async` function, a modifier misplaced (TS1184) — are
 semantic diagnostics, reported once the file parses [read in TypeScript 5.9.3's `typescript.js`: `hasParseDiagnostics` gates them, and a
@@ -5190,6 +5190,13 @@ with a row for a grammar error; or CLAUDE.md's Gotchas keep saying it is not ref
 its `async` — whether its `await`s are counted the same. The decision is a human's.
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** `readSeam` does not ask the checker: a grammar error the
 checker alone refuses is not refused there, as GOTCHAS.md says, `npm run check`'s `tsc` failing first. Close the item as kept.
+**Done:** this commit — closed as kept, by the decision: `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) asks no checker, and no
+source or spec changes. Measured first, as the Notes asked [executed 2026-12-06, macOS arm64, TypeScript 5.9.3, a throwaway at the spec's
+end since removed]: two seams in little (`inLittle`) with `async` taken off their function, one with nothing between the step and the edit
+and one with `await pause(25)` there — no parse diagnostic in either, and the reading answered `{ awaited: [] }` and `[{ line: 6, text:
+'await pause(25)' }]`, as for the `async` seam: a lost `async` is read the same; a program of each gave TS1308 for every `await` (two and
+three) through `getSemanticDiagnostics`, `getSyntacticDiagnostics` none. GOTCHAS.md's sentence on what is not refused now names the
+decision and that reading. Gate: `npm run check` exit 0 (4257 tests in 63 files). (2026-12-06)
 
 ### [x] P2-297 · An `await using` in a block that ends between the step and the edit waits there, and the reading of P2-189 sees nothing `S`
 **Why:** Found while P2-205 was built. Its Why says `await using` gives its object up at the end of the block, after the edit: so it is when the block
