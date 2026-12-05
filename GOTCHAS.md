@@ -670,15 +670,23 @@ written before that day — is this list.
   none did not stand in the buffer.
 - VS Code makes a document of each spelling of a file's path [executed 2026-12-03, macOS arm64, VS Code 1.149.0; BACKLOG P2-331]: an empty file
   opened through its folder with unsaved edits, then shown again through a link to the folder, was two documents in `textDocuments` — the one
-  with the edits, and a second, clean —, and `visibleTextEditors` listed the second alone, the active editor. So `LeetCode: New Problem File`,
-  which compared the path with the documents' URIs as spelled and filled the file under the edits, finds the document by the file's real path
-  and shows that document by its own URI (`dirtyDocumentAt`, `openWithEdits`, `src/newFile.ts`). The real path is Node's `fs.promises.realpath`
+  with the edits, and a second, clean —, and `visibleTextEditors` listed the second alone, the active editor. A file with content the same
+  way [executed 2026-12-05, macOS arm64, VS Code 1.149.0; BACKLOG P2-423]: one open with unsaved edits through one spelling of its folder
+  and shown again through the other, each way round, was two documents — the one with the edits, and a second, clean, holding what is on
+  the disk —, `visibleTextEditors` listing the second alone, the active editor [the two documents by their URIs: the suite's specs; what
+  each holds and which was in front: a throwaway of a red run, since removed]; one open with no unsaved edit through the folder itself,
+  the command's path spelled through the link — one way alone —, was two clean documents, the second visible and the active one [the same
+  throwaway], which the command still opens (BACKLOG P2-464: a human's to decide). So `LeetCode: New Problem File`, which compared the
+  path with the documents' URIs as spelled and filled the file under the edits, finds the document by the file's real path and shows that
+  document by its own URI (`dirtyDocumentAt`, `openWithEdits`, `src/newFile.ts`) — since P2-423 for a file with content as for an empty
+  one. The real path is Node's `fs.promises.realpath`
   (`realPath`, `src/problemFileDisk.ts`; a path Node cannot read comes back as spelled) [executed, Node v24.18.0, APFS]: a link on the way is
   followed and the name comes back as the disk keeps it — `…/link/leetcode/mixed.py` gave `…/Real/LeetCode/Mixed.py` —, where
   `fs.realpathSync` followed the link and kept the case as typed, `…/mixed.py`. The system's temporary folder is reached through a link itself
   on macOS, `/var` to `/private/var`: a suite spec's `root` is one spelling of it and the path the disk keeps another, so a document opened by
-  a path spelled through `root` and the same path as the disk keeps it do not match by string. The suite's two specs of it use a link of their
-  own, a junction on Windows; green on the floor's host too (v16.14.2), not run on Windows or Linux.
+  a path spelled through `root` and the same path as the disk keeps it do not match by string. The suite's specs of it use a link of their
+  own, a junction on Windows — two for the empty file, four since P2-423 —; the two for the empty file ran green on the floor's host too
+  (v16.14.2, P2-331's run), and the four as they stand on macOS arm64 and VS Code 1.149.0 alone (P2-423's): not the floor, Windows or Linux.
 - The page of the workbench can be read from the suite, for what no API tells — the scroll of a QuickPick among it [executed 2026-12-03, macOS
   arm64, VS Code 1.149.0, BACKLOG P2-366; a throwaway since removed]: with `--remote-debugging-port=<port>` among the launcher's `launchArgs` for
   that run (`src/test/runTest.ts`), the suite — on the ext host's Node, 22 or later: a global `fetch` and a global `WebSocket`, neither on the
