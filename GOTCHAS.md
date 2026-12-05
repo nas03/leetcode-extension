@@ -431,7 +431,11 @@ written before that day — is this list.
   that always asks, on 1.149.0 the diff's side is the active editor — the second spec red by that answer —, and on 1.74.0 `activeTextEditor` stayed the other group's
   file while the key typed after the problem went into the diff's side (a throwaway line, since removed): there the API does not tell either. And on 1.74.0 the key
   typed after a re-show that kept the focus reached no file, the one typed before it having reached the other file. So under each mutant a key missed the file it was
-  to go into, and P2-377's skip left the specs pending, not red — red only in a window with the focus (BACKLOG P2-197c, a human's run; the skip's cause, P2-428).
+  to go into, and P2-377's skip left the specs pending, not red — red only in a window with the focus (BACKLOG P2-197c, a human's run).
+  P2-377's skip stays as it is, by a human's decision of 2026-12-04 (BACKLOG P2-428): it does not ask whether the first key arrived, so the
+  four specs of the focus skip where the key after the problem reaches no file and the window reads `state.focused` `false`, and no mutant
+  of the focus in a diff's command is red on 1.74.0 by the loop's run — a known limit; a window with the desktop's focus is the road to
+  those readings (P2-197c). Why P2-180's spec is pending on the floor in such a window was not read.
   A side's `viewColumn` handed on to `showTextDocument` is VS Code's active column [executed 2026-12-03, macOS arm64, 1.74.0 and 1.149.0; a
   throwaway spec, since removed: the command run in the diff's side, the diff closed meanwhile, the file's text tab hidden behind another file]: a tab
   of the file in another group got a second one in the active group, and in one group the file came in front asking no focus, a key typed after it

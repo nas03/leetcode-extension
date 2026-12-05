@@ -4335,7 +4335,7 @@ green; no code changes.
 record, not from the log] Which PASS lines are those states's was not read: before the places change, a human or the integrator reads the
 run's log for them, and should a state have been skipped there the places stand and this says so.
 
-### [ ] P2-428 · P2-377's skip takes a key that reaches no file after one arrived for the window's: on 1.74.0 no mutant of the focus in a diff's command turns a spec red `S`
+### [x] P2-428 · P2-377's skip takes a key that reaches no file after one arrived for the window's: on 1.74.0 no mutant of the focus in a diff's command turns a spec red `S`
 **Why:** From the review of P2-197b, by reading. The specs of the focus (P2-180's, P2-185's and the two of P2-197b, `src/test/suite/fetchAndInsert.test.ts`)
 skip themselves when the key typed after the problem reaches no file and VS Code then says the window has not the desktop's focus: P2-377 read that as a
 focus lost since the first key, as another VS Code starting takes it. [executed 2026-12-03, macOS arm64, 1.74.0, a window that had not the focus throughout]
@@ -4353,6 +4353,11 @@ the suite's; P2-197c is the human's road to the same readings.
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** P2-377's skip stays as it is: the four focus specs go on
 skipping as today, and "no mutant of the diff's focus is red on 1.74.0 by the loop's run" is recorded as a known limit; P2-197c stays the human's
 road to those readings. Close the item with that record.
+**Done:** this commit — closed by the decision, no source or spec changed: P2-377's skip stands in the four specs of the focus
+(`src/test/suite/fetchAndInsert.test.ts`), and that no mutant of the focus in `diffShownAgain` turns a spec red on 1.74.0 by the loop's run
+is recorded as a known limit in GOTCHAS.md, in the diff editor's bullet, where it named this item as the skip's cause; P2-197c stays `[!]`,
+the human's road. Not read, as the decision leaves it: why P2-180's spec is pending on the floor in a window without the desktop's focus.
+No extension run — no suite file changed. Gate: `npm run check` exit 0 (4257 tests in 63 files). (2026-12-06)
 
 ### [ ] P2-430 · The cursor is on the line after a problem that went in, and the view does not follow it: out of sight in a long file `S`
 **Why:** Found while building P2-90. The seam sets the cursor on the line after the problem through `editor.selection`, and a cursor set through
