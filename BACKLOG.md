@@ -17722,7 +17722,7 @@ this item (a list returned with a cycle). 43 raw lines in 2 files for an `S`, co
 
 ---
 
-### [ ] P2-425 · A list returned with a cycle is read by no spec with a real `python3` `S`
+### [x] P2-425 · A list returned with a cycle is read by no spec with a real `python3` `S`
 **Why:** Found by the review of P2-360. The suite's Reorder List spec leaves a list changed in place with a node reached twice, and the line
 `the linked list has a cycle` is read by a real `python3` there. A list a method returns with a cycle — `list_node_values` on the return, the
 loop of `PLAIN` in `src/text/runnerScript.ts` — is read by none still: the suite runs one problem whose method returns a linked list, Add Two
@@ -17731,6 +17731,11 @@ Numbers, and its solutions return lists without one [read: the slugs the suite a
 **Done when:** a spec of the suite with a real `python3` on a problem whose method returns a linked list runs a solution that returns a list
 with a node reached twice and reads `FAIL example 1: raised ValueError: the linked list has a cycle`; `npm run check` and `npm run test:ext`
 exit 0.
+**Done:** this commit — the suite's Add Two Numbers spec (`src/test/suite/runExamples.test.ts`, the captured answer, the loop of `PLAIN`) runs a
+solution that returns 7, 0, 8 with the last node linked back to the first: a real `python3` reads `FAIL example n: raised ValueError: the linked list
+has a cycle` for each of the three examples and `0/3 examples passed`. [executed 2026-12-06, macOS arm64, VS Code 1.149.0] `npm run test:ext` 379
+passing, the spec run, not pending; `npm run check` 4257 unit tests. Mutant: `list_node_values`'s check replaced by a walk cut after 30 values — the
+new lines red (`got [7,0,8,7,0,8,…]`), and Reorder List's with them. The floor was not run (2026-12-06)
 
 ---
 
