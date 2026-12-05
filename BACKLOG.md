@@ -16229,7 +16229,7 @@ package prints (P2-200), on a machine with the package from nothing.
 names where the run's log shows it.
 **Notes:** the file is the features lane's; for the integrator to route.
 
-### [ ] INFRA-203 · The matrix job `ci` is asked by no spec whether it can fail the run: a `continue-on-error` of the job's own would leave a red gate, a red suite or a red probe green in the run `S`
+### [x] INFRA-203 · The matrix job `ci` is asked by no spec whether it can fail the run: a `continue-on-error` of the job's own would leave a red gate, a red suite or a red probe green in the run `S`
 **Why:** Found by the second review of P2-200 [2026-12-03]. `src/test/unit/ciWorkflow.test.ts` asks of the `floor` job and of the `windows`
 job that they carry no `needs`, no `if` and no `continue-on-error` of their own, and of `ci` none of the three — of some of its steps alone. A
 `continue-on-error: true` on the job `ci` — the two matrix jobs that run the gate, the extension tests and the keybinding probe — would leave
@@ -16238,6 +16238,12 @@ each of them red with the run's own status green, as GitHub's documentation is r
 `ci` is red naming the job.
 **Notes:** for the integrator to route: a tooling item, beside INFRA-201. That a run reads green under a job's `continue-on-error` is GitHub's
 documentation's, as remembered: read from the spec's lines, not run on GitHub.
+**Done:** this commit — a spec per job in `src/test/unit/ciWorkflow.test.ts`, each through `reads(<job>)` so a job renamed skips its own
+ask alone (the review's): each of `ci`, `floor` and `windows` carries no `continue-on-error` and no `if` of its own, each failure naming its
+job. Mutants [executed 2026-12-06, macOS arm64]: `continue-on-error: true` on the job `ci` — `the job "ci" carries a continue-on-error of its
+own`, 1 failed | 59 passed —; `if: github.event_name == 'push'` on it — `the job "ci" carries an if of its own`, the same counts; restored,
+green. The floor's and the
+Windows job's own lines of the same asks stay where they were. `npm run check` exit 0 (2026-12-06).
 
 ### [x] P2-196 · A FAIL line cannot be written when what came back or what was expected holds a lone surrogate: the runner's thread raises, and the examples after it do not run `S`
 **Why:** Found while P2-87 was built [executed 2026-12-01, python3 3.10.20, macOS; a throwaway spec, not kept]. `as_text` in the runner's script (`src/text/runnerScript.ts`) writes a value with

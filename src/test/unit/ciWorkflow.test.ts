@@ -558,6 +558,18 @@ describe('CI workflow (.github/workflows/ci.yml)', () => {
 		expect(missing, `${noJob(missing)}; the file names ${Object.keys(workflow.jobs ?? {}).join(', ')}`).toEqual([]);
 	});
 
+	// A job's `continue-on-error: true` leaves the run's status green with the job red — the gate, the suite or the probe red and the run
+	// green —, and a job's `if` may keep it from running at all, which measures nothing: GitHub's documentation, as remembered, not run on
+	// GitHub (BACKLOG INFRA-203). The matrix job `ci` was asked neither until then, of some of its steps alone. A spec per job, so that one
+	// job renamed skips the ask of that job alone.
+	for (const name of ['ci', 'floor', 'windows'] as const) {
+		reads(name)(`lets the job ${name} fail the run and always run: no continue-on-error and no if of its own`, (jobs) => {
+			const job: AnyJob = jobs[name];
+			expect(job, `the job "${name}" carries a continue-on-error of its own`).not.toHaveProperty('continue-on-error');
+			expect(job, `the job "${name}" carries an if of its own`).not.toHaveProperty('if');
+		});
+	}
+
 	reads('ci')('installs from the lockfile on a Linux runner, on every supported Node version', ({ ci: job }) => {
 		// @vscode/test-electron 3.x needs Node >= 22; 24 is the current LTS line.
 		expect(job['runs-on']).toBe('ubuntu-latest');
