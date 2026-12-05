@@ -208,6 +208,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- The three regular expressions of `src/text/literal.ts` that read a literal — its whitespace, a number and a string — kept their cursor at the
+  module's level, set through a parameter before each read: no copy's cursor was ever stale. Each is made where it is read, as every pattern of
+  `src/text/examples.ts` that keeps a cursor has been since BACKLOG P2-383, and a unit spec holds the two modules to the rule: no pattern at
+  their module's level keeps a cursor. No change to the extension's behaviour (BACKLOG P2-395).
 - A unit spec that puts a listener on `process` for `unhandledRejection` or `uncaughtException` takes it off by name — `process.off` or
   `process.removeListener` — in the `finally` of a `try` and in an `afterEach`: `src/test/unit/unitListeners.test.ts` reads every TypeScript file of
   `src/test/unit/` and is red unless the file does both, and for a listener bound without a name. Left on, such a listener keeps vitest from naming
