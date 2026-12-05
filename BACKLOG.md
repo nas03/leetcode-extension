@@ -10374,12 +10374,23 @@ says why nothing is changed.
 **Notes:** [executed 2026-12-03, macOS, 1.74.0, a throwaway] one occurrence, in the pass without the extension; `reachNotebook`,
 `builtInsRegistered` and `reachProblems` use no palette right after Quick Open today.
 
-### [ ] INFRA-165 · `## [Unreleased]` of CHANGELOG.md has two `### Development` headings `S`
+### [x] INFRA-165 · `## [Unreleased]` of CHANGELOG.md has two `### Development` headings `S`
 **Why:** The review of INFRA-125 found the headings twice under `## [Unreleased]` — lines 70 and 140 once its bullet is in: a lane's bullet lands
 under whichever comes last, and a reader looking for the section finds two. No spec reads the CHANGELOG's headings.
 **Done when:** one `### Development` heading under `## [Unreleased]`, its bullets in the order they were added; a spec that reads the CHANGELOG
 refuses a second heading of one name under a version — or the record says why none is written.
 **Notes:** every lane adds a bullet there: the integrator folds them at an integration, when no lane has the file open.
+**Done:** this commit — `## [Unreleased]` has one `### Development` and one `### Fixed`: `### Fixed` came twice as well (lines 7 and
+176), which the spec would have refused. The second of each is folded under the first, its bullets after the first's in their own order —
+the order they were added is not one order in the file: some sections take a bullet at their top, others at their end —, the headings and
+their blank lines alone removed (30 lines moved, two headings gone). A describe of `src/test/unit/readme.test.ts` reads the file
+(`changelogHeadings`: each `### ` heading with the `## ` version above it, CRLF and trailing blanks read as `lines` reads them) and is red on
+a heading that comes twice under one version (`repeatedHeadings`), the whole file — a release moves [Unreleased] under its version —, with a
+row on a fixture of its own and a check that `[Unreleased] › Development` was read. Red on the file as it was (`[Unreleased] › Fixed`,
+`[Unreleased] › Development`). Mutants, each red: the version not kept (both rows); `lines` not applied (the fixture's row). A lane that
+adds a heading its section has turns `npm run check` red now, and folds it there, so the integrator has nothing to fold.
+Review: APPROVE; its should-fix — the fold keeps each section's order, not the order of adding, which the record says the file has
+none of — **to ratify**. Not read by the spec: a `## ` or `### ` line inside a code fence (the file has none).
 
 ### [ ] INFRA-167 · A key of a notebook's reach that the log does not resolve ends the run, where the suggest widget's is one more try `S`
 **Why:** The review of INFRA-126. `reachFocusedSuggestion` presses ctrl+space through a `resolve` whose rejection is caught — a ctrl+space the
