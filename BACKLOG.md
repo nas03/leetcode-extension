@@ -10196,7 +10196,7 @@ not. A red is loud, not a pass: the item is small.
 one number of each reader leaves the spec file green.
 **Notes:** Found by the review of INFRA-40, out of its Done when. No product code.
 
-### [ ] INFRA-188 · A number in a unit the list does not have — `characters`, `requests` — is nobody's outside one phrasing: a human's call `S`
+### [x] INFRA-188 · A number in a unit the list does not have — `characters`, `requests` — is nobody's outside one phrasing: a human's call `S`
 **Why:** The review of INFRA-40. The catch-all of INFRA-41 lists every number the README states with one of `UNITS` — the search's and the
 seconds —, and each must lie in a reader's match or in `NO_CODE`. "At most 50 characters" it does not see, so `hintWidth` is `unlisted`, and a
 second phrasing of the width — "rows of 50 characters", "50-character rows" —, or any number in characters, requests or results anywhere in
@@ -10208,6 +10208,10 @@ unit — "10 results", "42 requests" — is read by nothing".
 needs a reader: the decision is a human's.
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** `characters` stays out of `UNITS`: the README Gotcha says
 numbers in characters, requests and results are read by nothing, by choice, beside INFRA-176's hole.
+**Done:** this commit — doc-only, by the decision: GOTCHAS.md's bullet of the README, after "a number with another unit … is read by
+nothing", says it is so by choice, `characters` staying out of `UNITS` (this item), the width of a row of a hint held in the one phrasing
+"at most 50 characters" by `hintWidth`, `unlisted`, a second phrasing of it nobody's, beside INFRA-176's hole (an `unlisted` reader whose
+spec is emptied leaves nothing red). No spec changed: `UNITS` and `hintWidth` stand as they were; `npm run check` exit 0 (2026-12-06).
 
 ### [ ] INFRA-187 · `readBy` takes a word `NUMBER_WORDS` lacks as `NaN`, and a reader of one place passes its one-number check on it `S`
 **Why:** The review of INFRA-40 asked that its record carry what the final spec prints under a mutant. With the README's "ten minutes" made
