@@ -4405,7 +4405,7 @@ at the answer; where every run had it, the record says so and the seam is left a
 inserted, the message is shown once, no text editor of the file's own is shown.
 **Notes:** the message's advice holds meanwhile: the diff is in front, and the command run again goes in by the branch of a side that is shown.
 
-### [ ] P2-419 · A diff whose tab is a `TabInputTextDiffSideBySide` still reads as closed: `diffTabOf` asks for `TabInputTextDiff` alone `S`
+### [x] P2-419 · A diff whose tab is a `TabInputTextDiffSideBySide` still reads as closed: `diffTabOf` asks for `TabInputTextDiff` alone `S`
 **Why:** From the review of P2-197a, by reading and not run. VS Code 1.96 added `TabInputTextDiffSideBySide` to the tabs API, beside
 `TabInputTextDiff`; the floor's typings (`@types/vscode` ~1.74.0) name the first alone, so the seam cannot name the class. A diff shown in such a
 tab would go on reading as closed. Which ways of opening a diff make the other type was not read.
@@ -4417,6 +4417,15 @@ whose fake lists such a tab, and README's sentence and CLAUDE.md say so; where i
 has no `TabInputTextDiffSideBySide` — only `TabInputText`, `TabInputTextDiff`, `TabInputTextMerge`, `TabInputTextMultiDiff` [read in
 `.vscode-test`'s bundle by the integrator's subagent, 2026-12-04] —, so `diffTabOf` misses no diff tab; a multi-diff editor is none the command
 opens. The record says so.
+**Done:** this commit — closed by the decision, no code change. Read [2026-12-06, macOS arm64, by this session, `grep -o` over each
+downloaded build's `out/vs/workbench/api/node/extensionHostProcess.js` in `.vscode-test`]: the classes of the API's tab inputs named
+`TabInputText…` are `TabInputText`, `TabInputTextDiff`, `TabInputTextMerge` and `TabInputTextMultiDiff` on 1.149.0 and on 1.148.0, the first
+three on 1.74.0; a recursive grep for `TabInputTextDiffSideBySide` over 1.149.0's `out` and `extensions` folders named no file, and the
+installed typings (`@types/vscode` 1.74.0) name no `SideBySide`. So the class the Why read as VS Code 1.96's is in none of the hosts the suite
+runs on, and `diffTabOf` (`src/fetchAndInsert.ts`, `instanceof vscode.TabInputTextDiff`) misses no diff tab of theirs; a multi-diff editor's
+tab (`TabInputTextMultiDiff`) is none `vscode.diff` opens, the command the seam runs. Not read: which input a multi-diff editor's tab of the
+file would need to count as open, nor any build after 1.149.0. No source, spec, README or CLAUDE.md line changes. Gate: `npm run check`
+exit 0 (4257 tests in 63 files). (2026-12-06)
 
 ### [x] P2-415 · `editorShowing` compares two `viewColumn`s that may both be `undefined`: the focus is taken on a re-show where none should be `S`
 **Why:** Found building P2-192, by reading; not run. `editorShowing` (`src/fetchAndInsert.ts`) takes the focus on a re-show when VS Code's
