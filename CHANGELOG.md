@@ -540,10 +540,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   the rest. `*.vsix` is the one without, as vsce's own defaults hold `**/*.vsix`. `manifest.test.ts` reads the lines from the file
   and lists a folder of its own with vsce for each, a file at the root and ones one and two folders below it (INFRA-145).
 - Ctrl+C, a kill or a closed terminal during the download of VS Code no longer leaves the archive it staged (up to 372 MB) in the
-  temporary folder: the launcher of `npm run test:ext` removes it and ends as the signal would have, and the keybinding probe
-  removes it beside its instances' profiles (INFRA-21).
+  temporary folder: the launcher of `npm run test:ext` removes it and exits 1, as an interrupt of a launch does (INFRA-161), and the
+  keybinding probe removes it beside its instances' profiles (INFRA-21).
 - The launcher of the extension tests no longer dies of a closed output (`npm run test:ext | head`) and leaves its VS Code holding
-  the profile: a failed write is taken as Ctrl+C, which ends that VS Code, and the run exits 1 (130 during the download) (INFRA-10).
+  the profile: a failed write is taken as Ctrl+C, which ends that VS Code, and the run exits 1, during the download too (INFRA-10,
+  INFRA-161).
 - A closed output during the second launch of `npm run test:ext` no longer leaves that launch's folder and its profile in the
   temporary folder: once that VS Code has closed with status 0 after the interrupt, the test library ends the launcher itself past
   the launch's cleanup; both are removed on the launcher's exit as well (INFRA-146).
