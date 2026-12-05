@@ -92,7 +92,8 @@ export function favouritesFirst<T extends { titleSlug: string }>(problems: reado
 
 /**
  * The favourites as the list shows them before anything is typed (BACKLOG P2-122): a favourite whose slug `list` — the problem
- * list the crawler keeps — holds takes the title and the difficulty LeetCode lists its problem under now, so that a title renamed
+ * list the crawler keeps: one LeetCode answered less than a day ago, or, once a download failed, the list saved from before
+ * (BACKLOG P2-451) — holds takes the title and the difficulty the list holds for its problem, so that a title renamed
  * or a difficulty changed is not left as it was when starred, and whether LeetCode makes the problem Premium-only (BACKLOG P2-55),
  * which a favourite does not keep: the row of the list says so of it then, as a search's row of the problem does. Any other
  * favourite, and every one when no list is kept (`undefined`), is as it was kept: LeetCode is asked for nothing here, and its

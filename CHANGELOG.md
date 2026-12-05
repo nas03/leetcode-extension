@@ -5,6 +5,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ## [Unreleased]
 
 ### Fixed
+- **Offline, the favourites were listed as they were starred, without their difficulty and without "(Premium)"**: once the kept problem
+  list is a day old and LeetCode does not deliver a new one, a search is answered from the list kept from before — but the favourites
+  listed before you type stayed as they were when you starred them, for as long as LeetCode stayed out of reach, although the list that
+  holds them had just answered a search. From the first search or refresh that LeetCode fails to answer, in that window and until
+  LeetCode answers again, the favourites are shown by the list kept from before too: each with the title and the difficulty that list
+  holds, and "(Premium)" where it says so (BACKLOG P2-451).
 - **Offline the day after, every search waited for LeetCode to fail before the saved list answered**: a search typed once the kept
   problem list is a day old asks LeetCode for a new one, and while LeetCode cannot be reached each one waited for that download to fail —
   seconds where the connection is refused, the best part of a minute where LeetCode never answers — before it ran over the list saved

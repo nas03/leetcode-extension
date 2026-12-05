@@ -236,7 +236,11 @@ VS Code session to the next, for every workspace, and with Settings Sync on they
   it, so a problem LeetCode has renamed or given another difficulty is listed as it is now, and a Premium-only one says so, as
   the rows of a search do. A favourite the list does not hold — and every one until the extension keeps that list: it is
   downloaded by a search, and kept for a day — is as it was when you starred it, and nothing says then whether it is
-  Premium-only. Pick one as any other problem. A favourite you unstar there stays listed, with an empty star, until you type.
+  Premium-only. That is so the day after too, until LeetCode has failed to deliver a new list: from that failure on — in that
+  VS Code window, until LeetCode answers again — the favourites are shown by the list kept from before, as the searches are
+  answered from it (see "Refresh Problem List"), with the title and the difficulty that list holds and whether it says the
+  problem is Premium-only. Pick one as any other problem. A favourite you unstar there stays listed, with an empty star, until
+  you type.
 - **In a search**, the favourites among the problems found come first, each part lowest number first. The search lists at
   most 10 problems, and the favourites that match come before that limit: a favourite is listed even when more than 10
   other problems with lower numbers match. The row you starred stays where it is until the next search.
