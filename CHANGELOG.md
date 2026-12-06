@@ -5,6 +5,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ## [Unreleased]
 
 ### Fixed
+- **`LeetCode: New Problem File` no longer opens a second copy of a problem file that is open with no unsaved edits when its folder is spelled
+  another way**: a file open in VS Code through a symbolic link to its folder, or in another letter case on a disk that ignores case, was
+  opened a second time by the command's own spelling. The document already open is shown — an empty file is filled in it —, and of two open
+  copies the one with unsaved edits, else the first VS Code lists (BACKLOG P2-464).
 - **`LeetCode: New Problem File` no longer opens a second copy of a problem file that is open with unsaved edits when its folder is spelled
   another way**: a file that held the problem already and was open in VS Code with unsaved edits was opened a second time — clean, in front
   of the one with the edits — when the command's path spelled its folder through a symbolic link to it or in another letter case on a disk
