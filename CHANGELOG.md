@@ -5,6 +5,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ## [Unreleased]
 
 ### Fixed
+- **A list tag written self-closing and tight — `<li/>`, `<ul/>`, `<ol/>` — is read as the tag it is without the slash**: the extension
+  removed it like any other tag, so `<ul><li/>one<li/>two</ul>` came out as `onetwo`, without markers; a list so opened got bullets where it
+  was ordered, or lost its nesting; `<ul><li/><p>one</p></li></ul>` lost its marker; and `</li/>` ended no line. Each is now its opening tag,
+  as a browser reads it, and `</li/>`, `</ul/>` and `</ol/>` their closing tags; written with a space or with attributes before its slash a
+  tag was taken already. `<p/>` written tight is still no paragraph, as before. LeetCode has not been seen to send a tag this way
+  (BACKLOG P2-412).
 - **`LeetCode: New Problem File` no longer opens a second copy of a problem file that is open with unsaved edits when its folder is spelled
   another way**: a file that held the problem already and was open in VS Code with unsaved edits was opened a second time — clean, in front
   of the one with the edits — when the command's path spelled its folder through a symbolic link to it or in another letter case on a disk

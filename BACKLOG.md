@@ -9632,7 +9632,7 @@ word ("block tag" for "division"), the `<hr/>` row named among those that state 
 review's prediction run. Its follow-ups: `<p/>` written tight folded into P2-412, the image step's comment into P2-412's Notes. No
 second pass.
 
-### [ ] P2-412 · A tag written self-closing and tight is taken by none of the steps that take it spaced: `<li/>`, `<p/>` `S`
+### [x] P2-412 · A tag written self-closing and tight is taken by none of the steps that take it spaced: `<li/>`, `<p/>` `S`
 **Why:** Found while doing P2-254, which made the list-item step take a self-closing tag after `<li>`. Three patterns in
 `src/text/html.ts` take no slash: the list step's, `<(\/)?(ul|ol|li)((?:\s[^>]*)?)>`, the `<li…>` the list-item step opens with,
 `(<li(?:\s[^>]*)?>)`, and the paragraph step's `<p(?:\s[^>]*)?>`. [executed 2026-12-03] `<ul><li/>one<li/>two</ul>` gives
@@ -9649,6 +9649,95 @@ items, `<ul><li/><p>one</p></li></ul>` `• one` —, and a row in `src/test/uni
 paragraph again is a human's to decide, P2-20's record having left it out, and a row says so either way.
 **Notes:** Also from P2-254's session, older than it: the comment of the image step in `src/text/html.ts` gives as its reason an
 italic pattern that takes `<img …>`, which P2-20 ended.
+**Done:** this commit — the list step of `htmlToText` (`src/text/html.ts`) ends its tag with `\/?>`, so `<li/>`, `<ul/>` and `<ol/>` written
+tight are their opening tags, as a browser opens an element at such a start tag: `<ul><li/>one<li/>two</ul>` gives `• one` and `• two` on two
+lines, `<ol/><li>a</li><li>b</li></ol>` `1. a` and `2. b`, `<ul><li>one<ul/><li>two</li></li></ul>` its second item indented. Their closing tags
+are theirs by the same slash: `</li/>` ends its item's line and `</ul/>`, `</ol/>` close their lists, where each was removed like any other tag
+and ended nothing — a list after it nested in the one not closed. The `<li…>` the list-item step opens with takes `<li/>` too, so
+`<ul><li/><p>one</p></li></ul>` gives `• one`, not `• ` alone on a line. `<p/>` is not changed — the human's decision the Done when leaves, now
+P2-476's — and is still no paragraph, `<p/>a<p/>b` giving `ab`, which a row states. `listTag`'s doc says a self-closing `<li/>` is its opening tag.
+Rows in `src/test/unit/text/html.test.ts`: nine at the end of the describe "lists" — `<li/>`, `<li/>` before a paragraph, `<ul/>` with a
+list nested in it, `<ul/>` nesting a list inside an item, `<ol/>`, `</li/>`, `</ul/>`, `</ol/>`, and a control, `<ol start="3"/>`, taken
+already —; each holds the tight form to its text and its form without the slash to the same. The rows of `<ul/>` nest a list because an item of
+no open list is a bullet as an item of an unordered list is, and the indentation alone tells the outer list open. Two at the end of P2-20's
+describe "a tag whose name starts like another": `<p/>` no paragraph, and `<p />` one, `a` and `b` on two lines; their comment and the row's
+title name P2-476. The comment of the image step, which this item's Notes name, gives its reason as it is: the step runs before the one that
+removes every tag left, which would take an image's address with it — [executed 2026-12-07, a mutant since restored: the step moved to just
+before that one, the spec file green, 322 of 322, the rows as they stood] — where it blamed the italic passage's pattern, which took `<img …>`
+for `<i>` until P2-20 ended its name. A CHANGELOG bullet, the first of `[Unreleased]`'s Fixed; README, CLAUDE.md and GOTCHAS.md are unchanged.
+Before the change [executed 2026-12-07, macOS arm64, through `htmlToText` by a throwaway `it` of the spec's, since removed]: the Why's eight
+readings, each as it states it — `onetwo`; `• a` and `• b`; both items at one level; `one`, without its marker; `• one` for `<li />`; `3. a`;
+`a` and `b` on two lines for `<p />`; `ab` for `<p/>` —, and P2-254's two: `<ul><li><p/>one</li></ul>` `• one`, `<ul><li><div/>one</li></ul>`
+`• one`. The rows, 8 red on the old list step's pattern, which is the first mutant below: the tight form of each row that is no control —
+`onetwo`; `one`; `• a` and `1. b`, the nested list not indented; `• one` and `• two`, both at one level; `• a` and `• b`; then `</li/>`: `• a`
+and `• b` on adjacent lines; `</ul/>`: `• a`, then `1. b` indented; `</ol/>`: `1. a`, then `• b` indented —. The control, the nine forms without
+the slash and the two `<p/>` rows were green. The file: 314 tests before, 325 after.
+Mutants of `src/text/html.ts`, the spec file run alone on the final rows, each restored: the list step's pattern without its slash, the old
+one — 8 red, those eight rows, 317 green —; the list-item step's `<li…>` without its slash — 1 red, `<li/><p>one` giving `• ` alone on its
+line —; a slash before `>` read as a closing tag, the wrong fix — 5 red, the opening rows, the closing rows green either way —; the opening
+tags alone made `<li>` before the old pattern, the review's, green on the 322 as they stood — 3 red, the closing rows —. A fifth was
+miswritten — `(\/?)` matches empty, never `undefined`, so every list tag read as closing: 51 red on the rows as they stood — and says
+nothing; the third is it written right.
+**The `<p/>` point** is P2-476's now, `[!]` below: nothing is decided here, the row states what is, and the recommendation is that item's.
+**Review:** loop-reviewer, foreground (9.4 min / 188.8k tokens / 48 tool uses; it ran check itself, read-only): APPROVE, no must-fix; four
+should-fix, all taken: the closing forms, new by the one pattern and seen by no row — three rows now, and the fourth mutant above holds
+them —; the two `<p/>` rows stood between the second and the third table of P2-20's describe, whose comment then read as theirs — moved below
+the third; the `<p/>` decision had no home but this record — P2-476; every file staged before the commit. Its follow-ups: an image outside a
+cell of a table is dropped, run before it was filed — P2-477 —; P2-475's `<img/>` worded by what removes it; a slash and then attributes,
+`<li/ class="x">`, noted in P2-475.
+Gate on macOS arm64, on the final code, after the review's fixes: `npm run check` exit 0 (4295 in 63 files); `npm run test:ext` on VS Code
+1.149.0 381 passing, 3 pending, `Exit code: 0`, then 1 passing, `Exit code: 0` — 384 together, as at the baseline; `npx vsce ls` the six.
+This record's last lines came after that run; no spec reads BACKLOG.md. Not run: the floor, the probe, CI, Linux, Windows.
+Raw lines: 152 in 4 files for an `S`: the spec 34, `src/text/html.ts` 21 (13 added, 8 gone), BACKLOG.md 91 (this record 41, P2-475 19
+with its blank line, P2-476 15 with its blank line, P2-477 12, the heading twice), CHANGELOG.md 6.
+
+### [ ] P2-475 · Five steps more take no tag written self-closing and tight: `<pre/>`, `<table/>`, `<code/>`, `<sup/>`, `<sub/>` `S`
+**Why:** From P2-412, whose Why says three patterns of `src/text/html.ts` take no slash — the block-level ones. The `<pre>`, `<table>`,
+`<code>`, `<sup>` and `<sub>` steps end their opening tag with `(?:\s[^>]*)?>` as well: a slash right after the name is no whitespace, where
+one with a space before it, or after attributes, is taken. [executed 2026-12-07, macOS arm64, through `htmlToText`, by a throwaway `it` of
+the spec's since removed] `<pre/>x</pre>` gives `x`, and `<pre />x</pre>` a code block; `<table/><tr><td>a</td><td>b</td></tr></table>` gives
+`ab`, and the same with `<table />` `a | b`; `<code/>x</code>` gives `x`, and `<code />x</code>` `'x'`; `x<sup/>2</sup>` gives `x2`, and
+`x<sup />2</sup>` `x^2`; `x<sub/>i</sub>` gives `xi`. The `<img>`, `<strong>`, `<b>`, `<em>` and `<i>` steps take none either, with nothing
+to see: `a<img/>b` gives `ab` — the image step does not take the tag, and the step that removes every tag left does —, and `<b/>x</b>` gives
+`x`, the text between the tags kept. A browser opens an element at each such start tag [read, the HTML standard's rules as remembered; not
+run here]. No captured answer under `src/test/unit/responses/` has a tag written tight and self-closing: the self-closing tags there are
+`<img … />` alone, with attributes [read 2026-12-07, `git grep`].
+**Done when:** each of the five takes its tag written tight and self-closing as its form without the slash — `<pre/>x</pre>` a code block,
+`<table/>` a table, `<code/>x</code>` `'x'`, `<sup/>2</sup>` `^2` and `<sub/>i</sub>` `_i` —, a row in `src/test/unit/text/html.test.ts`
+states each, and the five steps that show nothing are named in the comment above the rows.
+**Notes:** Filed beside P2-412 by the text lane, which has no inbox: the integrator routes it — the text lane's by its file. Not built in
+P2-412, whose Done when names the list tags and `<p/>` alone. Seen, not in the Done when [executed 2026-12-07, the same throwaway]:
+`<li/ class="x">a</li>` gives `a`, and in a list no marker — a slash and then attributes is taken by no step, where a browser reads
+`<li class="x">` [read, the same rules as remembered; not run here].
+
+### [!] P2-476 · `<p/>` written tight is no paragraph: whether it is again is a human's to decide `S`
+**Why:** From P2-412, whose Done when leaves it to a human and whose row states what is. The paragraph step of `src/text/html.ts` ends its tag
+with `(?:\s[^>]*)?>`: a slash right after the name is no whitespace, so `<p/>a<p/>b` gives `ab`, where `<p />a<p />b` gives `a` and `b` on two
+lines. A browser opens a paragraph at `<p/>` as at `<p />` [read, the HTML standard's rules as remembered; no browser was run]. P2-20's record
+says "`<p/>`, which is no valid HTML, is no longer a paragraph", as a remark: the tag is a parse error, which the parser notes by opening the
+element all the same. No captured answer under `src/test/unit/responses/` has a tag written tight and self-closing: the self-closing tags
+there are `<img … />` alone, with attributes [read 2026-12-07, `git grep`].
+**Done when:** a human decides — a paragraph again, or as it is —, the decision is written here, and the row `leaves <p/> inline` of
+`src/test/unit/text/html.test.ts` states it. Decided the first road: the paragraph step's pattern takes `\/?` before its `>`, and the row's
+`ab` becomes `a` and `b` on two lines. Either way the row's title and the comment above it, which say a human's to decide and name this
+item, say what was decided instead; `npm run check` exits 0.
+**Blocked:** the decision is a human's, as P2-412's Done when has it — unblocked when a human writes a Decision line here. The session that
+filed it recommends a paragraph again: a browser's reading, the spaced form a paragraph already, and no capture with either.
+**Attempts:** 0 — nothing to build before the decision. Filed beside P2-475 by the text lane, which has no inbox: the integrator routes it,
+to the human first.
+
+### [ ] P2-477 · An image outside a cell of a table is dropped: `<table><caption><img …></caption>…` `S`
+**Why:** From the review of P2-412 [executed 2026-12-07, macOS arm64, through `htmlToText`, by a throwaway `it` of the spec's since removed].
+The table step of `htmlToText` (`src/text/html.ts`) runs before the image step, and `table()` keeps what stands outside the rows and the
+cells only where text is left once its tags are removed (`visible`): so `<table><caption><img src="a.png"></caption><tr><td>a</td></tr></table>`
+gives `a` — the picture's address is gone —, where an image in a cell is kept, `<table><tr><td>a<img src="b.png"></td></tr></table>` giving
+`a [image: b.png]`. The doc of `table()` says "nothing is dropped". The same two checks keep what stands before the first row and after the
+last [read, not run]. No captured answer under `src/test/unit/responses/` has one: of the 38 files one holds a `<table>`,
+`live-reverse-bits.json`, and none an image inside a table or a `<caption>` [read 2026-12-07, through the same throwaway].
+**Done when:** an image outside a cell of a table — in a caption, before the first row, after the last — keeps its address, as one in a cell
+does, and a row in `src/test/unit/text/html.test.ts` states each place; or a human decides it stays, and a row pins it.
+**Notes:** Filed beside P2-476 by the text lane, which has no inbox: the integrator routes it — the text lane's by its file. Since P0-7b,
+the table step. Not read: whether anything but an image goes the same way — a passage outside a cell that is tags alone.
 
 ### [x] P2-253 · The named entities are HTML 4.01's: an HTML5 name stays as written `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** close it. No captured answer and no file of `handoff/` uses a name `htmlToText` does not decode (the scan of 168 files in the Attempts line), and WHATWG's whole table is a data file of about 2,230 names for no case seen. Should an HTML5 name turn up in a capture, it is a new item for that name.
