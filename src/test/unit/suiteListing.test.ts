@@ -12,8 +12,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 // fails the run before a test ran (P2-79's record); here it is red at `npm run check` too. The entry is read as TypeScript: a call of `addFile`
 // of a shape this reading cannot read, and a text that does not parse, are refused — never read as "nothing named". Not seen, and
 // INFRA-199's: a file added in no call of `addFile` (`mocha.files.push(…)`, the method kept under another name); the same file named twice;
-// a call in a branch never taken, or on an instance never run. Not held: that a file named holds a spec at all — a count per file is a
-// human's call (INFRA-198) — and which file is listed last, the terminal's (`src/test/unit/terminalBuffer.test.ts`).
+// a call in a branch never taken, or on an instance never run. Not held here: that a file named holds a spec at all — the run holds it since
+// INFRA-198, `runMocha` (`src/test/suite/index.ts`) rejecting a run in which a file it added ran no test — and which file is listed last,
+// the terminal's (`src/test/unit/terminalBuffer.test.ts`).
 
 // __dirname = <repo>/src/test/unit when vitest runs the TypeScript sources.
 /** The suite's folder, and the entry that lists its spec files. */

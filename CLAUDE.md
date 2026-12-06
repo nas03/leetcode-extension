@@ -496,8 +496,13 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   none while the others ran and fails nothing in that run — the first [executed 2026-12-02, VS Code 1.148.0], the second read —. The
   first is red at `npm run check` since INFRA-118: `src/test/unit/suiteListing.test.ts` reads the entry as TypeScript — a call of
   `addFile` it cannot read is refused — and holds it to the folder each way: every `*.test.ts` of `src/test/suite/`, at any depth, named
-  under its own name, and every file named a spec file of the folder; that a file named holds a spec at all is a human's call (INFRA-198),
-  and three listings it cannot tell from a loaded file are not refused (INFRA-199). A file of the list that is missing fails the run
+  under its own name, and every file named a spec file of the folder; and three listings it cannot tell from a loaded file are not refused
+  (INFRA-199). The second is red in the run since INFRA-198 (a human's decision of 2026-12-04): `runMocha` counts the tests that end by
+  the `file` mocha's interface sets on each, and rejects a run in which a file it added ran none — `No extension test ran from <file>,
+  which the suite's entry names.` —, per launch over that launch's files, so `workspaceFolder.test.js` is held in the second launch alone
+  and every file the entry names over the two; `suiteRun.test.ts` hands it files of its own [executed 2026-12-06, macOS arm64: with
+  `errorCause.test.ts`'s `suite` block made a function never called, `npm run test:ext` on 1.149.0 ended `381 passing` and red with that
+  message for `errorCause.test.js`; the floor, 1.74.0 on v16.14.2, green with the count built]. A file of the list that is missing fails the run
   before a test ran (`Cannot find module …`) [executed, the same day and version] — red at `npm run check` since INFRA-118 too. A spec
   that starts a
   run of mocha of its own unbinds what the run left: mocha binds a listener to the process for each of `uncaughtException` and
