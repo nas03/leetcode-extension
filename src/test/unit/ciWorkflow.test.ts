@@ -955,6 +955,10 @@ describe('CI workflow (.github/workflows/ci.yml)', () => {
 	reads('ci')('checks for the file @vscode/test-electron writes into a build, in the folder it names', ({ ci: job }) => {
 		// Read from the library's own module, as `stableReleases.test.ts` reads the address of the update service: a name of this file's own
 		// could drift from the download's, and the check would then find nothing — or less than a whole build —, with nothing red on GitHub.
+		// Red after a bump of the library means read its `download` again and remake the reading — the name of the file, the folder of a
+		// build, the cache and three lines of it —, and with it, where what the library writes has changed, the step's check and this
+		// file's own names of the file. The library gets no rule in `.github/dependabot.yml` (INFRA-116): that red is the signal to
+		// read the library again, not to pin it.
 		const library = read('node_modules/@vscode/test-electron/out/download.js');
 		const marker = /const COMPLETE_FILE_NAME = '([^']+)'/.exec(library)?.[1];
 		const folder = /`(vscode-)\$\{platform\}(-)\$\{version\.id\}`/.exec(library); // the library's template, inside its backticks

@@ -10002,6 +10002,27 @@ when that key does not arrive — or the record says why `state.focused` stands;
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-236 · Nothing holds what a reader of the library says of a red after a bump: INFRA-194's comment lines can go with the gate green `S`
+**Why:** INFRA-194's Done when chose a comment alone, and the review of its build (2026-12-07) named what that leaves. The four test files whose
+code reads the library's `out/` folder — named in `.github/dependabot.yml`'s comment and computed by `readersOfTheLibrary()`
+(`src/test/unit/dependabot.test.ts`) — each carry "Red after a bump of the library means" today: `vscodeDownload.test.ts` twice,
+`brokenOutput.test.ts`, `ciWorkflow.test.ts` and `stableReleases.test.ts`. No spec is red where one of those lines goes. The second half —
+the library gets no rule — stands in three of the four: `brokenOutput.test.ts` has the first alone, so whether it is asked of every reader
+is a human's decision.
+**Done when:** a row of `dependabot.test.ts` asks each reader's text for the first half and is red by the reader's name where it lacks it; a
+human says whether the second half is asked of every reader too, and the row asks for it or the record says why not.
+**Notes:** The review of INFRA-194, out of its Done when ("a comment alone"). No product code.
+
+### [ ] INFRA-237 · CLAUDE.md's row for `src/test/stableReleases.ts` states "a timeout of 15 s": it follows the library's timeout, held by none `S`
+**Why:** The row states the request's timeout as INFRA-12a built it — the library's own, `timeout = 15_000` in its `out/download.js`. Two places
+follow the library: `requestTimeoutMs` (`src/test/stableReleases.ts`) and the row. One spec holds the first to the library
+(`stableReleases.test.ts`, "gives the request as long as the library gives one of its own"); none reads the second: `requestTimeoutMs` is
+named under `src/test` by `ciVersions.ts`, which uses it, and by that spec, and the seconds `readme.test.ts` reads are the setting's
+(`leetcode.requestTimeoutSeconds`). A bump of the library that changes its timeout leaves the row stale with nothing red.
+**Done when:** a reader of `claudeMd.test.ts` holds the row's seconds to `requestTimeoutMs`, red where the two differ, by a mutant run; or a
+human says the row leaves the number out, and the row is changed with it.
+**Notes:** The review of INFRA-194, out of its Done when. No product code.
+
 ### [ ] INFRA-228 · A dep's call by an alias that a closure names above its declaration, and a default's right side: two the reader trusts `S`
 **Why:** INFRA-213's review, 2026-12-07 — read on paper, not run. (a) `readSource` (`src/test/unit/readme.test.ts`) knows an alias's call only where
 it is written after the alias's declaration. A closure written above it names the alias first: `function later(deps) { const first = () =>
@@ -10416,7 +10437,7 @@ changes; an instance or a run of another shape — refused, by the message of a 
 **Size: 510 raw lines in four files for an item filed `S`** — the spec 428, BACKLOG 70, CLAUDE.md 8, CHANGELOG.md 4 —, past rule 8's ~400: a
 reading of control and its rows; whether the heading's letter changes is a human's. Not run: the floor, the probe, CI, Linux, Windows.
 
-### [ ] INFRA-194 · Two readings of the library's module say not what a red after a bump means: `stableReleases.test.ts`, `ciWorkflow.test.ts` `S`
+### [x] INFRA-194 · Two readings of the library's module say not what a red after a bump means: `stableReleases.test.ts`, `ciWorkflow.test.ts` `S`
 **Why:** INFRA-116 wrote `@vscode/test-electron`'s exception into `.github/dependabot.yml`'s comment: a bump that recompiles the library's
 `out/` folder turns `npm run check` red for the reading's sake alone, and that red is the signal to read the library again. Of the five
 test files that read that folder, three say so at their reading — `vscodeDownload.test.ts` ("Red after a bump of the library means read its
@@ -10428,6 +10449,20 @@ and INFRA-116 stayed out of them.
 reading, and that the library gets no rule (`dependabot.yml`; INFRA-116); a comment alone — no assertion changed, no CHANGELOG bullet.
 **Notes:** Found while building INFRA-116, out of its Done when. No product code. For the tooling lane: the integrator routes it and adds
 its id to `scripts/lanes.conf`.
+**Done:** this commit — the two comments, and nothing else. `src/test/unit/stableReleases.test.ts`, above `librarySource`: read in the
+library itself, as `vscodeDownload.test.ts` reads the download's helpers; red after a bump of the library means read its `download` again
+and remake the reading — the address, the two ways it asks and the timeout, in the first describe's two specs —, and `stableReleasesUrl`
+and `requestTimeoutMs` with it where the library's own ask has changed; the library gets no rule in `.github/dependabot.yml` (INFRA-116).
+`src/test/unit/ciWorkflow.test.ts`, in the spec of INFRA-12e: the same, of the name of the file, a build's folder, the cache and three
+lines of the library, then the step's check and the file's own names of the file. No assertion changed, no CHANGELOG bullet, as the Done
+when says; the Why is left as filed — its count is of that day: the tree has four readers, not five, INFRA-196 having taken
+`keybindingProbe.test.ts` out of `dependabot.yml`'s list, its reading of `out/download.js` gone at INFRA-20c; before this change the first
+half stood in two of the four (`vscodeDownload.test.ts`, `brokenOutput.test.ts`) and the second in one (`vscodeDownload.test.ts`). Gate
+(2026-12-07, macOS arm64): `npm run check` 63 files, 4315 tests; `npm run test:ext` on 1.149.0 381 passing, 3 pending, then 1 passing,
+`Exit code: 0` twice — on the tree with the last comment line, the unit suite once more after this record. Review (loop-reviewer, foreground:
+5.4 min): APPROVE, no must-fix; one should-fix — this record's count — taken; of three follow-ups one is taken into the comment (this
+file's own names of the file) and two are filed at the head of the lane's inbox, INFRA-236 and INFRA-237. Not run: the floor, the probe,
+CI, Linux, Windows.
 
 ### [ ] INFRA-189 · Older readers match a literal space: a README sentence wrapped elsewhere is red as stating no number `S`
 **Why:** The review of INFRA-40. `delay` ("A search starts (\d+) ms after you stop typing"), `hours`, `minutes`, `download`,
