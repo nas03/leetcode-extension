@@ -9392,7 +9392,7 @@ its declaration, the cost measured before it is paid, as P2-395's was; `cursorsA
 its rule as they were; whether they follow it is for this item to decide.
 **Attempts:** 0
 
-### [ ] P2-396 · The spec of the trimmed save builds problem 175 as `problem175()` does: a third copy, left by P2-370 `S`
+### [x] P2-396 · The spec of the trimmed save builds problem 175 as `problem175()` does: a third copy, left by P2-370 `S`
 **Why:** From the review of P2-370. In `src/test/unit/text/comments.test.ts` the spec of problem 175 written with its examples kept and trimmed
 on save (`asFetched(keepExamples)`) builds the problem the helper `problem175()` builds: its `asFetched(true)` is the helper's `fetched` field
 for field and its `old` the helper's `old`; its fetch, `asFetched(false)`, is `{ ...fetched, description: removed }` — the problem the helper
@@ -9401,6 +9401,49 @@ so this one stayed. [read, not run]
 **Done when:** `problem175()` hands out what that spec needs — the description without the examples, or the problem fetched without them —, with
 its premises as they are or stronger; the spec takes from the helper, asserts nothing the helper already does, and its answers are as they were.
 **Notes:** an orphan beside P2-13, P2-390 and P2-395, the text lane having no inbox: the integrator routes it — the text lane's by its file.
+**Done:** this commit — `src/test/unit/text/comments.test.ts`: `problem175()` stands above the spec of the trimmed save now, as it has
+above the spec of the changed line since P2-370, and hands out a fourth field, `withoutExamples`: the same problem fetched without its
+examples — the description without them, both descriptions handed on still —, which the helper built for `shorter` and handed out
+neither; `shorter` is its comments. Its four premises are as they were, word for word. The spec of the trimmed save (BACKLOG P2-293) takes
+`{ withoutExamples, old }` from it and asserts what it did — that the save trimmed three lines, that MySQL's comments are `#` lines, and
+its one answer, `{ start: 0, end: old.length - 1 }`, on the same document and the same problem —; its builder `asFetched` is gone, and
+the capture's problem with `descriptions` is built once in the file. CHANGELOG's first Development bullet of `[Unreleased]`; no product
+source changed; README, CLAUDE.md and GOTCHAS.md are unchanged.
+The Why's reading, run before the change [executed 2026-12-07, macOS arm64, a line of the spec's own, since removed]: `asFetched(true)`
+equal to `problem175()`'s `fetched`, and `asFetched(false)` to `{ ...fetched, description: removed }` — 1 passed. The spec file: 1207
+tests before and after. Mutants, each restored: a helper premise broken (`'# Example 2:'` for `'# Example 1:'`) under `-t mysql` — before
+the change 5 red, the spec of the trimmed save green among the 35 passed; after it 6 red, that spec the first of them —; the helper
+handing `fetched` out as `withoutExamples` — 6 red, at its second premise; the spec's answer, `end: old.length` — red; its premise,
+`toHaveLength(2)` — red. Not observable, and on HEAD's spec too [executed, the same day]: the spec handed `fetched` for
+`withoutExamples` is green, as HEAD's is with `asFetched(true)` for `asFetched(false)` — the document holds the kept comments trimmed, and
+the kept description is the fetch's own or among its `descriptions` either way; the spec holds the trim, its subject, not its wiring
+(P2-470).
+Gate on macOS arm64, before the review, on the final code: `npm run check` exit 0 (4284 in 63 files); `npm run test:ext` on VS Code
+1.149.0 376 passing, 8 pending, `Exit code: 0`, then 1 passing, `Exit code: 0` — the baseline's counts; the check once more after this
+record's last lines, exit 0 (4284 in 63). Review: loop-reviewer, foreground (5.7 min / 133.0k tokens / 35 tool uses): APPROVE, no
+must-fix, the Done when's three clauses each read as holding; one should-fix, taken — the CHANGELOG bullet counted two takers of the
+helper where there were three, and said "above" twice —; one follow-up filed beside this item: P2-470, the control that would hold the
+spec's wiring, its two answers run before it was recorded. Not run: the floor, the probe, CI, Linux, Windows.
+Raw lines: 102 in 3 files for an `S`: the spec 52 (23 added, 29 gone), BACKLOG.md 45 (this record 25, P2-470 18 with its blank line, the
+heading twice), CHANGELOG.md 5.
+
+### [ ] P2-470 · The spec of the trimmed save cannot tell the problem fetched without the examples from the one fetched with them `S`
+**Why:** From the review of P2-396. In `src/test/unit/text/comments.test.ts` the spec of problem 175 trimmed on save (BACKLOG P2-293) takes
+`{ withoutExamples, old }` from `problem175()`, and which problem it hands `problemComments` is held by the helper's premises alone: handed
+the problem fetched with the examples kept in place of `withoutExamples`, the spec is green — the document holds the kept comments trimmed,
+a line is compared with the whitespace at its end left out (`lineCommentsEnd`, `src/text/python.ts`), and the kept description is the fetch's
+own or among its `descriptions` either way. So the spec holds the trim, its subject, and not its wiring: a decoupling later — `shorter`
+made again from a problem of its own and `withoutExamples` handed out as another, or the spec taking `fetched` — turns nothing red there.
+On HEAD's spec, of `asFetched`, the same. [executed 2026-12-07, macOS arm64: the spec with `fetched` for `withoutExamples`, and HEAD's with
+`asFetched(true)` for `asFetched(false)` — 1 passed each; lines of the spec's own, since removed] One control would tell them apart: the
+same document and the problem with `descriptions` taken away — `problemComments({ ...withoutExamples, descriptions: undefined }, document)`
+answers `{ start: 0, end: 33 }`, the shorter one's last line of 34, where the problem fetched with them answers `{ start: 0, end: 61 }`, the
+kept one's of 62 [executed, the same lines]: without `descriptions`, `description` alone says which comments the document's first lines are.
+**Done when:** the spec of the trimmed save holds which problem it hands `problemComments` — a control or a premise, red where the spec is
+handed the problem fetched with the examples kept —, the spec's answers as they are and `npm run check` green; or this closes with a
+sentence saying why the trim alone is what the spec holds.
+**Notes:** an orphan beside P2-396, the text lane having no inbox: the integrator routes it — the text lane's by its file. Not P2-396's:
+it adds an answer, and that item's Done when keeps the spec's answers as they were. **Attempts:** 0
 
 ### [ ] P2-14 · The loop cannot read `handoff/`, and P0-7 and P0-8 are done when its fixtures pass `S`
 **Why:** Found while doing P0-6: `Read` on `handoff/repro/correctness/docstring.js`, the repro whose 12 cases the item cites, was

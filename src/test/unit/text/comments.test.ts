@@ -863,33 +863,12 @@ describe('the comments of a problem, found in a document and written again in th
     expect(problemComments(written('golang', { descriptions: [longer, problem.description] }), document)).toEqual({ start: 0, end: old.length - 1 });
   });
 
-  // BACKLOG P2-293. A line the editor trimmed on save (`files.trimTrailingWhitespace`) is still the extension's. Problem 175 (the capture)
-  // with its examples kept ends three lines in a space; written so in MySQL, the file saved trimmed, then fetched without the examples: the
-  // comments end at their last line, and a comment of the user's right under them stays
-  it('mysql: comments of problem 175 written with the examples kept and trimmed on save end at their last line, fetched without them', () => {
-    const question = sqlProblem.data.question;
-    const asFetched = (keepExamples: boolean): LeetCodeProblem => written('mysql', {
-      title: question.title,
-      description: htmlToText(question.content, { keepExamples }),
-      descriptions: [htmlToText(question.content, { keepExamples: true }), htmlToText(question.content, { keepExamples: false })],
-      codeSnippet: question.codeSnippets[0].code,
-      difficulty: question.difficulty,
-      problemNumber: 175,
-      topics: [],
-      url: 'https://leetcode.com/problems/combine-two-tables/',
-    });
-    const old = formatProblemComments(asFetched(true)).split('\n');
-    const saved = old.map((line) => line.trimEnd());
-    // The premise of what follows: the save trimmed lines — three, as the item counted —, and the comment under them is one too
-    expect(old.filter((line, index) => line !== saved[index])).toHaveLength(3);
-    expect(LANGUAGES.find((language) => language.slug === 'mysql')?.comments).toMatchObject({ kind: 'line', prefix: '#' });
-
-    expect(problemComments(asFetched(false), [...saved, '# mine', 'SELECT 1;', ''])).toEqual({ start: 0, end: old.length - 1 });
-  });
-
-  /** Problem 175 (the capture) in MySQL, fetched with its examples kept and handed both descriptions. What the spec under it (BACKLOG
-   * P2-293) takes, and the two KNOWN QUIRK specs under that one too (BACKLOG P2-341); none asserts what this asserts (BACKLOG P2-370). */
-  const problem175 = (): { fetched: LeetCodeProblem; old: string[]; shorter: string[] } => {
+  /** Problem 175 (the capture) in MySQL, as a fetch hands it on: `fetched` with its examples kept and both descriptions handed on,
+   * `withoutExamples` the same problem with the description that has them removed, `old` and `shorter` the comments the extension writes
+   * for each. What the two specs under it take (BACKLOG P2-293) — the comments trimmed on save and fetched without the examples, and the
+   * same written and changed in them since —, and the two KNOWN QUIRK specs under those too (BACKLOG P2-341); none asserts what this
+   * asserts (BACKLOG P2-370, P2-396). */
+  const problem175 = (): { fetched: LeetCodeProblem; withoutExamples: LeetCodeProblem; old: string[]; shorter: string[] } => {
     const question = sqlProblem.data.question;
     const kept = htmlToText(question.content, { keepExamples: true });
     const removed = htmlToText(question.content, { keepExamples: false });
@@ -903,16 +882,31 @@ describe('the comments of a problem, found in a document and written again in th
       topics: [],
       url: 'https://leetcode.com/problems/combine-two-tables/',
     });
+    // The same problem fetched without its examples: the description without them, both descriptions handed on still
+    const withoutExamples = { ...fetched, description: removed };
     const old = formatProblemComments(fetched).split('\n');
-    const shorter = formatProblemComments({ ...fetched, description: removed }).split('\n');
+    const shorter = formatProblemComments(withoutExamples).split('\n');
     // The premise of every spec that takes it: the shorter one is the kept one cut where its examples begin — one line above their
     // blank comment, two above the example's heading — and the heading is in the kept one once
     expect(old.slice(0, shorter.length)).toEqual(shorter);
     expect(old[shorter.length]).toBe('#');
     expect(old[shorter.length + 1]).toBe('# Example 1:');
     expect(old.filter(line => line === '# Example 1:')).toHaveLength(1);
-    return { fetched, old, shorter };
+    return { fetched, withoutExamples, old, shorter };
   };
+
+  // BACKLOG P2-293. A line the editor trimmed on save (`files.trimTrailingWhitespace`) is still the extension's. Problem 175 (the capture)
+  // with its examples kept ends three lines in a space; written so in MySQL, the file saved trimmed, then fetched without the examples: the
+  // comments end at their last line, and a comment of the user's right under them stays
+  it('mysql: comments of problem 175 written with the examples kept and trimmed on save end at their last line, fetched without them', () => {
+    const { withoutExamples, old } = problem175();
+    const saved = old.map((line) => line.trimEnd());
+    // The premise of what follows: the save trimmed lines — three, as the item counted —, and the comment under them is one too
+    expect(old.filter((line, index) => line !== saved[index])).toHaveLength(3);
+    expect(LANGUAGES.find((language) => language.slug === 'mysql')?.comments).toMatchObject({ kind: 'line', prefix: '#' });
+
+    expect(problemComments(withoutExamples, [...saved, '# mine', 'SELECT 1;', ''])).toEqual({ start: 0, end: old.length - 1 });
+  });
 
   // Problem 175's description without its examples is the one with them, cut short (src/test/unit/leetcodeCrawler.network.test.ts). Written
   // with the examples kept, one of their lines changed since — edited, or changed on LeetCode —, and fetched with them again: the document

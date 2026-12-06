@@ -214,6 +214,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- The unit spec `src/test/unit/text/comments.test.ts` of a re-fetch in MySQL — problem 175 written with its examples kept, its file saved
+  with the trailing whitespace trimmed, then fetched without the examples — takes the problem fetched without them and the old comments
+  from `problem175()`, which hands that problem out since this change and stands above the spec now; the spec of a change in them since
+  and the two KNOWN QUIRK specs took it from the helper already. It asserts nothing the helper asserts, and its answers are as they were.
+  No change to the extension's behaviour (BACKLOG P2-396).
 - The three regular expressions of `src/text/literal.ts` that read a literal — its whitespace, a number and a string — kept their cursor at the
   module's level, set through a parameter before each read: no copy's cursor was ever stale. Each is made where it is read, as every pattern of
   `src/text/examples.ts` that keeps a cursor has been since BACKLOG P2-383, and a unit spec holds the two modules to the rule: no pattern at
