@@ -3453,6 +3453,22 @@ P2-98 its follow-ups. `npm run check` exit 0, `npm run test:ext` exit 0 on VS Co
 
 ---
 
+### [ ] P1-15 · Release candidate 1.1: the user-visible items done, the tree packaged and checked, pinned for a human to release `S`
+**Why:** The user's goal of 2026-12-07: a stable release 1.1. `[Unreleased]` holds the work since 1.0.5 — more languages, New Problem File, Show
+Hints, Run and Debug Examples, the kept problem list and many fixes —, more than a patch, and the lanes keep adding to it. A release needs the
+tree to stop moving on what users see, and a candidate a human can read, try and publish. The loop does not bump the version, tag or publish.
+**Done when:** every item of the 1.1 list in `scripts/lanes.conf` (the active lane lines, 2026-12-07) is `[x]`, or `[!]` with its reason, and
+then, on the integrated tree: `npm run check`, `npm run test:ext` and `npm run test:ext:floor` exit 0; the package script builds a VSIX into
+`$TMPDIR` and `npx vsce ls` lists the six files; README's features, settings and shortcut tables match `package.json` (its spec green);
+`CHANGELOG.md` `[Unreleased]` starts with a short summary of the release for users, every user-visible change of the 1.1 list has its line, and
+no line describes behaviour the code no longer has; the candidate is pinned on a branch `release-1.1` at that commit; the handoff names the
+human's steps below and the last green CI run of that commit.
+**Notes:** The human's steps, none the loop's (CLAUDE.md, Autonomy rules 1 and 3): push `autonomy` and read CI green in all four jobs; try the
+VSIX by hand (Fetch Problem, New Problem File, Daily, Show Hints, Run Examples); set `version` to `1.1.0` and rename `[Unreleased]` to
+`[1.1.0] - <date>`; merge into `main`, tag `v1.1.0`, and run the human-only publish script of CLAUDE.md's Commands. Known limits left for after
+1.1, said in the summary where users meet them: Windows readings through CI alone (P2-448, P2-471), the captures only a human can make (P2-411,
+P2-393), and the test-hygiene items the lanes hold back until the release is out.
+
 ## P2 — polish
 
 ### [x] P2-1 · Bundle with esbuild `S`
@@ -15920,7 +15936,7 @@ alone; the clean file read one way, not "the same way"; the line endings of a fi
 count and the checkbox, at the commit. Its follow-ups: P2-464, two clean documents — `[!]`, a human's decision, with the corner of two dirty
 ones —; P2-465, a unit spec with `vscode` mocked, for the lane. 178 raw lines in 7 files for an `S`: the source and the spec 99, the documents 79.
 
-### [!] P2-464 · A file with content open with no unsaved edits through another spelling of its folder: the command opens a second document `S`
+### [ ] P2-464 · A file with content open with no unsaved edits through another spelling of its folder: the command opens a second document `S`
 **Needs human:** a decision — whether a document open in VS Code with no unsaved edit is the one shown, whatever the spelling of its folder.
 **Why:** Found by P2-423, whose decision names a file "open with unsaved edits": that document is the one shown since, as for the empty file
 (P2-331). A file with content open with no unsaved edit through the folder itself — the command's path spelled through the link to it — is
@@ -15933,6 +15949,9 @@ P2-423 the command's spelling's own was shown for a file with content.
 the spelling of its folder, or a clean one is left to open a second time; if the first, a suite spec opens a file with content through one
 spelling of its folder, makes no edit, runs the command through the other and states what is shown, red first; `npm run check` and
 `npm run test:ext` exit 0.
+**Decision (human, 2026-12-07 — the user asked the integrator to decide for them):** the document open in VS Code is the one shown, whatever the
+spelling of its folder, clean or with unsaved edits: a second document of one file is never opened. Of two already open, the one with unsaved edits
+is shown, else the first of `textDocuments`. Built with the suite spec the Done when names, red first. Part of release 1.1 (P1-15).
 **Blocked:** a human's decision. Unblocked when a `**Decision (human, …)**` line is recorded here.
 
 ### [ ] P2-465 · The command's lookup of the document open with unsaved edits (`whatIsAt`, `src/newFile.ts`) is held by the suite alone `S`
