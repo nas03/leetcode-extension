@@ -15791,6 +15791,15 @@ whether that or this item's refusal is the road for the three commands is for th
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-478 · The spec's second conditional on the flag of the package — the lines it expects — is read by nothing `S`
+**Why:** Found by the review of INFRA-202 [2026-12-07]. The spec of P2-111 (`src/test/suite/runExamples.test.ts`) expects its outcome by
+`hasPackage ? 'passed' : 'failed'` and its lines by a second conditional on the flag; `src/test/unit/suitePackageHalf.test.ts` reads the first
+alone, in an assertion. The second made unconditional, that reading stays green and only the suite goes red — on a machine of one half, or CI.
+[read from the AST by the reviewer, its probe not run]
+**Done when:** a spec holds the lines the spec expects to the flag too — every conditional of the spec on `hasPackage` read by a method of
+`assert`, or a row of each half — and a mutant of the second conditional is red; or the reading's header names the limit with why.
+**Notes:** a spec's; the features lane's, beside INFRA-202's reading.
+
 ### [ ] P2-472 · `URL:` without its space after the colon is no `URL:` line: Show Hints falls back on the problem fetched last `S`
 **Needs human:** a decision — whether `URL:` with nothing after its colon is the `URL:` line.
 **Why:** Found by P2-389. The line is known by its prefix `URL: `, its space with it (`URL_LINE`, `src/text/python.ts`; P1-10c). A line left empty is
@@ -16386,6 +16395,12 @@ number here. A step red on Ubuntu with `externally-managed-environment` is the r
 C:\Users\runneradmin\AppData\Roaming\Python\Python312\site-packages\…`. In each job the suite's spec `a real python3: a solution that uses
 sortedcontainers without importing it passes when the interpreter has the package, …` passed, and the run was 371 passing. The real package's
 three facts held where it was installed.
+**Where the run's log shows the half (INFRA-202, 2026-12-07):** since INFRA-202 the suite's spec prints a line of its own, naming the half
+it took — `[P2-111] the interpreter imports the package sortedcontainers: the spec takes its half that passes`, or `[P2-111] the interpreter
+cannot import the package sortedcontainers: the spec takes its half of a missing package, which says what to install` —, directly above
+the spec's title line, between it and the title of the spec before [executed 2026-12-07, macOS arm64, VS Code 1.149.0 and 1.74.0, on a
+machine whose python3 cannot import the package: the second line in each]. So the half is read there, no longer inferred from the step's
+proof; on CI, in each job's log of the extension tests, by a human's reading of the next run on a commit holding INFRA-202.
 
 ### [x] INFRA-201 · A spec on the package that starts another interpreter — INFRA-185's `python` on Windows — leaves CI's step behind: a step by system, and each job's step read `M`
 **Why:** Found by the review of P2-200 [2026-12-03]. The step of the package (`.github/workflows/ci.yml`) is one command in the three jobs, and the
@@ -16411,13 +16426,49 @@ of `windows` — `windows, on win32: …` —; the probe of `runnerPrelude.test.
 src/test/unit/text/runnerPrelude.test.ts`, `ci` and `floor` green before it —; and every interpreter of the two files by system with the
 Windows step on `python` — green, 62 passed: a step by system is read. The interpreter is escaped in the proof's pattern (the review's). CLAUDE.md's ci.yml row says so. `npm run check` exit 0 (2026-12-06).
 
-### [ ] INFRA-202 · The suite's spec on the package prints no line of the half it took: CI's log tells it by the step's proof alone `S`
+### [x] INFRA-202 · The suite's spec on the package prints no line of the half it took: CI's log tells it by the step's proof alone `S`
 **Why:** Found by the review of P2-200 [2026-12-03]. `src/test/suite/runExamples.test.ts` has one title for both halves of its spec on
 `sortedcontainers` (P2-111), so a run's log says nowhere whether its `passed` half ran: on CI it is inferred from the line the step of the
 package prints (P2-200), on a machine with the package from nothing.
 **Done when:** the spec prints a line naming the half it took — or its title says it —, a spec holds the line to the half, and the record of P2-200
 names where the run's log shows it.
 **Notes:** the file is the features lane's; for the integrator to route.
+**Done:** this commit — the spec prints a line naming the half it took, right after it has asked the interpreter and before its first run, so
+that a red run says its half too: `lineOfTheHalf(hasPackage)` (`src/test/suite/packageHalf.ts`, a module of the suite's that is no spec file, run
+by a unit spec on each half) — `[P2-111] the interpreter imports the package sortedcontainers: the spec takes its half that passes`, or
+`[P2-111] the interpreter cannot import the package sortedcontainers: the spec takes its half of a missing package, which says what to
+install`. Held by `src/test/unit/suitePackageHalf.test.ts`: the two lines pinned, and `src/test/suite/runExamples.test.ts` read as
+TypeScript — `lineOfTheHalf` imported by name from `./packageHalf`; one spec titled with `(P2-111)`, handed a function; in its own code
+one `console.log`, of `lineOfTheHalf(hasPackage)`, before its first `runExamples(`, a call by that name — without one the place of the line
+is not read —; and an outcome asserted by that flag, `hasPackage ? 'passed' : 'failed'`, in a method of `assert` —, with eighteen rows of the
+reading on text of its own. [executed 2026-12-07, macOS arm64, on the final tree; this machine's python3 cannot import the package] in the log
+of `npm run test:ext` on VS Code 1.149.0 the line stands directly above the spec's title line, between it and the title of the spec before:
+`[P2-111] the interpreter cannot import the package sortedcontainers: the spec takes its half of a missing package, which says what to
+install`; 388 passing, then 1 passing, `Exit code: 0` twice; in the floor's run, on VS Code 1.74.0 (v16.14.2), the same line in the same
+place; 388 passing, then 1 passing, `Exit code: 0` twice — and 385 passing and 3 pending in each of the two runs before the review's edits,
+the count the window's focus moves (GOTCHAS.md, the bullet on the focus). [mutants on the final reading, each restored from the
+index; the file alone, 21 specs] the line dropped — `the spec on the package prints 0 lines, not one`, 1 failed | 20 passed —;
+`lineOfTheHalf(!hasPackage)` — `its line is console.log(lineOfTheHalf(!hasPackage)), not console.log(lineOfTheHalf(hasPackage))` —; the line
+moved below the statement of its first run — `its line is printed after its first run of the examples, and a red run is to say its half
+too` (placed just above that statement, 21 passed: the reading is of the text's order, not of the moment the run starts); the import
+dropped, the run under another name and the outcome made `'passed'` — three named, `lineOfTheHalf is not imported by name from
+./packageHalf`, `its line's place is not read, for the spec calls no runExamples by that name, and a red run is to say its half too` and
+`the outcome the spec expects is not asserted by hasPackage, as an assertion handed hasPackage ? 'passed' : 'failed' has it` —; the two
+lines swapped in `lineOfTheHalf` — its two rows red, each by the other's line —; `its half` made `the half` in one — its row red. **Not
+read:** where the spec declares `hasPackage` and from what — the interpreter of its probe is the coupling spec's (`ciWorkflow.test.ts`),
+and whether it ends in 0 is nobody's; a probe that misled would make the spec red on the machine it did, its line wrong with it —; an
+assertion is known by `assert` alone, one made through another name red until the reading follows; and the spec's second conditional on
+the flag, its expected lines (P2-478). Not run: CI, Linux, Windows. **For a human:** the next run of CI on a commit holding this — the
+line in each job's log of the extension tests, above the spec's title, naming the half that passes where each job installs the package.
+README says where a run's log shows the half; P2-200's record says it too; CLAUDE.md's Layout names the module; GOTCHAS.md, where a line a
+spec prints stands.
+**Review (loop-reviewer, foreground): APPROVE, no must-fix; its three should-fix holes of the reading are closed, each with a row — a spec
+calling no `runExamples` by that name was green with its line's place unread; a `console.log` inside a function of the spec's own was read
+as printed; the flag's conditional was read as the expected outcome wherever it stood —, and its two others are taken: this record says
+the gate and the size, and the function is `lineOfTheHalf`, `halfLine` having read as half a line. Checked by it, no finding: the
+coupling's reading of the spec files on the package — neither new file holds the probe, and neither belongs in its table. Filed: P2-478.
+Gate on the final tree: `npm run check` exit 0, 4414 tests in 64 files; `npx vsce ls` the six; the two extension runs as above. Size: raw
+313 lines over 7 files for an `S` — BACKLOG.md 53, the unit spec 221, GOTCHAS.md 6 —, said here for a human to weigh.
 
 ### [x] INFRA-203 · The matrix job `ci` is asked by no spec whether it can fail the run: a `continue-on-error` of the job's own would leave a red gate, a red suite or a red probe green in the run `S`
 **Why:** Found by the second review of P2-200 [2026-12-03]. `src/test/unit/ciWorkflow.test.ts` asks of the `floor` job and of the `windows`

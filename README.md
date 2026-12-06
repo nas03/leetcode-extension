@@ -786,8 +786,9 @@ cut off is never cached.
 Each job also installs the package `sortedcontainers`, right after `npm ci`, for the `python3` that some of the tests start. An extension
 test that runs a solution using `SortedList`, `SortedDict` or `SortedSet` without an import checks it against the package itself where
 the interpreter has the package, and against the line that ends with `pip install sortedcontainers` where it has none — on CI, where each job
-installs it, it is meant to take the first; on a machine without the package, it takes the second. A unit test of the script that runs the
-examples checks both against a stand-in of the package.
+installs it, it is meant to take the first; on a machine without the package, it takes the second. The run's log says which half that test took,
+on a line of its own directly above the test's title. A unit test of the script that runs the examples checks both against a stand-in of the
+package.
 [`.github/dependabot.yml`](https://github.com/nas03/leetcode-extension/blob/main/.github/dependabot.yml)
 configures Dependabot to open pull requests once a week, for newer actions in that workflow and for newer dev
 dependencies; a maintainer reviews and merges them.
