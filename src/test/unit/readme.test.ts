@@ -1318,6 +1318,22 @@ describe('README.md', () => {
     }
   });
 
+  it('says in "Debug Examples" where its script is written and that no bytecode is left beside the solution, as the code does (BACKLOG INFRA-186)', () => {
+    const section = readme.indexOf('### Debug Examples');
+    const text = readme.slice(section, readme.indexOf('\n### ', section + 1));
+    const source = read('src/debugExamples.ts');
+    // The folder's name as the command makes it, and the two moments it is removed: the next run and the deactivation
+    expect(source).toContain("'leetcode-debug-'");
+    expect(text).toContain('`leetcode-debug-…`');
+    expect(source).toMatch(/await removeDebugFolder\(\);\s+let folder/);
+    expect(source).toContain('dispose: removeDebugFolderNow');
+    expect(text).toMatch(/removed at the next run of the command or when the extension stops/);
+    // No bytecode: the runner the command writes is Run Examples' script, which sets it before it imports the solution
+    expect(source).toContain('runnerScript(cases, document.fileName)');
+    expect(read('src/text/runnerScript.ts')).toContain('sys.dont_write_bytecode = True');
+    expect(text).toMatch(/no `__pycache__` folder beside your solution/);
+  });
+
   it('gives LeetCode: Show Hints a features row, a Usage section and a Troubleshooting row for each message it shows itself (BACKLOG P1-10h)', () => {
     const title = '`LeetCode: Show Hints`';
 

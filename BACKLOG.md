@@ -10437,7 +10437,7 @@ word: the four of INFRA-117, `aboutAMinute`, and `downloadDeadline` of INFRA-40.
 **Done:** this commit — closed unbuilt, a known limit (human, 2026-12-07 — the user's words: "Close them", under the feature freeze for release
 1.1, "focus on completing the project"): what the **Why:** above describes stands as it is, recorded here; nothing was changed for it.
 
-### [ ] INFRA-186 · README's "Debug Examples" says nothing of what it writes to disk: its kept folder, and nothing beside the solution `S`
+### [x] INFRA-186 · README's "Debug Examples" says nothing of what it writes to disk: its kept folder, and nothing beside the solution `S`
 **Why:** The review of INFRA-74. README's "Run Examples" says: "A script of the extension is written to a folder of its own in the system's temporary
 folder and removed after: nothing is written into your project — the runner has Python write no bytecode, so no `__pycache__` folder is left beside
 your solution." Its "Debug Examples" says of neither: it says the command runs "the same script", and that nothing goes into `.vscode/launch.json`.
@@ -10447,6 +10447,11 @@ The script's folder, `<tmp>/leetcode-debug-*`, stays until the next run of the c
 human ratifies: the second as the same script's doing, with what is not measured said or left out; or a human says the second waits for a real
 debugpy session, and the first alone is written. A README sentence changed is checked by `src/test/unit/readme.test.ts` as far as it reads it.
 **Notes:** Found by the review of INFRA-74, out of its Done when ("the two places"). No product code.
+**Done:** this commit — README's "Debug Examples" bullet "On disk": the script in a folder of its own in the temporary folder
+(`leetcode-debug-…`), kept for *Restart*, removed at the next run, when the extension stops or at once when the debugger does not start
+(`removeDebugFolder`, `removeDebugFolderNow`, the `finally` of `debugExamples`); no `__pycache__` beside the solution, as Run Examples'
+script, measured under a plain `python3`, what the Python Debugger writes said not looked at. A spec of `readme.test.ts` holds the
+bullet to the folder's prefix, the two removals and `sys.dont_write_bytecode` in the source; red with the bytecode clause cut (2026-12-07)
 
 ### [x] INFRA-178 · The catch-all runs the function the `it` of a reader was given, not the spec the runner holds: a reader's spec marked `.skip` or `.todo` passes as one a title leaves out `S`
 **Why:** The review of INFRA-115. vitest 5.1.2 keeps the function of a spec in a WeakMap of the runner's own, and wraps it when it runs it

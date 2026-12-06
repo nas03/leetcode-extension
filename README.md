@@ -406,8 +406,11 @@ breakpoints. Nothing is written to `.vscode/launch.json`: the debug configuratio
 - **An exception your solution raises does not stop the debugger** at *Uncaught Exceptions*: the runner catches it and reports
   the example as a `FAIL`. Tick *Raised Exceptions* in the Breakpoints view to stop where it is raised.
 - **`input()` waits forever**: the Debug Console gives a running program no input.
-- The script is written to a folder of its own in the system's temporary folder, kept so that *Restart* runs it again, and
-  removed at the next run of the command or when VS Code closes.
+- **On disk**: the script is written to a folder of its own in the system's temporary folder (`leetcode-debug-…`), kept so that
+  *Restart* runs it again, and removed at the next run of the command or when the extension stops — when VS Code closes —, or at
+  once when the debugger does not start. Nothing is written into your project by the extension: the script has Python write no
+  bytecode, as Run Examples' does, so it leaves no `__pycache__` folder beside your solution — measured under a plain `python3`;
+  what the Python Debugger itself writes was not looked at.
 
 ### Settings
 
