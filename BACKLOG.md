@@ -15931,7 +15931,7 @@ keystroke between the keys (INFRA-30's throwaway) was not run again. INFRA-24's 
 (1.148.0): its state checks with the extension printed "alt+cmd+u is bound to nothing; Escape then left through …" (three) and "alt+cmd+u is bound
 to nothing — the probe did not get there" (the Python file, INFRA-110) — no word of the status bar.
 
-### [ ] P2-58 · With the terminal's accessible buffer focused, the daily command takes it for the active editor: asks LeetCode, says it succeeded `S`
+### [x] P2-58 · With the terminal's accessible buffer focused, the daily command takes it for the active editor: asks LeetCode, says it succeeded `S`
 **Why:** INFRA-19's throwaway spec [executed 2026-11-30, VS Code 1.148.0]. No file open; `workbench.action.terminal.new`, then
 `workbench.action.terminal.focusAccessibleBuffer`: `vscode.window.activeTextEditor` is `accessible-view:accessible-view-terminal (terminal)`.
 `fetchDailyProblem` asked for the challenge and for the problem — two requests, answered by the spec's own transport — and showed `Successfully
@@ -15946,6 +15946,19 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 Hints asks for the buffer's problem. P2-70 as filed had the buffer give no link and the problem remembered be acted on and asked for;
 whether that or this item's refusal is the road for the three commands is for their taker to say. BACKLOG P2-70b pins what is there, in
 `src/test/suite/terminalBuffer.test.ts`: three KNOWN QUIRK specs, one per command, to flip with this item's fix.
+**Done:** this commit — the road chosen, the smallest consistent: the two insert commands refuse the buffer (scheme `accessible-view`,
+`isTerminalBuffer`, `src/fetchAndInsert.ts`) before LeetCode is asked — the pick command before its list opens, the daily command and the seam
+before any fetch —, with `terminalBufferMessage` and its row in README's Troubleshooting, as P2-42 does for an Output channel; the link commands
+and Show Hints read it as no editor (`editorOfAFile`, their default `activeEditor`) and act on the problem fetched last, as with no file open —
+P2-70's road, which the pinned specs named as the right one; no message of their own, a refusal there would hide the remembered problem. P2-70b's
+three KNOWN QUIRK specs flipped; two suite specs more for the insert commands, three unit specs (scheme, `editorOfAFile`, the seam). [executed
+2026-12-07, macOS arm64] VS Code 1.149.0, the newest stable, for the Done when's 1.148.0: the buffer focused, all five green; under mutants — the
+defaults unfiltered, the pick command's check off — four red, the daily one green by the seam's own check, as P2-42's daily spec. Floor 1.74.0: no
+buffer can be focused, no editor active: `noEditorMessage` for the insert commands, the remembered problem for the other three, all five green.
+Known limits: only `accessible-view` is refused — a notebook cell's editor stays P2-454's —; `New Problem File`, which reads no editor, and
+Run/Debug Examples, which refuse an unsaved non-Python file, were not changed nor run with the buffer; the defaults' `editorOfAFile` is held by the
+suite alone, on a VS Code that can focus a buffer — no unit spec with `vscode` mocked —, and the daily command's own check by none apart from
+the seam's. (2026-12-07)
 
 ---
 

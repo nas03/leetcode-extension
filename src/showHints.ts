@@ -8,6 +8,7 @@
 // QuickPick reveals them one at a time. The editor, the list, the progress and the messages can be replaced through `deps`, as the
 // other commands' can, so that a test reads what would have been shown.
 import * as vscode from 'vscode';
+import { editorOfAFile } from './fetchAndInsert';
 import type { LeetCodeCrawler } from './leetcodeCrawler';
 import { HintRow, hintList, problemSlug } from './text/hints';
 import { problemUrl } from './text/python';
@@ -42,7 +43,7 @@ export interface HintList {
  * progress notification; the two kinds of message.
  */
 export interface ShowHintsDeps {
-  /** Default: `vscode.window.activeTextEditor` — `undefined` when no file is open. */
+  /** Default: `vscode.window.activeTextEditor` — `undefined` when no file is open, and when it is the terminal's accessible buffer (BACKLOG P2-58). */
   activeEditor?(): HintsEditor | undefined;
   /** Makes the list the hints are revealed in. Default: `vscode.window.createQuickPick()`. */
   createQuickPick?(): HintList;
@@ -119,7 +120,8 @@ function causeOf(error: unknown): string {
  */
 export async function showHints(crawler: HintsCrawler, deps: ShowHintsDeps = {}): Promise<number> {
   const showErrorMessage = deps.showErrorMessage ?? ((message: string) => vscode.window.showErrorMessage(message));
-  const activeEditor = deps.activeEditor ?? (() => vscode.window.activeTextEditor);
+  // The terminal's accessible buffer is no file of the user's: read as no editor, the problem fetched last at hand (BACKLOG P2-58)
+  const activeEditor = deps.activeEditor ?? (() => editorOfAFile(vscode.window.activeTextEditor));
   // The address is kept: a line that names no problem is reported by it, where no address at all is the case of `noProblemMessage`
   const address = lineAddress(activeEditor());
   const slug = hintsSlug(crawler, address);

@@ -3,7 +3,7 @@
 // does the lookup — in the language the setting `leetcode.language` and the language of the active file choose
 // (`problemLanguage`, src/text/languages.ts; BACKLOG P1-1e).
 import * as vscode from 'vscode';
-import { FetchAndInsertDeps, fetchAndInsert, isOutputChannel, noEditorMessage, outputPanelMessage } from './fetchAndInsert';
+import { FetchAndInsertDeps, fetchAndInsert, isOutputChannel, isTerminalBuffer, noEditorMessage, outputPanelMessage, terminalBufferMessage } from './fetchAndInsert';
 import { languageSetting } from './languageSetting';
 import type { LeetCodeCrawler } from './leetcodeCrawler';
 import { problemLanguage, unsupportedLanguageMessage } from './text/languages';
@@ -43,6 +43,11 @@ export async function fetchDailyProblem(crawler: Pick<LeetCodeCrawler, 'fetchDai
   // The Output panel focused: VS Code's active editor is then the channel's, which cannot hold the problem (BACKLOG P2-42)
   if (isOutputChannel(editor.document)) {
     showErrorMessage(outputPanelMessage);
+    return;
+  }
+  // The terminal's accessible buffer focused: VS Code's active editor is then that buffer, which is no file of the user's (BACKLOG P2-58)
+  if (isTerminalBuffer(editor.document)) {
+    showErrorMessage(terminalBufferMessage);
     return;
   }
 
