@@ -16212,7 +16212,7 @@ C:\Users\runneradmin\AppData\Roaming\Python\Python312\site-packages\…`. In eac
 sortedcontainers without importing it passes when the interpreter has the package, …` passed, and the run was 371 passing. The real package's
 three facts held where it was installed.
 
-### [ ] INFRA-201 · A spec on the package that starts another interpreter — INFRA-185's `python` on Windows — leaves CI's step behind: a step by system, and each job's step read `M`
+### [x] INFRA-201 · A spec on the package that starts another interpreter — INFRA-185's `python` on Windows — leaves CI's step behind: a step by system, and each job's step read `M`
 **Why:** Found by the review of P2-200 [2026-12-03]. The step of the package (`.github/workflows/ci.yml`) is one command in the three jobs, and the
 spec of the coupling (`src/test/unit/ciWorkflow.test.ts`) reads the `ci` job's alone against the interpreter the two specs name. By design it goes
 red when INFRA-185 gives the Windows specs `python` by `process.platform`; nothing says then what the workflow is to become, and with a step by
@@ -16220,6 +16220,21 @@ system the `windows` job's own would be read by nothing.
 **Done when:** taken with INFRA-185 or after it: the workflow's step names, in each job, the interpreter that job's specs start — one step, or
 a step by system —; the spec of the coupling reads each job's step against the specs' interpreter for that system, and a mutant of each is red.
 **Notes:** for the integrator to route: a tooling item — the workflow and its spec —, which waits on an infra one, INFRA-185.
+**Decision (the loop's, 2026-12-06 — to ratify by a human):** one step, `python3`, in the three jobs, as it stands: INFRA-185 closed with
+the specs on the package naming `python3` on every system (INFRA-210's record: "the specs on `sortedcontainers` name `python3` of their own"),
+so the interpreter each job's specs start is `python3` everywhere; the spec reads each job by its system, so a step by system follows the
+day the specs name one.
+**Done:** this commit — `src/test/unit/ciWorkflow.test.ts`: the spec of the coupling reads the three jobs, a spec per job (`reads(<job>)`, so
+a job renamed skips its own reading alone — the review's), each by its runner's system
+(`ubuntu-latest` as `linux`, `windows-latest` as `win32`, any other runner red), its step's interpreter against what the specs on the package
+name on that system — a name in quotes, or one by system (`process.platform === 'win32' ? '<a>' : '<b>'`, `NAMED`) in the probe, in every
+`spawnSync` and in what `real()` hands Run Examples —, each failure naming the job, its system and the file. The spec of the step asks its
+form for the interpreter it names (`sortedcontainersStep`), no longer `python3` alone, and the Windows job's commands take its step by the
+same form: which interpreter is the coupling's. Mutants [executed 2026-12-06, macOS arm64, each restored]: `python` in the step of `ci` —
+`ci, on linux: src/test/suite/runExamples.test.ts: the probe of the package`, 1 failed | 61 passed —, of `floor` — `floor, on linux: …` —,
+of `windows` — `windows, on win32: …` —; the probe of `runnerPrelude.test.ts` named by system (`python` on Windows) — `windows, on win32:
+src/test/unit/text/runnerPrelude.test.ts`, `ci` and `floor` green before it —; and every interpreter of the two files by system with the
+Windows step on `python` — green, 62 passed: a step by system is read. The interpreter is escaped in the proof's pattern (the review's). CLAUDE.md's ci.yml row says so. `npm run check` exit 0 (2026-12-06).
 
 ### [ ] INFRA-202 · The suite's spec on the package prints no line of the half it took: CI's log tells it by the step's proof alone `S`
 **Why:** Found by the review of P2-200 [2026-12-03]. `src/test/suite/runExamples.test.ts` has one title for both halves of its spec on
