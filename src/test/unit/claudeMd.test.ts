@@ -2,8 +2,8 @@ import { EventEmitter } from 'events';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
-import { describe, expect, it } from 'vitest';
-import { underDeadline } from '../vscodeDownload';
+import { describe, expect, it, vi } from 'vitest';
+import { downloadDeadlineMs, underDeadline } from '../vscodeDownload';
 
 /**
  * `CLAUDE.md` and `GOTCHAS.md`, the file its "Gotchas" heading points to (BACKLOG P2-38; a human's decision of 2026-11-30: the list of what
@@ -244,6 +244,120 @@ describe('the two download rows of CLAUDE.md\'s Commands say what the deadline\'
             expect(commandRow(table, 'a')).toBe('one.');
             expect(() => commandRow(table, 'b')).toThrow('the row of `b` in CLAUDE.md\'s Commands, one line');
             expect(() => commandRow(`${table}| \`a\` | twice. |\n`, 'a')).toThrow('the row of `a` in CLAUDE.md\'s Commands, one line');
+        });
+    });
+});
+
+/**
+ * The numbers one to ten in words — `NUMBER_WORDS` of `readme.test.ts` reads these among more: `a`, `half` and `twice` —: a row that
+ * states the download's deadline in words states one of them (INFRA-204).
+ */
+const NUMBER_WORDS = new Map(Object.entries({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }));
+
+/**
+ * The minutes a row of the Commands gives the download of VS Code, each time it states the deadline (INFRA-204): the number before
+ * "minutes" — digits, or a word of `NUMBER_WORDS` — where the row's words say it is the download's, in either of the two wordings CLAUDE.md
+ * holds, "a deadline of <n> minutes" — as the row of `npm run test:ext` opens — and "after <n> minutes when VS Code's download has not
+ * finished" — as the probe's row does. Other minutes a row states — "about a minute", a run's length as a record of it tells — are not the
+ * deadline's and are not read. A row that states the deadline in no wording read here states none, which the specs refuse, never read as
+ * no time: a row reworded is read again here.
+ */
+function downloadDeadlineMinutes(row: string): number[] {
+    const stated: number[] = [];
+    for (const match of row.matchAll(/\ba deadline of (\w+) minutes\b|\bafter (\w+) minutes when VS Code's download has not finished\b/g)) {
+        const word = match[1] ?? match[2] ?? '';
+        stated.push(NUMBER_WORDS.get(word) ?? Number(word));
+    }
+    return stated;
+}
+
+/**
+ * How a download that never ends stands against `minutes` (INFRA-204): `underDeadline` given no deadline — which is how the launcher and
+ * the probe call it, so the deadline is the module's —, under the fake clock, one millisecond short of them and at them: `pending`,
+ * `failed` or — which a download that never ends cannot — `resolved`. The clock is then moved past any deadline the module could give,
+ * so that the call ends inside the reading and puts back itself what it changed (`TMPDIR`, its listeners): left pending, it would leave
+ * them changed for the next reading. The folder and the signals are the spec's own (`deadlineMessage`); the clock and the timers are faked
+ * for the reading and real again after it.
+ */
+async function againstMinutes(minutes: number): Promise<{ before: string; at: string }> {
+    const tmp = mkdtempSync(join(tmpdir(), 'claude-md-'));
+    vi.useFakeTimers();
+    try {
+        const state = { stood: 'pending' };
+        underDeadline(() => new Promise<never>(() => undefined), { tmp, signals: new EventEmitter() }).then(() => { state.stood = 'resolved'; }, () => { state.stood = 'failed'; });
+        await vi.advanceTimersByTimeAsync(minutes * 60_000 - 1);
+        const before = state.stood;
+        await vi.advanceTimersByTimeAsync(1);
+        const at = state.stood;
+        // A day: past any deadline, by which the call has ended
+        await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1000);
+        return { before, at };
+    } finally {
+        rmSync(tmp, { recursive: true, force: true });
+        vi.useRealTimers();
+    }
+}
+
+/**
+ * INFRA-204. The two download rows state the deadline itself: the row of `npm run test:ext` opens "The download has a deadline of ten
+ * minutes, the floor run's too", and the probe's says it fails "after ten minutes when VS Code's download has not finished". Nothing read
+ * those words — the specs above read what the rows say of a staged archive, and the README's "ten minutes" is `readme.test.ts`'s (INFRA-40)
+ * —: [executed 2026-12-07] `downloadDeadlineMs` alone, made `300_000`, left this file green. Each row is held to the module twice: the
+ * minutes it states are `downloadDeadlineMs`, and a download that never ends is given up at them. Red here where the module changes without
+ * its rows, or a row without the module, or a row states the deadline in no wording read above.
+ */
+describe('the two download rows of CLAUDE.md\'s Commands state the deadline of src/test/vscodeDownload.ts (INFRA-204)', () => {
+    /** The minutes the row of `command` gives the download: a row that states the deadline in no wording read above has failed there, by name. */
+    function minutesOf(command: string): number[] {
+        const stated = downloadDeadlineMinutes(commandRow(read('CLAUDE.md'), command));
+        expect(stated.length, `the row of \`${command}\` states the download's deadline, in a wording this spec reads`).toBeGreaterThan(0);
+        return stated;
+    }
+
+    /** The row's minutes against the module: `downloadDeadlineMs`, and when a download that never ends is given up. */
+    async function heldToModule(minutes: number): Promise<void> {
+        expect(downloadDeadlineMs, '`downloadDeadlineMs`: the minutes the row states, in ms').toBe(minutes * 60_000);
+        expect(await againstMinutes(minutes), 'a download that never ends, one millisecond short of the row\'s minutes and at them').toEqual({ before: 'pending', at: 'failed' });
+    }
+
+    it('the row of `npm run test:ext`: "a deadline of ten minutes" is the deadline the launcher\'s download is given', async () => {
+        for (const minutes of minutesOf('npm run test:ext')) {
+            await heldToModule(minutes);
+        }
+    });
+
+    it('the probe\'s row: "after ten minutes when VS Code\'s download has not finished" is the deadline the probe\'s download is given', async () => {
+        for (const minutes of minutesOf('node scripts/test/keybinding.test.js')) {
+            await heldToModule(minutes);
+        }
+    });
+
+    describe('the readings, on text of the spec itself', () => {
+        // The two clauses as CLAUDE.md holds them, and minutes a row states that are not the deadline's.
+        const launcher = 'The download has a deadline of ten minutes, the floor run\'s too (`src/test/vscodeDownload.ts`): past it the run fails with a message';
+        const probe = 'fails after 30 s when a window stops answering instead of hanging and after ten minutes when VS Code\'s download has not finished';
+
+        it('the minutes are read where the row says they are the download\'s deadline, in either wording, as digits or in words', () => {
+            expect(downloadDeadlineMinutes(launcher)).toEqual([10]);
+            expect(downloadDeadlineMinutes(probe)).toEqual([10]);
+            expect(downloadDeadlineMinutes('The download has a deadline of 12 minutes.')).toEqual([12]);
+            expect(downloadDeadlineMinutes('after nine minutes when VS Code\'s download has not finished')).toEqual([9]);
+        });
+
+        it('each time a row states the deadline, and no other minutes: a run\'s length, a record of one, is not the deadline\'s', () => {
+            expect(downloadDeadlineMinutes(`${launcher} — and after eight minutes when VS Code's download has not finished`)).toEqual([10, 8]);
+            expect(downloadDeadlineMinutes('Starts the downloaded VS Code twice (real windows, about a minute [executed: 1 min 29 s]); SIGINT again 5 s after its interrupt; a job gives up after 30 minutes, and the suite took 15 in CI')).toEqual([]);
+        });
+
+        it('a row that states the deadline in no wording read here states none, which a spec refuses', () => {
+            expect(downloadDeadlineMinutes('The download is given ten minutes to end.')).toEqual([]);
+            expect(downloadDeadlineMinutes('after ten minutes, when the download has not finished')).toEqual([]);
+            expect(downloadDeadlineMinutes('')).toEqual([]);
+        });
+
+        it('a download that never ends is read against the minutes given: still going one millisecond short of the module\'s deadline and failed at it, and failed a minute past it', async () => {
+            expect(await againstMinutes(downloadDeadlineMs / 60_000)).toEqual({ before: 'pending', at: 'failed' });
+            expect(await againstMinutes(downloadDeadlineMs / 60_000 + 1)).toEqual({ before: 'failed', at: 'failed' });
         });
     });
 });

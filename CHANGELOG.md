@@ -214,6 +214,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- The two rows of the Commands table in `CLAUDE.md` that state how long the download of VS Code may take — "a deadline of ten minutes" in
+  the row of `npm run test:ext`, "after ten minutes when VS Code's download has not finished" in the keybinding probe's — are held to the
+  module by a unit spec: the minutes are `downloadDeadlineMs`, and a download that never ends is still going one millisecond short of them
+  and has failed at them. A row that states the time in no wording the spec reads is red until the reading is changed with it. No change to
+  the extension's behaviour (BACKLOG INFRA-204).
 - The three regular expressions of `src/text/literal.ts` that read a literal — its whitespace, a number and a string — kept their cursor at the
   module's level, set through a parameter before each read: no copy's cursor was ever stale. Each is made where it is read, as every pattern of
   `src/text/examples.ts` that keeps a cursor has been since BACKLOG P2-383, and a unit spec holds the two modules to the rule: no pattern at

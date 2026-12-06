@@ -489,6 +489,11 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   "stages none"; the probe's row, for saying that the helper's message is its one message, saying what is removed — so it is since INFRA-20c.
   Red here where a fact the rows restate changes in the message without its row, or in a row without the message; a message reworded is red
   in the two specs that pin its sentences (`vscodeDownload.test.ts`, `keybindingProbe.test.ts`), and the row is changed with it.
+  Since INFRA-204 the same spec holds the "ten minutes" of each row to the module: the minutes are `downloadDeadlineMs`, and a download
+  that never ends is still going one millisecond short of them and has failed at them — `underDeadline` given no deadline, as the launcher
+  and the probe give it none, under the fake clock. The minutes are read before "minutes" where the row's words say they are the
+  download's — "a deadline of ten minutes", "after ten minutes when VS Code's download has not finished" —, so a row reworded is red until
+  the reading is changed with it.
 - Extension: mocha 10 (`import Mocha from 'mocha'`, `ui: 'tdd'`, `mocha.addFile`; every spec file is
   listed in `src/test/suite/index.ts`). A run in which the runner counted no test is red with
   `No extension test ran: the runner counted no test.` (P2-79): the count is the runner's `stats.tests`, read in `runMocha`, which
