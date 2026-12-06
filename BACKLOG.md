@@ -4223,6 +4223,20 @@ README's sentence on a file switched away from says a notebook's cell takes the 
 **Notes:** needs human. Not read: whether the cell's editor ever leaves `visibleTextEditors` while its notebook is hidden, a notebook in another
 group, a notebook closed meanwhile, Linux, Windows.
 
+### [ ] P2-471 · On Windows, P2-57's spec read the store empty right after two fetches had kept the list in it `S`
+**Why:** CI run 47689371191, `windows-latest`, VS Code 1.149.0, 377 passing and 2 failing: in `src/test/suite/problemList.test.ts`, "a crawler
+whose memory holds an older list than the store takes the store's", `dated()` threw `Cannot read properties of undefined (reading 'fetchedAt')`
+at `datedBefore`, after `first.fetchProblemList()` and `second.fetchProblemList()` had resolved: `globalState` held no list. The crawler
+swallows a store that cannot be written (`fetchAndKeepProblemList`, `src/leetcodeCrawler.ts`), so the run tells no rejection from a write
+taken back. The spec passed in every Windows run before (47255356477, 47677916285) and on macOS and Linux in the same run: a race, not a rule.
+Read, not run: the spec clears the key with `store.update(STORE_KEY, undefined)` right before the fetches, and whether VS Code's echo of
+that write can land after the crawler's and wipe it was not looked for.
+**Done when:** the cause is read on a Windows runner — the store's value after each `update` and whether one rejects, logged by the spec in a
+CI run a human pushes —, and the spec, or the crawler, is changed for what that shows, never by a retry around the assertion; or a human
+decides it stands as a known flake of the runner, recorded in GOTCHAS.md.
+**Notes:** a Windows reading through CI alone (no Windows machine). The same run's other red, the acceptance teardown's `ENOTEMPTY`, was
+made a retried removal at once (`removeFolder`, `src/test/suite/everyOS.ts`).
+
 ### [!] P2-197c · The specs of P2-197b are red by the seam's two mutants of the focus only in a window with the desktop's focus, all but one: a human's run `S`
 **Why:** P2-197b's two suite specs state where a key typed after the problem goes once a diff is shown again (`openDiffAlone`,
 `src/test/suite/fetchAndInsert.test.ts`), and its Done when asked red by the seam's two mutants of the focus in `diffShownAgain` (`src/fetchAndInsert.ts`).

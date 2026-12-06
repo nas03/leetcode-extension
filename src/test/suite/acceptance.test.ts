@@ -27,7 +27,7 @@ import { HintList, showHints } from '../../showHints';
 import { pythonLiteral } from '../../text/literal';
 import { captured } from './captured';
 import { capturedDifficulties, capturedPaidOnly } from '../unit/capturedList';
-import { asVSCodeWritesIt } from './everyOS';
+import { asVSCodeWritesIt, removeFolder } from './everyOS';
 import { FakeList } from './fakeList';
 import { openUntitled } from './untitled';
 // The captures read here by name, each by its source as CLAUDE.md's "Network" convention asks (BACKLOG P2-299, P2-398); every one a human's,
@@ -153,7 +153,8 @@ suite('acceptance: every command on one crawler and captured LeetCode answers (P
     await vscode.workspace.getConfiguration('leetcode').update('workspaceFolder', undefined, vscode.ConfigurationTarget.Global);
     await vscode.commands.executeCommand('workbench.action.closeAllEditors');
     await removeDebugFolder();
-    fs.rmSync(folder, { recursive: true, force: true });
+    // Retried: on Windows the folder answered ENOTEMPTY right after its editors were closed (CI run 47689371191; CLAUDE.md, Gotchas)
+    await removeFolder(folder);
   });
 
   /** "LeetCode: Fetch Problem" into a new Python file on disk, shown in an editor: the user types "two sum" and picks Two Sum. */
