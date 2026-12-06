@@ -15791,6 +15791,26 @@ whether that or this item's refusal is the road for the three commands is for th
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-472 · `URL:` without its space after the colon is no `URL:` line: Show Hints falls back on the problem fetched last `S`
+**Needs human:** a decision — whether `URL:` with nothing after its colon is the `URL:` line.
+**Why:** Found by P2-389. The line is known by its prefix `URL: `, its space with it (`URL_LINE`, `src/text/python.ts`; P1-10c). A line left empty is
+reported by Show Hints while its space stands, `URL: `, and is no line once the space is gone, `URL:`: the fallback on the problem fetched last,
+which P2-389 ends for the first. An editor set to trim trailing whitespace on saving turns the first into the second. [executed 2026-12-07, by the
+unit spec of `urlLine` (`src/test/unit/text/comments.test.ts`, a KNOWN QUIRK row); not in VS Code] Not measured: how often a line is emptied.
+**Done when:** a human decides: `URL:` alone is the line — to Show Hints, the two link commands and the examples commands alike —,
+`URL_LINE` takes it (`URL:` alone, so that `URL:<address>` without its space stays no line, handing the link commands no address they are not
+handed now), the KNOWN QUIRK row is flipped, a suite spec shows the message for `URL:` in a docstring, red first, and README says so; or it is
+no line, as now, and this record says so. `npm run check` and `npm run test:ext` exit 0.
+**Notes:** `src/text/python.ts` is the text lane's file: route there, or decide here. Were `URL:` the line, an address on a line under it would no
+longer be read where it is now (P2-67: the first URL line decides).
+
+### [ ] P2-473 · README's row of `No problem link found` is untrue of a file whose `URL:` line holds no address `S`
+**Why:** Found by the review of P2-389. To the two link commands a `URL:` line that holds no address is as no line (`problemUrl`), so with nothing
+remembered they show `No problem link found`, and the row's "no open file starts with the comments of a problem with its `URL:` line" is untrue of
+that file.
+**Done when:** README's row names the case — a `URL:` line that holds no address — among those that give the message, with whatever its spec
+expects; `npm run check` exits 0.
+
 ### [!] P2-448 · On a Windows whose Store alias answers `python`, Run Examples reports an exit code and names no way out `S`
 **Why:** Found by the review of INFRA-210 [remembered of Windows, not run: the user has no machine, INFRA-185]. Where the setting names no
 interpreter, `interpreterOf` starts `python` on Windows since INFRA-210, as it started `python3` before. With the Microsoft Store's execution alias
@@ -16039,7 +16059,7 @@ with, so a drift between them turns one spec red and passes nothing silently.
 **Done when:** one copy, in a module that is no spec file, where both read it — `src/test/unit/fixtures.ts`, as the suite reads
 `twoSumQuestion` from —, or this item says why two stand. A fixture's move needs no spec of its own.
 **Notes:** `src/test/unit/fixtures.ts` is the core lane's file: route there, or decide here.
-### [ ] P2-389 · A `URL:` line that holds no address reads as no line: Show Hints still asks for the problem fetched last `S`
+### [x] P2-389 · A `URL:` line that holds no address reads as no line: Show Hints still asks for the problem fetched last `S`
 **Why:** Found by P2-381. `headerUrl` (`src/text/python.ts`) gives `undefined` where the header has no `URL:` line and where its first one
 holds anything but an address (`URL: see the contest page`, `URL: https://leetcode.com/two sum/`), and `problemUrl` hands that on; so
 `showHints` cannot tell the two apart, and such a line — written by hand, as an explore card's address is — sends the command to the
@@ -16049,6 +16069,24 @@ one case, and README says so —; Show Hints reports the first as P2-381 reports
 `src/test/suite/showHints.test.ts`, README and CHANGELOG; the two link commands change nothing.
 **Notes:** `src/text/python.ts` is the text lane's file, and P2-381 stayed in `src/showHints.ts`: route there, or decide here. Not
 measured: how often such a line is written.
+**Done:** this commit — the Done when's first road, built here though `src/text/python.ts` is the text lane's file (its Notes; P2-381 had
+stayed in `src/showHints.ts`): `urlLine(text)` tells a `URL:` line that holds no address from no `URL:` line — what stands after `URL:`,
+and that again when it is an address; none where the file has no line —, read where and as `problemUrl` reads the comments, which with
+`docstringUrl` gives what it gave, the address alone: the two link commands and the examples commands change nothing. `showHints` reports
+such a line by P2-381's message with what the line holds in place of the address — `No LeetCode problem is named by the URL line of the
+active file: see the contest page. Show Hints asks …` —, LeetCode asked for nothing, no list, 0 resolved. A line left empty (`URL: `, its
+space kept) is reported too, with nothing after the colon: this session's decision. Specs: `urlLine`'s in `src/test/unit/text/comments.test.ts`;
+the command's in `src/test/unit/readme.test.ts` and four in `src/test/suite/showHints.test.ts` (`see the contest page` in a docstring and a
+Java block comment, an empty line; Two Sum remembered, and nothing). Mutants, each red and restored: the fallback kept — 2 red in unit, the
+rows in the suite by `endedWithNoList` (`Asked of LeetCode: two-sum, Lists made: 1`); `: .` for an empty line — 1 and 1; any text an
+address — 115; no line for a no-address line — 52; `problemUrl` handing on the text — 115; the no-problem message — 2. Gate on the final
+tree: check 63 files, 4393 tests; ext on 1.149.0 388 passing, then 1 passing, `Exit code: 0` twice (385 to 386 with some pending in the
+runs before the review's edits). Not run: the floor, the probe, CI, Linux, Windows. README, CHANGELOG, CLAUDE.md (the Layout rows of the two
+modules, the data flow). Found: P2-472 — needs a human —, P2-473. 398 raw lines in 9 files for an `S`.
+**Review:** loop-reviewer, foreground (10.0 min / 158.5k tokens / 31 tool uses): CHANGES REQUIRED — the must-fix taken (a pin read as endorsing
+`URL:` without its space: a KNOWN QUIRK row now, P2-472 named); four should-fix taken (README and CHANGELOG called an empty line reported,
+false once its space is trimmed; three doc comments stale or ambiguous; this record's facts). It ran the check and the two new unit describes;
+the fixes were not read again — the gate after them covers them.
 
 ### [x] P2-381 · A `URL:` line whose address names no problem at all (an explore card's): Show Hints still asks for the problem fetched last `M`
 **Why:** Found by P2-83. `problemSlug` reads the slug after the last `problems/` of an address's path since it, so a contest page's address names

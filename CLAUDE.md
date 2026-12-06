@@ -130,9 +130,11 @@ src/problemLink.ts      openProblemInBrowser(crawler, deps) and copyProblemLink(
                         `lastFetchedProblem()`; nothing asked of LeetCode;
                         the editor, the browser, the clipboard and the messages injectable (P1-10d)
 src/showHints.ts        showHints(crawler, deps): what "LeetCode: Show Hints" does — the problem from the active editor's comments
-                        (`problemSlug` of `problemUrl`, a Python docstring or another language's comments, as the link commands read
-                        it since P2-67: Show Hints since P2-290; else of `lastFetchedProblem()`; a `URL:` line whose address names no problem is
-                        reported and the remembered one not asked for — a human's decision, as P2-110's (P2-381) —), its hints (`fetchHints`) under a progress
+                        (`problemSlug` of the address on the file's `URL:` line — `urlLine`, a Python docstring or another language's
+                        comments, read where the link commands read `problemUrl` since P2-67: Show Hints since P2-290 —; else of
+                        `lastFetchedProblem()`; a `URL:` line that names no problem — an address that is no problem's page, or a text that
+                        is no address, told from no line by `urlLine` since P2-389 — is reported by what the line holds and the remembered
+                        one not asked for — a human's decision, as P2-110's (P2-381) —), its hints (`fetchHints`) under a progress
                         indicator, then a QuickPick that reveals one hint at a time — each with the list's text cleared, for under text standing
                         VS Code orders the rows (P2-81) —, Enter on the last, Escape and the focus leaving
                         closing it; resolves with how many were revealed, and rejects when the progress indicator does; the editor, the
@@ -211,7 +213,8 @@ src/text/python.ts      formatProblemContent (header — title, number, difficul
                         path leaves — their references unread (P2-68; P2-387 needs a human) —, starter code: left out when blank, its shebang kept on the first line, the line breaks at its end left out since P2-66: every file ends with one line break, a line of spaces at a starter's end staying; its line endings made LF since P2-374 — `\r\n`, and a `\r` alone, as `runnableStarter` makes a Python starter's —, the crawler handing the starter on as LeetCode wrote it), docstringUrl (the URL of the header a
                         document's docstring starts with; P1-10c; the examples commands' reader alone, a Python file's being a docstring), problemUrl (the same from the
                         comments a document starts with, in every syntax `LANGUAGES` names — under a line comment's prefix, between a block comment's opener and closer, or in a
-                        docstring, asked first; the link commands' reader since P2-67 and Show Hints' since P2-290; both through `commentHeader`, which looks where `problemComments` does), formatProblemComments (the comments alone, no line break after the
+                        docstring, asked first; the link commands' reader since P2-67 and Show Hints' from P2-290 to P2-389; the address alone, none from a `URL:` line
+                        that holds no address as from no line; both through `commentHeader`, which looks where `problemComments` does), urlLine (that line itself: what stands after `URL:` and whether it is an address, told from no line; Show Hints' reader since P2-389), formatProblemComments (the comments alone, no line break after the
                         last: what a re-fetch puts where the old ones were) and problemComments (the lines of the description of a problem
                         at the start of a document, known by the number line of its header; P1-4b; for a line comment, at the extension's last
                         line where the document holds the comments the extension writes for the problem fetched now, line for line, and comment
@@ -397,9 +400,10 @@ active file's comments (`problemUrl`: a Python docstring, or a block or a line c
 or between a block comment's opener and closer; P2-67), else that of the problem `lastFetchedProblem()` hands out — with neither, a message and
 nothing asked of LeetCode; the first hands the URL to `vscode.env.openExternal`, the second writes it to `vscode.env.clipboard` and says so.
 `LeetCode: Show Hints` (`src/showHints.ts`): `showHintsCommand(crawler)` → `showHints` → the slug of the problem at hand, found from the
-active editor's comments as a link's URL is (`problemSlug` of `problemUrl`: a Python docstring or another language's comments; since P2-290, as the link commands do since P2-67) → `crawler.fetchHints(slug)` under a progress notification — with no problem, on a failed
-request and for a problem without hints, a message and no list — and for a `URL:` line whose address names no problem, a message naming the
-address and nothing asked, the remembered problem not used (P2-381) — → a QuickPick that reveals one hint at a time (`hintList`, the newest on
+active editor's comments as a link's URL is (`problemSlug` of the address on its `URL:` line — read by `urlLine` since P2-389, by `problemUrl` from P2-290 —: a Python docstring or another language's comments, as the link commands read them since P2-67) → `crawler.fetchHints(slug)` under a progress notification — with no problem, on a failed
+request and for a problem without hints, a message and no list — and for a `URL:` line that names no problem, a message naming what the line
+holds and nothing asked, the remembered problem not used (P2-381 for an address that is no problem's page; P2-389 for a text that is no address,
+where the two link commands read no line and fall back) — → a QuickPick that reveals one hint at a time (`hintList`, the newest on
 top): Enter reveals the next; Enter on the last, Escape and the focus leaving hide it; the command resolves with how many were revealed.
 Nothing is cached: every run asks LeetCode once (P1-10e). No default shortcut (P1-13).
 `LeetCode: Run Examples` (`src/runExamples.ts`): `runExamplesCommand(crawler)` → `runExamples` → the active editor's saved Python file → the

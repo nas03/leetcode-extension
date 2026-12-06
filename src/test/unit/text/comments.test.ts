@@ -3,7 +3,7 @@ import type { LeetCodeProblem } from '../../../leetcodeCrawler';
 import { documentLines } from '../../../insertPosition';
 import { htmlToText } from '../../../text/html';
 import { CommentStyle, LANGUAGES } from '../../../text/languages';
-import { docstringUrl, formatProblemComments, formatProblemContent, problemComments, problemUrl } from '../../../text/python';
+import { docstringUrl, formatProblemComments, formatProblemContent, problemComments, problemUrl, urlLine } from '../../../text/python';
 // A description and the starters as LeetCode sent them (problem 175), captured on 2026-11-28 and copied byte for byte, by its source as
 // CLAUDE.md's "Network" convention asks (BACKLOG P2-299, P2-398): handoff/repro/text-pipeline/live/combine-two-tables.json
 import sqlProblem from '../responses/combine-two-tables.json';
@@ -1078,6 +1078,8 @@ describe('the URL of the header, read back from the comments of every language',
 
   it.each(BLOCK.flatMap(slug => BLOCK_NONE.map(([what, document]) => [slug, what, document] as const)))('%s: reads none from %s', (slug, _, document) => {
     expect(problemUrl(document.join('\n'))).toBeUndefined();
+    // BACKLOG P2-389: `urlLine` gives the address `problemUrl` does — none here, from no line or from one that holds none
+    expect(urlLine(document.join('\n'))?.address).toBeUndefined();
   });
 
   /** For a language whose comments are line comments of `prefix`: what `BLOCK_NONE` is for a block comment. */
@@ -1090,6 +1092,8 @@ describe('the URL of the header, read back from the comments of every language',
 
   it.each(LINE.flatMap(([slug, prefix]) => lineNone(prefix).map(([what, document]) => [slug, what, document] as const)))('%s: reads none from %s', (slug, _, document) => {
     expect(problemUrl(document.join('\n'))).toBeUndefined();
+    // BACKLOG P2-389: the address `problemUrl` gives, as in the block comment's table — none
+    expect(urlLine(document.join('\n'))?.address).toBeUndefined();
   });
 
   // `#` opens a Python comment and the line comments of three languages of the table. A Python file is read by the docstring its `#`
@@ -1111,5 +1115,75 @@ describe('the URL of the header, read back from the comments of every language',
   // the link commands'
   it.each(LANGUAGES.filter(language => language.comments.kind !== 'docstring'))('$name: docstringUrl reads none from its text', (language) => {
     expect(docstringUrl(formatProblemContent(written(language.slug)))).toBeUndefined();
+  });
+});
+
+// BACKLOG P2-389, found by P2-381. `problemUrl` and `docstringUrl` give the address of the header's `URL:` line alone, so to "LeetCode: Show
+// Hints" a line that holds no address — `URL: see the contest page`, written by hand; one left empty — and no `URL:` line at all were one
+// case, and the command asked LeetCode for the problem fetched last where the file held the first: the hints of another problem. `urlLine`
+// reads the comments as `problemUrl` does and tells the two apart: what stands after `URL:`, and whether that is an address. That `problemUrl`
+// goes on giving the address alone — none from a line that holds none, as from no line, which is all the two link commands need — is
+// stated beside each reading here, and held by the specs above
+describe('the URL line of the header, a line that holds no address told from no URL line', () => {
+  const url = problem.url;
+
+  it.each(LANGUAGES)('$name: gives the line the writer wrote: its text is the address, whatever the line ending of the document', (language) => {
+    const text = formatProblemContent(written(language.slug));
+
+    expect(urlLine(text)).toEqual({ text: url, address: url });
+    expect(urlLine(text.split('\n').join('\r\n'))).toEqual({ text: url, address: url });
+  });
+
+  // The texts `docstringUrl`'s spec reads none from (python.test.ts): what the line holds is given as it stands, the spaces around it taken
+  // off, and no address with it
+  it.each(LANGUAGES)('$name: gives a URL line that holds no address as one whose text is that, and no address — and problemUrl reads none from it', (language) => {
+    for (const held of ['see the contest page', 'https://leetcode.com/two sum/', 'leetcode.com/problems/two-sum/', 'file:///etc/hosts', 'javascript:alert(1)', 'ftp://leetcode.com/problems/two-sum/', 'https://']) {
+      const text = formatProblemContent(written(language.slug, { url: held }));
+      expect(text.split('\n').some((line) => line.endsWith(`URL: ${held}`)), `${held}: the premise: the line is written with that after URL:`).toBe(true);
+
+      expect(urlLine(text), held).toEqual({ text: held, address: undefined });
+      expect(problemUrl(text), `${held}: what the two link commands read`).toBeUndefined();
+    }
+  });
+
+  // A `URL:` line left empty — its space kept, nothing after it — holds no address, in every syntax: it is a line of the header still, and is
+  // told from no line
+  it.each(LANGUAGES)('$name: a URL line left empty holds no address', (language) => {
+    const text = formatProblemContent(written(language.slug, { url: '' }));
+    expect(text.split('\n').some((line) => line.endsWith('URL: ')), 'the premise: the line is written with nothing after its space').toBe(true);
+
+    expect(urlLine(text)).toEqual({ text: '', address: undefined });
+    expect(problemUrl(text)).toBeUndefined();
+  });
+
+  // KNOWN QUIRK (pinned, not endorsed). The same line without the space after its colon — as an editor leaves it that trims the
+  // whitespace at a line's end on saving — is not the line the writer writes (`URL_LINE`, its space with it): no `URL:` line is read, in
+  // any syntax, and Show Hints falls back on the problem fetched last — the defect of BACKLOG P2-389 in another spelling. Whether `URL:`
+  // alone is the line is a human's decision, pending (BACKLOG P2-472); the fix flips this on purpose
+  it.each(LANGUAGES)('$name: KNOWN QUIRK (pinned, not endorsed): a URL line left empty and without its space reads as no URL line (BACKLOG P2-472)', (language) => {
+    const text = formatProblemContent(written(language.slug, { url: '' })).split('\n').map((line) => (line.endsWith('URL: ') ? line.slice(0, -1) : line)).join('\n');
+    expect(text.split('\n').some((line) => line.endsWith('URL:')), 'the premise: the line ends at its colon').toBe(true);
+
+    expect(urlLine(text)).toBeUndefined();
+    expect(problemUrl(text)).toBeUndefined();
+  });
+
+  // The first line that is the URL line decides, though it holds no address (BACKLOG P2-67): the one after it is not turned to, by either reader.
+  // One document of each syntax: a docstring, a block comment, and a line comment of each prefix the table names
+  const line = `URL: ${url}`;
+  const noAddressFirst: readonly (readonly [string, string])[] = [
+    ['a docstring', ['r"""', 'Two Sum', 'URL: see the printed sheet', line].join('\n')],
+    ['a block comment', ['/*', 'Two Sum', 'URL: see the printed sheet', line, '*/'].join('\n')],
+    ...LINE.map(([slug, prefix]) => [slug, [`${prefix} Two Sum`, `${prefix} URL: see the printed sheet`, `${prefix} ${line}`].join('\n')] as const),
+  ];
+  it.each(noAddressFirst)('%s: reads the first URL line alone, though it holds no address', (_, text) => {
+    expect(urlLine(text)).toEqual({ text: 'see the printed sheet', address: undefined });
+    expect(problemUrl(text)).toBeUndefined();
+  });
+
+  // No `URL:` line at all: a header written without one — the setting `leetcode.showHeader` off —, and comments that stand under code
+  it.each(LANGUAGES)('$name: gives no line where the document has none', (language) => {
+    expect(urlLine(formatProblemContent(written(language.slug, { showHeader: false })))).toBeUndefined();
+    expect(urlLine(['x = my_solution', ...lines(written(language.slug))].join('\n'))).toBeUndefined();
   });
 });

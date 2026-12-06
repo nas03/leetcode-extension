@@ -5,6 +5,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ## [Unreleased]
 
 ### Fixed
+- **`LeetCode: Show Hints` no longer shows another problem's hints when the file's `URL:` line holds no address**: a `URL:` line written by
+  hand as `URL: see the contest page`, or left empty, was read as no `URL:` line at all, and the command asked LeetCode for the hints of the
+  problem fetched last — another problem's, when another was fetched since —, and the list was titled with that problem's name. The line is
+  now reported by the message that reports a line whose address names no problem, which gives what the line holds, and nothing is asked of
+  LeetCode — an empty line while the space after `URL:` stands, for written `URL:` it is read as no `URL:` line still. The two link commands
+  read such a line as before — as no address, falling back on the problem fetched last (BACKLOG P2-389).
 - **`LeetCode: New Problem File` no longer opens a second copy of a problem file that is open with unsaved edits when its folder is spelled
   another way**: a file that held the problem already and was open in VS Code with unsaved edits was opened a second time — clean, in front
   of the one with the edits — when the command's path spelled its folder through a symbolic link to it or in another letter case on a disk

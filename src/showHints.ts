@@ -1,16 +1,18 @@
 // The command "LeetCode: Show Hints": what it does (`showHints`, BACKLOG P1-10g) and its registration (BACKLOG P1-10h). The problem is
 // found as the two commands of a link find it (src/problemLink.ts; BACKLOG P2-67, and P2-290 for this command): the slug in the `URL:` line
-// of the active editor's comments — a Python docstring or the comments of another language, `problemUrl` —, the
-// problem the file holds, and when the file gives no address, the slug of the problem the crawler last resolved with
-// (`lastFetchedProblem()`). An address of the file's that names no problem — an explore card's page, pasted into the line by hand — is
-// reported, and the remembered problem is not asked for in its place (BACKLOG P2-381; the examples commands refuse such a file since
-// P2-110). Its hints are asked for in a request of their own (`fetchHints`), under a progress indicator, and a
+// of the active editor's comments — a Python docstring or the comments of another language, `urlLine` (src/text/python.ts), which reads
+// the line as the link commands read the address on it, `problemUrl` —, the problem the file holds, and when the file has no `URL:` line,
+// the slug of the problem the crawler last resolved with (`lastFetchedProblem()`). A `URL:` line of the file's that names no problem — an
+// address that is no problem's page, an explore card's, pasted into the line by hand; or a text that is no address, `URL: see the contest
+// page` — is reported, and the remembered problem is not asked for in its place (BACKLOG P2-381, P2-389; the examples commands refuse such
+// a file since P2-110). To the two link commands a line that holds no address is as no line, as before: they fall back on the problem
+// fetched last. Its hints are asked for in a request of their own (`fetchHints`), under a progress indicator, and a
 // QuickPick reveals them one at a time. The editor, the list, the progress and the messages can be replaced through `deps`, as the
 // other commands' can, so that a test reads what would have been shown.
 import * as vscode from 'vscode';
 import type { LeetCodeCrawler } from './leetcodeCrawler';
 import { HintRow, hintList, problemSlug } from './text/hints';
-import { problemUrl } from './text/python';
+import { UrlLine, urlLine } from './text/python';
 
 /** What the function needs of the crawler: the hints of a problem, and the problem `fetchProblem` last resolved with. */
 export type HintsCrawler = Pick<LeetCodeCrawler, 'fetchHints' | 'lastFetchedProblem'>;
@@ -65,35 +67,37 @@ export interface ShowHintsDeps {
 const noProblemMessage = 'No problem found to show hints for. No open file starts with the comments of a problem with its URL line, and no problem was fetched since the extension was loaded. Fetch a problem, or open such a file.';
 
 /**
- * Shown when the `URL:` line of the active file's comments holds an address that names no problem of LeetCode's — an explore card's
- * page, `https://leetcode.com/explore/…`, pasted into the line by hand; `https://leetcode.com/problems/`, with nothing after its
- * `problems/` (BACKLOG P2-381, a human's decision, as P2-110's for the examples commands). The problem fetched last is not asked for
- * in its place: the line is what the file says of its problem, and it names another page.
+ * Shown when the `URL:` line of the active file's comments names no problem of LeetCode's: it holds an address that is no problem's page
+ * — an explore card's, `https://leetcode.com/explore/…`, pasted into the line by hand; `https://leetcode.com/problems/`, with nothing
+ * after its `problems/` (BACKLOG P2-381, a human's decision, as P2-110's for the examples commands) —, or it holds no address at all —
+ * `see the contest page` after `URL:`, or nothing (BACKLOG P2-389). The message gives what the line holds. The problem fetched last is
+ * not asked for in its place: the line is what the file says of its problem, and it names none.
  */
-const noProblemInLineMessage = (address: string): string =>
-  `No LeetCode problem is named by the URL line of the active file: ${address}. Show Hints asks LeetCode for the hints of the problem that line names, and for no other: the problem fetched last is not used in its place. Fetch the problem into the file again, or correct the line.`;
+const noProblemInLineMessage = (text: string): string =>
+  `No LeetCode problem is named by the URL line of the active file${text === '' ? '' : `: ${text}`}. Show Hints asks LeetCode for the hints of the problem that line names, and for no other: the problem fetched last is not used in its place. Fetch the problem into the file again, or correct the line.`;
 
 /** VS Code's own list, when the function is given no other. */
 const quickPickOfVSCode = (): HintList => vscode.window.createQuickPick();
 
 /**
- * The address on the `URL:` line of the active editor's comments — a Python docstring or another language's, `problemUrl` (BACKLOG
- * P2-67, P2-290) —, or `undefined` when the file gives none: no file is open, or its comments stand under imports or other code, or
- * `leetcode.showHeader` is off. A `URL:` line that holds no address gives none here too, as it gives none to the two link commands
- * (`headerUrl`, src/text/python.ts).
+ * The `URL:` line of the active editor's comments — a Python docstring or another language's, `urlLine` (BACKLOG P2-67, P2-290, P2-389):
+ * what the line holds and whether that is an address —, or `undefined` when the file has no such line: no file is open, or its comments
+ * stand under imports or other code, or `leetcode.showHeader` is off. A line that holds no address is a line here, where it is none to the
+ * two link commands, which read the address alone (`problemUrl`).
  */
-function lineAddress(editor: HintsEditor | undefined): string | undefined {
-  return editor === undefined ? undefined : problemUrl(editor.document.getText());
+function lineOf(editor: HintsEditor | undefined): UrlLine | undefined {
+  return editor === undefined ? undefined : urlLine(editor.document.getText());
 }
 
 /**
  * The slug of the problem whose hints are shown. The file comes first — it is the problem the user is looking at —: the slug its
- * `URL:` line names. Where the file gives no address at all, the slug of the problem the crawler last resolved with. Where the file
- * gives an address that names no problem, `undefined`: `showHints` reports the line, and the remembered problem is not asked for in
- * its place (BACKLOG P2-381). `undefined` too with no problem at all.
+ * `URL:` line names. Where the file has no `URL:` line, the slug of the problem the crawler last resolved with. Where its line names
+ * no problem — an address that is no problem's page, or a text that is no address —, `undefined`: `showHints` reports the line, and
+ * the remembered problem is not asked for in its place (BACKLOG P2-381, P2-389). `undefined` too with no problem at all.
  */
-function hintsSlug(crawler: HintsCrawler, address: string | undefined): string | undefined {
-  return problemSlug(address) ?? (address === undefined ? problemSlug(crawler.lastFetchedProblem()?.url) : undefined);
+function hintsSlug(crawler: HintsCrawler, line: UrlLine | undefined): string | undefined {
+  const named = line?.address === undefined ? undefined : problemSlug(line.address);
+  return named ?? (line === undefined ? problemSlug(crawler.lastFetchedProblem()?.url) : undefined);
 }
 
 /** A row of the list: the text of a hint, and — on the first row of a hint alone — which hint it is. `alwaysShow` keeps it listed whatever is typed. */
@@ -108,8 +112,9 @@ function causeOf(error: unknown): string {
 
 /**
  * What "LeetCode: Show Hints" does with `crawler`. The problem is the one at hand (`hintsSlug`); with none, that is reported and
- * LeetCode is asked for nothing — and so it is for a `URL:` line of the active file whose address names no problem (BACKLOG P2-381),
- * the problem fetched last not asked for in its place. Its hints are asked for under a progress indicator; a failed request is reported as `Error: …`,
+ * LeetCode is asked for nothing — and so it is for a `URL:` line of the active file that names no problem, by an address that is no
+ * problem's page (BACKLOG P2-381) as by a text that is no address (BACKLOG P2-389), the problem fetched last not asked for in its place.
+ * Its hints are asked for under a progress indicator; a failed request is reported as `Error: …`,
  * and a problem LeetCode lists no hints for by a message. Else a QuickPick reveals the hints one at a time: the first when
  * the hints arrive and the next on Enter, the newest on top and with its rows together (each is revealed with the text typed
  * into the list cleared, for while text stands VS Code may list the rows in another order; BACKLOG P2-81); Enter on the
@@ -120,11 +125,11 @@ function causeOf(error: unknown): string {
 export async function showHints(crawler: HintsCrawler, deps: ShowHintsDeps = {}): Promise<number> {
   const showErrorMessage = deps.showErrorMessage ?? ((message: string) => vscode.window.showErrorMessage(message));
   const activeEditor = deps.activeEditor ?? (() => vscode.window.activeTextEditor);
-  // The address is kept: a line that names no problem is reported by it, where no address at all is the case of `noProblemMessage`
-  const address = lineAddress(activeEditor());
-  const slug = hintsSlug(crawler, address);
+  // The line is kept: one that names no problem is reported by what it holds, where no `URL:` line at all is the case of `noProblemMessage`
+  const line = lineOf(activeEditor());
+  const slug = hintsSlug(crawler, line);
   if (slug === undefined) {
-    showErrorMessage(address === undefined ? noProblemMessage : noProblemInLineMessage(address));
+    showErrorMessage(line === undefined ? noProblemMessage : noProblemInLineMessage(line.text));
     return 0;
   }
 
