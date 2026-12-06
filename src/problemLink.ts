@@ -5,6 +5,7 @@
 // and the messages can be replaced through `deps`, as the other commands' can, so that a test reads what would have
 // been opened, written and shown.
 import * as vscode from 'vscode';
+import { editorOfAFile } from './fetchAndInsert';
 import type { LeetCodeCrawler } from './leetcodeCrawler';
 import { problemUrl } from './text/python';
 
@@ -19,7 +20,7 @@ export type LinkEditor = { document: Pick<vscode.TextDocument, 'getText'> };
  * `vscode.env.openExternal`; `vscode.env.clipboard.writeText`; the two notifications.
  */
 export interface ProblemLinkDeps {
-  /** Default: `vscode.window.activeTextEditor` — `undefined` when no file is open. */
+  /** Default: `vscode.window.activeTextEditor` — `undefined` when no file is open, and when it is the terminal's accessible buffer (BACKLOG P2-58). */
   activeEditor?(): LinkEditor | undefined;
   /** Default: `vscode.env.openExternal`. It resolves false when the link was not opened, and rejects when the opening failed. */
   openExternal?(target: vscode.Uri): Thenable<boolean>;
@@ -54,7 +55,8 @@ function problemLink(crawler: LinkCrawler, editor: LinkEditor | undefined): stri
  */
 export async function openProblemInBrowser(crawler: LinkCrawler, deps: ProblemLinkDeps = {}): Promise<void> {
   const showErrorMessage = deps.showErrorMessage ?? ((message: string) => vscode.window.showErrorMessage(message));
-  const activeEditor = deps.activeEditor ?? (() => vscode.window.activeTextEditor);
+  // The terminal's accessible buffer is no file of the user's: read as no editor, the problem fetched last at hand (BACKLOG P2-58)
+  const activeEditor = deps.activeEditor ?? (() => editorOfAFile(vscode.window.activeTextEditor));
   const url = problemLink(crawler, activeEditor());
   if (url === undefined) {
     showErrorMessage(noLinkMessage);
@@ -79,7 +81,8 @@ export async function openProblemInBrowser(crawler: LinkCrawler, deps: ProblemLi
  */
 export async function copyProblemLink(crawler: LinkCrawler, deps: ProblemLinkDeps = {}): Promise<void> {
   const showErrorMessage = deps.showErrorMessage ?? ((message: string) => vscode.window.showErrorMessage(message));
-  const activeEditor = deps.activeEditor ?? (() => vscode.window.activeTextEditor);
+  // The terminal's accessible buffer is no file of the user's: read as no editor, the problem fetched last at hand (BACKLOG P2-58)
+  const activeEditor = deps.activeEditor ?? (() => editorOfAFile(vscode.window.activeTextEditor));
   const url = problemLink(crawler, activeEditor());
   if (url === undefined) {
     showErrorMessage(noLinkMessage);

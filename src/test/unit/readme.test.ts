@@ -252,6 +252,8 @@ const NAMED_BY_HAND: Record<string, string> = {
   'noEditorMessage': 'No active editor found',
   // `outputPanelMessage` (`src/fetchAndInsert.ts`, shown by the two commands as well; BACKLOG P2-42) — the same
   'outputPanelMessage': 'The Output panel cannot hold the problem',
+  // `terminalBufferMessage` (`src/fetchAndInsert.ts`, shown by the two commands as well; BACKLOG P2-58) — the same
+  'terminalBufferMessage': "The terminal's accessible buffer cannot hold the problem",
   'unsupportedLanguageMessage(choice.unsupported)': '"leetcode.language" is set to',
   'folderInTheWayMessage(file)': "A folder is where the problem's file should go",
   // `src/showHints.ts`: the address of the file's URL line is put into its message by a call

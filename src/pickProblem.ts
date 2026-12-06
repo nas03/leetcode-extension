@@ -6,7 +6,7 @@
 // crawler that never reaches LeetCode.
 import * as vscode from 'vscode';
 import { FAVOURITES_STORE_KEY, Favourite, favouritesAsListed, favouritesFirst, favouritesOf, FavouritesStore, isStarred, toggledFavourites } from './favourites';
-import { fetchAndInsert, FetchAndInsertDeps, isOutputChannel, noEditorMessage, outputPanelMessage, ProblemSelection } from './fetchAndInsert';
+import { fetchAndInsert, FetchAndInsertDeps, isOutputChannel, isTerminalBuffer, noEditorMessage, outputPanelMessage, terminalBufferMessage, ProblemSelection } from './fetchAndInsert';
 import { languageSetting } from './languageSetting';
 import { pickedProblem } from './pickedProblem';
 import { parseSearchQuery } from './search/query';
@@ -244,6 +244,11 @@ export async function pickAndFetchProblem(crawler: PickCrawler, deps: PickProble
   // The Output panel focused: VS Code's active editor is then the channel's, which cannot hold the problem (BACKLOG P2-42)
   if (isOutputChannel(editor.document)) {
     showErrorMessage(outputPanelMessage);
+    return;
+  }
+  // The terminal's accessible buffer focused: VS Code's active editor is then that buffer, which is no file of the user's (BACKLOG P2-58)
+  if (isTerminalBuffer(editor.document)) {
+    showErrorMessage(terminalBufferMessage);
     return;
   }
 

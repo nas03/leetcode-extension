@@ -671,8 +671,10 @@ written before that day — is this list.
   U+F600, of one unit —, so a spec that means such a character holds another [executed 2026-11-30, `src/test/unit/text/hints.test.ts`].
 - A terminal's accessible buffer, once focused, is the active editor, and stays so [executed 2026-12-03, VS Code 1.149.0]:
   `workbench.action.terminal.focusAccessibleBuffer` makes `vscode.window.activeTextEditor` a document of the scheme `accessible-view`, in the
-  language `terminal`, holding what the terminal printed, a blank line left out — the two link commands act on the buffer's link and Show Hints
-  asks for its problem (the defect of BACKLOG P2-58, pinned in `src/test/suite/terminalBuffer.test.ts`, P2-70b). It is still the active editor
+  language `terminal`, holding what the terminal printed, a blank line left out — up to BACKLOG P2-58 the two link commands acted on the buffer's
+  link, Show Hints asked for its problem and the daily command asked LeetCode from it (pinned by P2-70b); since, the insert
+  commands refuse it (`isTerminalBuffer`) and the other three read it as no editor (`editorOfAFile`, `src/fetchAndInsert.ts`;
+  `src/test/suite/terminalBuffer.test.ts`). It is still the active editor
   after its terminal is disposed, after `workbench.action.closeAllEditors` and with the secondary side bar closed, and it was the active editor
   again in the specs after those that had focused it, in four runs of the suite in seven — 25 failing in one. So the specs that focus it are in
   the file `index.ts` lists last (a unit spec holds the listing, and that nothing is listed below it), and nothing runs after them. On 1.74.0
