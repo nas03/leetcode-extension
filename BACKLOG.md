@@ -4422,7 +4422,7 @@ mutant, and the header's Not read names the rest.
 **Done:** this commit — closed unbuilt, a known limit (human, 2026-12-07 — the user's words: "Close them", under the feature freeze for release
 1.1, "focus on completing the project"): what the **Why:** above describes stands as it is, recorded here; nothing was changed for it.
 
-### [ ] INFRA-227 · README's shortcut section and CLAUDE.md's probe row say the palette, edit mode and the Problems view were not run on Windows `S`
+### [x] INFRA-227 · README's shortcut section and CLAUDE.md's probe row say the palette, edit mode and the Problems view were not run on Windows `S`
 **Why:** From the review of INFRA-166 (2026-12-05). README's section says "Edit mode, the palette and the Problems view were measured on macOS
 and, in CI, on Linux; on Windows not yet", and a line on "On Windows it was measured in every place and state but edit mode, the
 palette and the Problems view"; CLAUDE.md's row of the keybinding probe says of its four places "Run on Linux in CI in both passes in run
@@ -4435,6 +4435,10 @@ green; no code changes.
 **Notes:** filed by lane tooling beside INFRA-224 to 226, its lane having no inbox heading — for the integrator to route. [read from the
 record, not from the log] Which PASS lines are those states's was not read: before the places change, a human or the integrator reads the
 run's log for them, and should a state have been skipped there the places stand and this says so.
+**Done:** this commit — README's "Keyboard Shortcut" and CLAUDE.md's probe row say edit mode, the palette and the Problems view were pressed
+on Windows with 1.149.0 and passed (run 47255356477, again in 47691351309); README's other Windows lines say 1.148.0 and 1.149.0, its
+"but edit mode, the palette and the Problems view" kept as 1.148.0's. Not from the log, which no session read: from the records — `all checks
+passed`, 137 PASS, Linux's whole count, and a state not got to is no pass. The CI row's 1.148.0 record is left as it is. No code (2026-12-07)
 
 ### [x] P2-428 · P2-377's skip takes a key that reaches no file after one arrived for the window's: on 1.74.0 no mutant of the focus in a diff's command turns a spec red `S`
 **Why:** From the review of P2-197b, by reading. The specs of the focus (P2-180's, P2-185's and the two of P2-197b, `src/test/suite/fetchAndInsert.test.ts`)
@@ -9911,7 +9915,7 @@ as captured, so a capture of another Pandas problem is red until the row says so
 the features row back to "Python3 starter" alone; the row's pointer cut; one title cut from the row. `npm run check` 4259 unit tests;
 `npx vsce ls` the six files. Filed: P2-467 (2026-12-07)
 
-### [ ] P2-467 · README's in-page links to headings that begin with an emoji `S`
+### [x] P2-467 · README's in-page links to headings that begin with an emoji `S`
 **Why:** Found by the review of P2-421. README's top navigation links `#features`, `#usage`, `#demo` and `#development`, while the headings
 begin with an emoji (`## 📸 Demo`), which GitHub's slug keeps as a leading hyphen (`#-demo`, the link P2-421's Settings row uses) [read,
 not run: GitHub's slugging as remembered; the Marketplace's not read]. No spec reads an in-page link against the headings, so either form
@@ -9921,6 +9925,11 @@ and a spec of `readme.test.ts` holds each `(#…)` link of README to a heading b
 **Decision (human, 2026-12-07 — the user asked the integrator to decide for them):** keep the emoji in the headings and write each in-page link in
 GitHub's form (`#-demo`): README is read on GitHub first. The spec of `readme.test.ts` holds each `(#…)` link to a heading by that rule. Where the
 Marketplace lands is left a known limit, for a human to read after the next release, not a blocker of this item.
+**Done:** this commit — README's four top links are `#-features`, `#-usage`, `#-demo`, `#%EF%B8%8F-development` (`🛠️` ends in U+FE0F, a
+mark the slug keeps); a describe of `readme.test.ts` holds every `(#…)` and `href="#…"` link, decoded, to a heading's slug — lowercased,
+all but letters, marks, digits, connectors, spaces and hyphens dropped, spaces to hyphens, a repeat numbered, fenced lines skipped —, red on
+the four before, and on `](#demo)` put back in Settings. Known limits: the rule is GitHub's slugger as remembered, not run on GitHub; the
+Marketplace not read (2026-12-07)
 
 ### [x] P2-75 · The README shows no file in a language other than Python3 `S`
 **Why:** Filed by P1-1d. Since it, `Fetch LeetCode Problem` writes a problem in the comments of another language, and the README says so in words
@@ -10432,7 +10441,7 @@ word: the four of INFRA-117, `aboutAMinute`, and `downloadDeadline` of INFRA-40.
 **Done:** this commit — closed unbuilt, a known limit (human, 2026-12-07 — the user's words: "Close them", under the feature freeze for release
 1.1, "focus on completing the project"): what the **Why:** above describes stands as it is, recorded here; nothing was changed for it.
 
-### [ ] INFRA-186 · README's "Debug Examples" says nothing of what it writes to disk: its kept folder, and nothing beside the solution `S`
+### [x] INFRA-186 · README's "Debug Examples" says nothing of what it writes to disk: its kept folder, and nothing beside the solution `S`
 **Why:** The review of INFRA-74. README's "Run Examples" says: "A script of the extension is written to a folder of its own in the system's temporary
 folder and removed after: nothing is written into your project — the runner has Python write no bytecode, so no `__pycache__` folder is left beside
 your solution." Its "Debug Examples" says of neither: it says the command runs "the same script", and that nothing goes into `.vscode/launch.json`.
@@ -10442,6 +10451,11 @@ The script's folder, `<tmp>/leetcode-debug-*`, stays until the next run of the c
 human ratifies: the second as the same script's doing, with what is not measured said or left out; or a human says the second waits for a real
 debugpy session, and the first alone is written. A README sentence changed is checked by `src/test/unit/readme.test.ts` as far as it reads it.
 **Notes:** Found by the review of INFRA-74, out of its Done when ("the two places"). No product code.
+**Done:** this commit — README's "Debug Examples" bullet "On disk": the script in a folder of its own in the temporary folder
+(`leetcode-debug-…`), kept for *Restart*, removed at the next run, when the extension stops or at once when the debugger does not start
+(`removeDebugFolder`, `removeDebugFolderNow`, the `finally` of `debugExamples`); no `__pycache__` beside the solution, as Run Examples'
+script, measured under a plain `python3`, what the Python Debugger writes said not looked at. A spec of `readme.test.ts` holds the
+bullet to the folder's prefix, the two removals and `sys.dont_write_bytecode` in the source; red with the bytecode clause cut (2026-12-07)
 
 ### [x] INFRA-178 · The catch-all runs the function the `it` of a reader was given, not the spec the runner holds: a reader's spec marked `.skip` or `.todo` passes as one a title leaves out `S`
 **Why:** The review of INFRA-115. vitest 5.1.2 keeps the function of a spec in a WeakMap of the runner's own, and wraps it when it runs it
