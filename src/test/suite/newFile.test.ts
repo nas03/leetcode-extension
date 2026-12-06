@@ -725,15 +725,18 @@ suite('the setting leetcode.workspaceFolder', () => {
     setup(async () => {
         root = await mkdtemp(path.join(os.tmpdir(), 'leetcode-new-file-setting-'));
     });
-    // The setting is put back into the state the test found it in, whatever the test came to; the editors first, then
-    // the folder whose files they show
+    // The setting is put back into the state the test found it in, whatever the test came to. The editors are closed first, so that a
+    // failed check leaves none to the next suite, and the folder whose files they show is removed though the check fail (BACKLOG P2-405)
     teardown(async () => {
-        await vscode.workspace.getConfiguration('leetcode').update('workspaceFolder', undefined, vscode.ConfigurationTarget.Global);
-        // "Both put the setting back" is a claim of the item (BACKLOG P1-9e), so it is checked: the default again, read from an
-        // object obtained now (CLAUDE.md, Gotchas)
-        assert.strictEqual(vscode.workspace.getConfiguration('leetcode').get<unknown>('workspaceFolder'), '');
         await vscode.commands.executeCommand('workbench.action.closeAllEditors');
-        await removeFolder(root);
+        try {
+            await vscode.workspace.getConfiguration('leetcode').update('workspaceFolder', undefined, vscode.ConfigurationTarget.Global);
+            // "Both put the setting back" is a claim of the item (BACKLOG P1-9e), so it is checked: the default again, read from an
+            // object obtained now (CLAUDE.md, Gotchas)
+            assert.strictEqual(vscode.workspace.getConfiguration('leetcode').get<unknown>('workspaceFolder'), '');
+        } finally {
+            await removeFolder(root);
+        }
     });
 
     test('set to an absolute folder, that is where the command puts the file', async () => {

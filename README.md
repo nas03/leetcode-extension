@@ -577,6 +577,9 @@ if __name__ == "__main__":
     print(Solution().twoSum(nums=[3,2,4], target=6))
 ```
 
+The Two Sum blocks of this demo show a snapshot of the problem written for the tests, which states two examples — hence the two calls
+above; LeetCode's own page of Two Sum states three, so with `leetcode.makeRunnable` on a file fetched from LeetCode calls the method three times.
+
 Not built yet: a tree or a linked list is passed as LeetCode's list of values, so nothing makes nodes of it; the expected
 output is not written next to a call; and a problem whose examples state no `name = value` input — a design problem, such as
 `LRUCache` or `MedianFinder`, whose examples are lists of calls, or a database problem, such as Combine Two Tables or Second

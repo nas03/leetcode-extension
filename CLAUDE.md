@@ -515,18 +515,20 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   downloads VS Code (~372 MB) into `.vscode-test/`. A `suiteSetup` at the root of a spec file runs before the first test of the run,
   whichever file holds it [executed 2026-11-30, VS Code 1.148.0], and the profile's settings outlive a run: `pickProblem.test.ts`
   and `daily.test.ts` reset `leetcode.language` in one, as their specs read it from VS Code.
-  A suite's `teardown` in `extension.test.ts` that both closes the editors and checks a setting closes them first (P2-65): a failed check
+  A suite's `teardown` that both closes the editors and checks a setting closes them first (P2-65; in every spec file since P2-405): a failed check
   would else throw out of the teardown before the editors were closed, and the next suite finds the dirty untitled editor the one before
   typed into; and mocha runs a suite's hooks of one kind in the order they are registered and stops at the first that fails — `teardown` is
   `afterEach` there —, so a hook registered before the closing one throws first [executed 2026-12-03, macOS arm64, VS Code 1.149.0, a mocha
   10.8.2 of the suite's own through `runMocha`, with after-each hooks and with after-all ones: the next suite ran and read `y = 2\nx = 1\n`, and a
   failing hook kept the closing one from running; with the editors closed first, none; the floor suite green on 1.74.0].
-  `src/test/unit/suiteTeardown.test.ts` reads the file as TypeScript — that file alone: the suite of `leetcode.workspaceFolder` in
-  `newFile.test.ts` closes after its check still (BACKLOG P2-405) —: red where a statement ahead of the closing writes a setting
+  `src/test/unit/suiteTeardown.test.ts` reads every spec file of `src/test/suite` as TypeScript, at any depth (since P2-405, whose suite of
+  `leetcode.workspaceFolder` in `newFile.test.ts` closed after its check; it now closes first and removes its folder in a `finally`, which a
+  spec holds): red where a statement ahead of the closing writes a setting
   (`update('<key>', …)`) or checks one (`assert.…`), where the closing is made under a condition, a loop or a `try` (it reads as none), on any
-  such teardown of the file, and on a suite of its table — `leetcode.makeRunnable`, `leetcode.showHeader` — whose teardown stops closing,
-  writing or checking or that has a second hook writing or checking without closing; a suite that comes to have such a teardown is red until
-  it is added to the table. Not seen: a hook whose function is handed over by name, written elsewhere; whether a statement awaits its call;
+  such teardown of a file, and on a suite of its table — eight, by file and title; `defaultMessages.test.ts`'s checks VS Code's own functions
+  and writes no setting — whose teardown stops closing, writing or checking or that has a second hook writing or checking without closing; a
+  suite that comes to have such a teardown is red until it is added to the table. Two suites that close and write and check nothing — of
+  `leetcode.keepExamples` in `extension.test.ts` and the root of `acceptance.test.ts` — are not judged, by a human's decision (P2-405). Not seen: a hook whose function is handed over by name, written elsewhere; whether a statement awaits its call;
   a check that does not go through `assert`; a setting written with a key that is no string literal; a command run through an element
   access; a `return` or a `throw` ahead of the close (BACKLOG P2-406).
 - A listener a unit spec puts on `process` for `unhandledRejection` or `uncaughtException` comes off by name in the `finally` of a `try` and in an

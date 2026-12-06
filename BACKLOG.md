@@ -15868,7 +15868,7 @@ stand-in for one.
 **Blocked:** a human captures LeetCode's daily lookup byte for byte under `src/test/unit/responses/`, on a day whose challenge title does not give
 its slug (an apostrophe or a symbol). Unblocked when the capture is in `src/test/unit/responses/` and its record names it.
 
-### [ ] P2-409 · README's Two Sum is a written snapshot: two examples in code blocks, where LeetCode's page states three in inline code `S`
+### [x] P2-409 · README's Two Sum is a written snapshot: two examples in code blocks, where LeetCode's page states three in inline code `S`
 **Why:** Found by P2-62. The docstring and the runnable file of README's demo are built from `twoSumQuestion`
 (`src/test/unit/fixtures.ts`: a representative snapshot and no live capture, as its header says), and `src/test/unit/readme.test.ts` holds
 both blocks to it. LeetCode's description, as captured (`src/test/unit/responses/live-two-sum.json`), states three examples in
@@ -15883,8 +15883,13 @@ the snapshot is a change of many specs', and whether it is made is a human's cal
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** add the sentence now, as the item recommends: README says by
 its Two Sum blocks that they show a written snapshot and that LeetCode's page states three examples; `readme.test.ts` stays green and
 `twoSumQuestion` is unchanged.
+**Done:** this commit — one sentence under the runnable Two Sum block of README's Demo: the blocks show a snapshot written for the tests,
+which states two examples (the two calls), and LeetCode's own page states three, so a file fetched with `leetcode.makeRunnable` on calls
+the method three times; a CHANGELOG bullet under `## [Unreleased]`, Changed. `twoSumQuestion` untouched; no reader of `readme.test.ts`
+reads the sentence — no unit it knows. Facts read: `capturedInputs.test.ts` (three inputs of `live-two-sum.json`, three calls), the
+fixture's two examples. Gate: `npm run check` exit 0, 4271 tests. Review: approve; its two wording points taken (2026-12-07).
 
-### [ ] P2-405 · `newFile.test.ts`: the teardown of the suite of `leetcode.workspaceFolder` closes the editors only after it checks the setting `S`
+### [x] P2-405 · `newFile.test.ts`: the teardown of the suite of `leetcode.workspaceFolder` closes the editors only after it checks the setting `S`
 **Why:** Found by the review of P2-65. In `src/test/suite/newFile.test.ts` the suite `the setting leetcode.workspaceFolder` (about line 668) has a
 `teardown` that writes the setting back, asserts the default, then runs `workbench.action.closeAllEditors` and `rm(root)`: the order P2-65 took
 out of `extension.test.ts`, whose spec reads that file alone. A failed check would throw out of the teardown before the editors and the folder
@@ -15903,6 +15908,22 @@ By the second review of P2-65 [read]: hooks that close, write and check already 
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** that teardown closes the editors first, then writes and
 checks the setting, `rm(root)` in a `finally`; `suiteTeardown.test.ts` reads every spec file under `src/test/suite`, this suite in its table;
 `judged()` is not widened to the two suites that close without checking.
+**Done:** this commit — the teardown of `the setting leetcode.workspaceFolder` closes the editors first, then writes and checks the setting in a
+`try` whose `finally` removes the folder. `suiteTeardown.test.ts` reads every `*.test.ts` under `src/test/suite` (recursive `readdirSync`, a
+spec that the two files are among those read); its table is keyed by file and title, eight rows: `daily.test.ts`, `defaultMessages.test.ts`,
+`extension.test.ts` (two), `fetchAndInsert.test.ts`, `newFile.test.ts` (two), `pickProblem.test.ts` — `problemLink.test.ts`'s hook, which the
+Notes named, is not judged: it checks nothing. Widened, the reading found a second fault, `defaultMessages.test.ts`'s teardown, which checked
+VS Code's own functions back through `assert` before it closed: it closes first now, and its `removeFolder` is in a `finally` too (the
+review's should-fix); its row writes no setting (`WRITES_NONE`). A new reading, `removals()`, holds the two suites' `removeFolder` to a
+`finally`, with five probe rows. `judged()` unchanged. Mutants: `HEAD`'s `newFile.test.ts` — the order spec and the `finally` spec red;
+`HEAD`'s `defaultMessages.test.ts` — the order spec red. Gate: `npm run check` exit 0; `npm run test:ext` exit 0, 379 passing then 1, VS
+Code 1.149.0. Follow-up: P2-468 (2026-12-06).
+
+### [ ] P2-468 · `newFile.test.ts`: the suite `LeetCode: New Problem File` removes its folder after two checks, in no `finally` `S`
+**Why:** Found by the review of P2-405. Its teardown closes the editors first, then writes two settings back, checks both, and calls
+`removeFolder(root)` last: a failed check leaves the folder of `mkdtemp` in `os.tmpdir()` — the leak P2-405 closed in the suite above it.
+**Done when:** that teardown removes its folder in a `finally`; its row is added to `REMOVES_IN_FINALLY` of `src/test/unit/suiteTeardown.test.ts`;
+whether every judged teardown that removes a folder does so in a `finally` — the table widened to all — is a human's call.
 
 ### [ ] P2-406 · `suiteTeardown.test.ts`: a close under a condition is read too loosely both ways — a `finally` as none, a `return` ahead as made `S`
 **Why:** Found by the second review of P2-65. Its `isConditional` marks all under a `try` — its `finally` included —, an `if`, a `while`, a
