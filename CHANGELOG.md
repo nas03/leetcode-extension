@@ -5,6 +5,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ## [Unreleased]
 
 ### Fixed
+- **A problem fetched at the top of a file no longer pushes its shebang or encoding declaration down**: with `leetcode.insertPosition`
+  at `top`, the problem went above the first line, so a file that started with `#!/usr/bin/env python3` no longer ran as a script and a
+  `# -*- coding: … -*-` line left the first two lines, where alone Python honours it. The problem now goes below them, and its docstring is
+  still the module's first statement (BACKLOG P2-15).
 - **`LeetCode: New Problem File` no longer opens a second copy of a problem file that is open with unsaved edits when its folder is spelled
   another way**: a file that held the problem already and was open in VS Code with unsaved edits was opened a second time — clean, in front
   of the one with the edits — when the command's path spelled its folder through a symbolic link to it or in another letter case on a disk

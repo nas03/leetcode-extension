@@ -11,7 +11,7 @@ import * as vscode from 'vscode';
 import { FetchAndInsertDeps, fetchAndInsert, outputPanelMessage, ProblemSelection } from '../../fetchAndInsert';
 import { LeetCodeError } from '../../leetcodeApi';
 import { LeetCodeProblem } from '../../leetcodeCrawler';
-import { formatProblemContent } from '../../text/python';
+import { docstringUrl, formatProblemContent } from '../../text/python';
 import { asVSCodeWritesIt, inLineEndingsOf, removeFolder } from './everyOS';
 import { withOutputChannel } from './outputPanel';
 import { openUntitled } from './untitled';
@@ -1096,6 +1096,47 @@ suite('the setting leetcode.insertPosition, as fetchAndInsert reads it', () => {
             assert.strictEqual(editor.selections.length, 1);
         });
     }
+
+    // BACKLOG P2-15. At `top` the problem goes below a shebang and an encoding declaration the file starts with — a kernel reads a shebang on
+    // the first line alone, Python an encoding declaration on the first two alone (`insertion`, src/insertPosition.ts) —, and the docstring is
+    // the module's first statement still: Python lets comments stand above it, and the extension reads its header there (`docstringUrl`)
+    const SHEBANG = '#!/usr/bin/env python3';
+    const CODING = '# -*- coding: utf-8 -*-';
+    for (const [caseName, content, kept] of [
+        ['a shebang the file starts with', `${SHEBANG}\nx = 1\n`, [SHEBANG]],
+        ['an encoding declaration the file starts with', `${CODING}\nx = 1\n`, [CODING]],
+        ['a shebang and an encoding declaration the file starts with', `${SHEBANG}\n${CODING}\nx = 1\n`, [SHEBANG, CODING]],
+        ['a shebang and an encoding declaration a file with CRLF line endings starts with', `${SHEBANG}\r\n${CODING}\r\nx = 1\r\n`, [SHEBANG, CODING]],
+    ] as const) {
+        test(`at top, the problem goes below ${caseName}, and the docstring is its first statement`, async () => {
+            const { document, editor } = await openDocument(content);
+            assert.strictEqual(document.getText(), content);
+            editor.selection = new vscode.Selection(new vscode.Position(0, 0), new vscode.Position(0, 0));
+            const shown = nothingShown();
+
+            await fetchAndInsert(editor, selection, { ...fakeDeps(shown), insertPositionSetting: () => 'top' });
+
+            assert.deepStrictEqual(document.getText().split(/\r?\n/), [...kept, ...problemLines, 'x = 1', '']);
+            assert.strictEqual(problemLines[0], 'r"""', 'the problem opens with its docstring');
+            assert.strictEqual(docstringUrl(document.getText()), problem.url);
+            assert.deepStrictEqual(shown.errors, []);
+            assert.deepStrictEqual(shown.information, ['Successfully fetched problem: Binary Tree Inorder Traversal (Easy)']);
+            const after = kept.length + problemLines.length;
+            assert.deepStrictEqual([editor.selection.active.line, editor.selection.active.character], [after, 0]);
+        });
+    }
+
+    // A file that is a shebang alone, with no line break after it: the problem starts on a line of its own under it
+    test('at top, in a file that is a shebang alone with no line break, the problem goes on a new line under it', async () => {
+        const { document, editor } = await openDocument(SHEBANG);
+        const shown = nothingShown();
+
+        await fetchAndInsert(editor, selection, { ...fakeDeps(shown), insertPositionSetting: () => 'top' });
+
+        assert.deepStrictEqual(document.getText().split(/\r?\n/), [SHEBANG, ...problemLines, '']);
+        assert.strictEqual(docstringUrl(document.getText()), problem.url);
+        assert.deepStrictEqual(shown.errors, []);
+    });
 
     // The cursor is one end of a selection — the one typing goes on from —, and the text selected is the user's: it stays
     test('with text selected, the end the cursor is at decides, and nothing selected is removed', async () => {

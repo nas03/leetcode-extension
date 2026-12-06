@@ -72,7 +72,8 @@ src/favourites.ts        the problems starred in the list (P1-6), kept in the ac
                         P2-122, P2-55) (pure: no `vscode` import — the store is the list's, `src/pickProblem.ts`)
 src/insertPosition.ts    insertPosition(setting): the position the setting `leetcode.insertPosition` names — `top` (the default) or `cursor`;
                         documentLines(text): a document's text as VS Code counts its lines (CRLF, CR and LF end one);
-                        insertion(position, lines, cursor): where the text goes in a document of `lines` — above the first line, or by
+                        insertion(position, lines, cursor): where the text goes in a document of `lines` — above the first line (below a leading
+                        shebang and encoding declaration, `leadingLines`, P2-15), or by
                         the cursor in whole lines: above the cursor's line when the cursor is at its start, otherwise below that line, on
                         a new line when no line follows it (pure; P1-4a); given `replacing` — the lines of the description of the same
                         problem at the start of the document (`problemComments`, `src/text/python.ts`) —, the text takes their place

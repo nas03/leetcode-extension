@@ -9508,7 +9508,7 @@ descriptions, as P0-5a did, or reports BLOCKED. Whoever reads `handoff/` also co
 **Done:** this commit — closed unbuilt, a known limit (human, 2026-12-07 — the user's words: "Close them", under the feature freeze for release
 1.1, "focus on completing the project"): what the **Why:** above describes stands as it is, recorded here; nothing was changed for it.
 
-### [ ] P2-15 · Inserting at (0,0) buries a shebang or an encoding declaration `S`
+### [x] P2-15 · Inserting at (0,0) buries a shebang or an encoding declaration `S`
 **Why:** Review of P0-6, which changes the docstring, not where it goes. `fetchAndInsert` inserts at (0,0) (`src/fetchAndInsert.ts`, "Insert
 at the beginning of the file"), so in a file that starts with `#!…` the shebang stops being its first line (the file no longer runs as a script),
 and a `# -*- coding: … -*-` line leaves the first two lines, where alone Python honours it (a file that really is not UTF-8 then fails to run).
@@ -9520,6 +9520,15 @@ first statement; an extension test in `src/test/suite/fetchAndInsert.test.ts` co
 function of the setting, the document's lines and the cursor. The `top` case is one branch there, which has the lines at hand: the shebang and the
 encoding line are read in that branch, and its unit specs are `src/test/unit/insertPosition.test.ts`'s. The seam needs no change. That the docstring
 is still the module's first statement below them is what `docstringUrl` reads already (it skips comment lines to find the docstring).
+**Done:** this commit — at `top` the text goes below a shebang on the first line and an encoding declaration Python honours (the first
+line, or the second under a blank or comment line; PEP 263's expression): `leadingLines`, `src/insertPosition.ts`, read by `insertion`'s
+`top` branch; a document that is no more than them gets the text on a new line (`lineBreakBefore`). `commentsStart` (`src/text/python.ts`)
+reads past the same lines in every syntax, so a re-fetch still replaces comments put under a `#` line comment's or a block's declaration
+(a docstring's opener skipped comments already). Specs: `insertPosition.test.ts` (18 specs), `comments.test.ts` (every language), and
+five suite specs in `fetchAndInsert.test.ts` — shebang, declaration, both, both with CRLF, a shebang with no line break — that read the
+docstring's URL by `docstringUrl` and the cursor after it; all five red with the rule taken out (`0 * leadingLines`). README's
+Settings row, CHANGELOG, CLAUDE.md's Layout. Known limit: a title line of the extension's that itself matched the declaration's
+expression on line 1 or 2 would be read as one — no captured title holds `coding:` or `coding=`. Review: adversarial self-review (2026-12-07).
 
 ### [x] P2-16 · Characters a browser shows differently: `&#128;`–`&#159;`, spaces and marks, names without a semicolon `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** the proposal below, group by group: (1) follow a browser — the Windows-1252 character for `&#128;`–`&#159;`; (2) every space-like character (U+00A0, U+2000–U+200A) a plain space before the whitespace cleanup, and `&zwnj;`, `&zwj;`, `&lrm;`, `&rlm;` dropped as the zero-width space is; (3) U+2028 and U+2029 a line break, every other control character but tab dropped; (4) follow a browser for the legacy names without a semicolon. Unblocked.
