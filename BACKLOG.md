@@ -4464,7 +4464,7 @@ is recorded as a known limit in GOTCHAS.md, in the diff editor's bullet, where i
 the human's road. Not read, as the decision leaves it: why P2-180's spec is pending on the floor in a window without the desktop's focus.
 No extension run — no suite file changed. Gate: `npm run check` exit 0 (4257 tests in 63 files). (2026-12-06)
 
-### [ ] P2-430 · The cursor is on the line after a problem that went in, and the view does not follow it: out of sight in a long file `S`
+### [x] P2-430 · The cursor is on the line after a problem that went in, and the view does not follow it: out of sight in a long file `S`
 **Why:** Found while building P2-90. The seam sets the cursor on the line after the problem through `editor.selection`, and a cursor set through
 the API does not scroll the editor to it (GOTCHAS.md, its last bullet; [executed 2026-12-03, VS Code 1.149.0]). In a file long enough that
 the view is away from the problem the cursor now stands out of sight, where before P2-90 it stayed in view on its line; the first keystroke goes
@@ -4477,6 +4477,14 @@ top —, and where something is: the seam reveals it on the editor that took the
 insert with the view scrolled away beforehand, README's paragraph on `leetcode.insertPosition` says so, and P2-90's record names the change.
 **Decision (human, 2026-12-07 — the user asked the integrator to decide for them):** `revealRange` of the line after the problem, as little as VS
 Code scrolls (`TextEditorRevealType.Default`): the cursor comes into sight and a view that already shows it does not move. A fix for release 1.1.
+**Done:** this commit — `fetchAndInsert` (`src/fetchAndInsert.ts`) reveals the line after the problem on the editor that took it,
+`revealRange(…, TextEditorRevealType.Default)`, right after it sets the cursor; a replaced description, which moves no cursor, reveals
+nothing. Suite (`fetchAndInsert.test.ts`): a view scrolled to the end of 400 lines (394 to 412 in the run) shows the line after the problem
+once it is in — red before the change —, and a view at the start does not move — red under `AtTop`. Unit, `vscode` mocked: the line and
+`Default` asked of the editor that took the problem, nothing of the one the command read when the file was shown again, of a replaced
+description or of an edit refused twice — three red before the change. README's paragraph of `leetcode.insertPosition`, CHANGELOG,
+CLAUDE.md's Layout, P2-90's record. Known limit: measured on 1.149.0, macOS arm64, in a window without the desktop's focus; the floor
+by its run alone. Review: adversarial self-review (2026-12-07).
 
 ### [x] P2-427 · A diff in front of the file's own group, its side the active editor, of no column: the file shown again takes no focus `S`
 **Why:** From the review of P2-191's record, by reading; not run. `editorShowing` (`src/fetchAndInsert.ts`) asks for the focus when VS Code's
@@ -7140,6 +7148,7 @@ to its end, 367 to 400, kept it with the cursor set to line 200, and kept it aft
 cursor to line 12]. In a long file whose view is away from the problem the cursor now stands out of sight, where before it stayed in view on its
 line; what is typed next goes to the problem all the same, and VS Code scrolls there on the first keystroke [read, not run]. Whether the seam
 reveals the line — as little as VS Code need scroll, or with the problem's first line at the top — is a human's call (P2-430, the inbox).
+**Built since (P2-430, 2026-12-07):** the seam reveals the line after the problem, as little as VS Code scrolls (`TextEditorRevealType.Default`).
 **Decision (the loop's, to be overturned):** the decision names the inserted problem and its Done when the insert: a replaced description moves
 no cursor. The user's solution is under a replaced description, and the cursor is where they write it; moved to the line after the new
 description, it would leave the solution for the top of the file at every fetch of the same problem. Ruled otherwise, the change is small: one

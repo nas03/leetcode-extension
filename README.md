@@ -474,7 +474,8 @@ a file that does not end with one. Nothing selected is removed, and of several c
 when LeetCode has answered, wherever it was moved to meanwhile. A value the setting does not offer — a typo, another case — is read
 as `top`, and nothing is reported. `LeetCode: New Problem File` writes a file of its own and does not read the setting.
 Once the problem is in, the cursor stands on the line after it, at its start — one cursor, wherever it was before —, ready to write
-under the problem. When the description of the same problem is replaced instead, the extension moves no cursor: VS Code puts it.
+under the problem. Where that line is out of sight, the editor scrolls to it, as little as it must; a view that shows it already does
+not move. When the description of the same problem is replaced instead, the extension moves no cursor: VS Code puts it.
 
 ## 📸 Demo
 

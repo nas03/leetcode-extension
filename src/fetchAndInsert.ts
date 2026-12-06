@@ -237,7 +237,8 @@ async function editorShowing(editor: vscode.TextEditor): Promise<vscode.TextEdit
  * and the second would not, when nothing is written (BACKLOG P2-203). A failed fetch is reported as an error message,
  * and so is a document closed meanwhile and an edit refused twice or not tried again; nothing is inserted then. Once the problem is
  * in, the cursor stands on the line after it, at the line's start, wherever it was (BACKLOG P2-90, a human's decision; `lineAfter`,
- * src/insertPosition.ts); of a replaced description the cursor is left where VS Code puts it.
+ * src/insertPosition.ts), and the view follows it as little as VS Code scrolls (P2-430); of a replaced description the cursor is left
+ * where VS Code puts it.
  */
 export async function fetchAndInsert<TProblem>(
   editor: vscode.TextEditor | undefined,
@@ -340,6 +341,9 @@ export async function fetchAndInsert<TProblem>(
             if (replacement === undefined) {
                 const after = lineAfter(place, text);
                 target.selection = new vscode.Selection(after, 0, after, 0);
+                // A cursor set through the API scrolls nothing (GOTCHAS.md): the view follows it, as little as VS Code scrolls — a view that
+                // shows the line already does not move (BACKLOG P2-430, a human's decision)
+                target.revealRange(new vscode.Range(after, 0, after, 0), vscode.TextEditorRevealType.Default);
             }
         }
       }

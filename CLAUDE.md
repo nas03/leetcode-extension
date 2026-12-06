@@ -84,7 +84,7 @@ src/fetchAndInsert.ts   fetchAndInsert(editor, problem, deps): the UI seam — f
                         `leetcode.insertPosition` says (`insertion`; `insertPositionSetting` reads the setting and `deps.insertPositionSetting`
                         replaces the reader; it and the cursor are read once LeetCode has answered; P1-4a). Once a problem is in whole, the cursor
                         stands on the line after it, at its start, on the editor that took it — one cursor, wherever it was; of a replaced description
-                        no cursor is moved (P2-90, a human's decision; the view does not follow it: BACKLOG P2-430).
+                        no cursor is moved (P2-90, a human's decision); the view follows the cursor, as little as VS Code scrolls (`revealRange`, P2-430).
                         Where the rule says so, the lines of the description the extension wrote for that problem are replaced by the
                         new comments (`formatProblemComments`): the code under them stays, the starter is not written again, and the
                         message says so (P1-4b). Of a problem that came in another language than the one asked for (`askedLanguage` beside `language`, P2-301)

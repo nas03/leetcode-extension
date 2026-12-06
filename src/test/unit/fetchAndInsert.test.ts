@@ -72,6 +72,8 @@ vi.mock('vscode', () => {
         get start(): { line: number; character: number } { return { line: this.startLine, character: this.startCharacter }; }
         get end(): { line: number; character: number } { return { line: this.endLine, character: this.endCharacter }; }
     }
+    /** `vscode.TextEditorRevealType`, by VS Code's own values. */
+    const TextEditorRevealType = { Default: 0, InCenter: 1, InCenterIfOutsideViewport: 2, AtTop: 3 };
     const window = {
         get visibleTextEditors() {
             return state.visible;
@@ -142,7 +144,7 @@ vi.mock('vscode', () => {
             .map((document) => new FakeEditor(document));
         state.visible = [...state.visible.filter((visible) => visible.viewColumn !== viewColumn), ...sides];
     }
-    return { Position, Range, Selection: MockSelection, TabInputText, TabInputTextDiff, window, workspace, commands };
+    return { Position, Range, Selection: MockSelection, TabInputText, TabInputTextDiff, TextEditorRevealType, window, workspace, commands };
 });
 
 /** What the seam's step asked to have happen lands: as an edit's answer is made (`FakeEditor.edit`). */
@@ -249,6 +251,11 @@ class FakeEditor {
     /** Puts the cursor at line `line`, character `character`, as a spec sets a `Selection` on a real editor. */
     moveCursorTo(line: number, character: number): void {
         this.cursor = { active: { line, character } };
+    }
+    /** Each line the seam asked the view to show, and how (BACKLOG P2-430): a range's start line and the reveal type's value. */
+    readonly revealed: { line: number; type: number }[] = [];
+    revealRange(range: { start: { line: number } }, type: number): void {
+        this.revealed.push({ line: range.start.line, type });
     }
     /** How many times `edit` was asked. */
     edits = 0;
@@ -884,6 +891,8 @@ describe('fetchAndInsert, where the cursor is once the problem is in (vscode moc
 
         expect(editor.applied).toHaveLength(1);
         expect(editor.selection).toMatchObject(cursorAt(problemLines.length));
+        // BACKLOG P2-430: and the view is asked to show that line, as little as VS Code scrolls (`Default`, 0)
+        expect(editor.revealed).toEqual([{ line: problemLines.length, type: 0 }]);
         expect(shown.errors).toEqual([]);
     });
 
@@ -897,6 +906,7 @@ describe('fetchAndInsert, where the cursor is once the problem is in (vscode moc
 
         expect(editor.applied).toEqual([{ line: 2, character: 0, text: inserted }]);
         expect(editor.selection).toMatchObject(cursorAt(2 + problemLines.length));
+        expect(editor.revealed).toEqual([{ line: 2 + problemLines.length, type: 0 }]);
         expect(shown.errors).toEqual([]);
     });
 
@@ -928,8 +938,10 @@ describe('fetchAndInsert, where the cursor is once the problem is in (vscode moc
         expect(state.shown).toHaveLength(1);
         expect(state.shown[0].editor.applied).toHaveLength(1);
         expect(state.shown[0].editor.selection).toMatchObject(cursorAt(problemLines.length));
+        expect(state.shown[0].editor.revealed).toEqual([{ line: problemLines.length, type: 0 }]);
         expect(editor.applied).toEqual([]);
         expect(editor.selection).toBe(before);
+        expect(editor.revealed).toEqual([]);
         expect(shown.errors).toEqual([]);
     });
 
@@ -942,6 +954,7 @@ describe('fetchAndInsert, where the cursor is once the problem is in (vscode moc
 
         expect(editor.applied).toEqual([]);
         expect(editor.selection).toBe(before);
+        expect(editor.revealed).toEqual([]);
         expect(shown.errors).toEqual([]);
     });
 
@@ -955,6 +968,7 @@ describe('fetchAndInsert, where the cursor is once the problem is in (vscode moc
 
         expect(editor.applied).toEqual([]);
         expect(editor.selection).toBe(before);
+        expect(editor.revealed).toEqual([]);
         expect(shown.errors).toEqual(['Could not insert the problem: the file that was active when you ran the command did not take it. Open that file and run the command again.']);
     });
 });

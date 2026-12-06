@@ -1138,6 +1138,48 @@ suite('the setting leetcode.insertPosition, as fetchAndInsert reads it', () => {
         assert.deepStrictEqual(shown.errors, []);
     });
 
+    // BACKLOG P2-430 (a human's decision, 2026-12-07): the view follows the cursor to the line after the problem, as little as VS Code scrolls
+    // (`revealRange`, `TextEditorRevealType.Default`). A cursor set through the API scrolls nothing [executed 2026-12-03, VS Code 1.149.0: a view
+    // at the end of 400 lines stayed there after the fetch; GOTCHAS.md], so the cursor stood out of sight; a view that shows that line already
+    // does not move
+    const longFile = Array.from({ length: 400 }, (_, index) => `line ${index}`).join('\n') + '\n';
+    const shows = (editor: vscode.TextEditor, line: number) => editor.visibleRanges.some((range) => range.start.line <= line && line <= range.end.line);
+
+    test('at top, the view scrolled away to the end of a long file comes to the line after the problem', async () => {
+        const { document, editor } = await openDocument(longFile);
+        editor.selection = new vscode.Selection(399, 0, 399, 0);
+        editor.revealRange(new vscode.Range(399, 0, 399, 0), vscode.TextEditorRevealType.AtTop);
+        const after = problemLines.length;
+        // The premise: the view is at the end of the file, away from the line the cursor will stand on
+        await until(() => editor.visibleRanges.length > 0 && editor.visibleRanges[0].start.line > after + 50, 'the view at the end of the file');
+        const shown = nothingShown();
+
+        await fetchAndInsert(editor, selection, { ...fakeDeps(shown), insertPositionSetting: () => 'top' });
+
+        assert.deepStrictEqual(document.getText().split(/\r?\n/).slice(0, after + 1), [...problemLines, 'line 0']);
+        assert.deepStrictEqual([editor.selection.active.line, editor.selection.active.character], [after, 0]);
+        await until(() => shows(editor, after), `the line after the problem (${after}) in view — ${JSON.stringify(editor.visibleRanges.map((range) => [range.start.line, range.end.line]))}`);
+        assert.deepStrictEqual(shown.errors, []);
+    });
+
+    test('at top, a view that shows the line after the problem already does not move', async () => {
+        const { editor } = await openDocument(longFile);
+        editor.selection = new vscode.Selection(0, 0, 0, 0);
+        await until(() => editor.visibleRanges.length > 0 && editor.visibleRanges[0].start.line === 0, 'the view at the start of the file');
+        const after = problemLines.length;
+        // The premise: the view, which stays at the start, shows that line once the problem is in
+        assert.ok(editor.visibleRanges[0].end.line > after + 2, `a view of more than ${after + 2} lines: ${editor.visibleRanges[0].end.line}`);
+        const shown = nothingShown();
+
+        await fetchAndInsert(editor, selection, { ...fakeDeps(shown), insertPositionSetting: () => 'top' });
+
+        // The view has the time a scroll takes to show itself — it would be done by then —, and is where it was
+        await pause(500);
+        assert.strictEqual(editor.visibleRanges[0].start.line, 0);
+        assert.ok(shows(editor, after));
+        assert.deepStrictEqual(shown.errors, []);
+    });
+
     // The cursor is one end of a selection — the one typing goes on from —, and the text selected is the user's: it stays
     test('with text selected, the end the cursor is at decides, and nothing selected is removed', async () => {
         const { document, editor } = await openDocument('a\nb\nc\n');

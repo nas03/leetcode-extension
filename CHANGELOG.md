@@ -5,6 +5,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ## [Unreleased]
 
 ### Fixed
+- **The view follows the cursor to the line after a problem that went in**: the cursor is put on the line after the problem, and in a
+  long file whose view was away from there it stood out of sight. The editor now scrolls to that line, as little as it must; a view
+  that shows it already does not move (BACKLOG P2-430).
 - **A problem fetched at the top of a file no longer pushes its shebang or encoding declaration down**: with `leetcode.insertPosition`
   at `top`, the problem went above the first line, so a file that started with `#!/usr/bin/env python3` no longer ran as a script and a
   `# -*- coding: … -*-` line left the first two lines, where alone Python honours it. The problem now goes below them, and its docstring is
