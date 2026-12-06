@@ -15805,7 +15805,7 @@ stand-in for one.
 **Blocked:** a human captures LeetCode's daily lookup byte for byte under `src/test/unit/responses/`, on a day whose challenge title does not give
 its slug (an apostrophe or a symbol). Unblocked when the capture is in `src/test/unit/responses/` and its record names it.
 
-### [ ] P2-409 · README's Two Sum is a written snapshot: two examples in code blocks, where LeetCode's page states three in inline code `S`
+### [x] P2-409 · README's Two Sum is a written snapshot: two examples in code blocks, where LeetCode's page states three in inline code `S`
 **Why:** Found by P2-62. The docstring and the runnable file of README's demo are built from `twoSumQuestion`
 (`src/test/unit/fixtures.ts`: a representative snapshot and no live capture, as its header says), and `src/test/unit/readme.test.ts` holds
 both blocks to it. LeetCode's description, as captured (`src/test/unit/responses/live-two-sum.json`), states three examples in
@@ -15820,6 +15820,11 @@ the snapshot is a change of many specs', and whether it is made is a human's cal
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** add the sentence now, as the item recommends: README says by
 its Two Sum blocks that they show a written snapshot and that LeetCode's page states three examples; `readme.test.ts` stays green and
 `twoSumQuestion` is unchanged.
+**Done:** this commit — one sentence under the runnable Two Sum block of README's Demo: the blocks show a snapshot written for the tests,
+which states two examples (the two calls), and LeetCode's own page states three, so a file fetched with `leetcode.makeRunnable` on calls
+the method three times; a CHANGELOG bullet under `## [Unreleased]`, Changed. `twoSumQuestion` untouched; no reader of `readme.test.ts`
+reads the sentence — no unit it knows. Facts read: `capturedInputs.test.ts` (three inputs of `live-two-sum.json`, three calls), the
+fixture's two examples. Gate: `npm run check` exit 0, 4271 tests. Review: approve; its two wording points taken (2026-12-07).
 
 ### [x] P2-405 · `newFile.test.ts`: the teardown of the suite of `leetcode.workspaceFolder` closes the editors only after it checks the setting `S`
 **Why:** Found by the review of P2-65. In `src/test/suite/newFile.test.ts` the suite `the setting leetcode.workspaceFolder` (about line 668) has a

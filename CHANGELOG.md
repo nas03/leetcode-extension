@@ -131,6 +131,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Changed
 
+- **README's demo says its Two Sum is a written snapshot**: the docstring and the runnable file of the demo are built from a Two Sum
+  written for the tests, which states two examples, so the runnable file shows two calls. LeetCode's own page of Two Sum states three,
+  and the file the extension writes for it with `leetcode.makeRunnable` on calls the method three times; README now says so by those
+  blocks (BACKLOG P2-409).
 - **The cursor stands on the line after a problem that went in**: `LeetCode: Fetch Problem` and `LeetCode: Fetch Daily Problem` left it
   where it was — with `leetcode.insertPosition` set to `cursor`, on the line above the problem when the problem went below that line, and
   a selection was stretched across the problem. Once the problem is in, the cursor is on the line after it, at its start: one cursor,
