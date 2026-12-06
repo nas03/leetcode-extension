@@ -10055,6 +10055,30 @@ the file in two runs and not in one: hidden is no cause alone. The palette's err
 must-fix; its should-fix taken — the record above, the aria-label, a row without `data-index` last —; its follow-up filed as INFRA-223.
 CLAUDE.md's probe row unchanged: it names none of these messages. Windows is CI's to read: INFRA-223.
 
+### [ ] INFRA-235 · A spec file named twice is loaded once, by `require`'s cache — measured — where three texts say its suites register twice `S`
+**Why:** INFRA-199's measurement (2026-12-07, its record): one Mocha instance with the same file twice in its list ran the file's two specs once, and
+a second instance naming the file once ran nothing of it. `require` answers a second naming from its cache. So three texts say what does not
+happen: P2-44's Why ("mocha would register its suites twice" of a spec file importing another), INFRA-199's Why (the same of a second `addFile`),
+and CLAUDE.md's Layout line on helpers that are no spec files. Of an import nothing was run; read at INFRA-199's review and not confirmed: the
+imported file's suites are counted as the importing file's, for mocha's `tdd.js` sets `test.file` to the file being loaded, and the imported
+file's own as none — which INFRA-198's count would then report.
+**Done when:** the import measured once on mocha 10.8.2 — a spec file listed after another that imports it —, and the three texts say what is
+measured: an import's hazard as it is, a second naming as a no-op. Done records stay as written ("The loop"); a line under each says what was
+measured after, or a human says the records need none and CLAUDE.md alone changes.
+**Notes:** Filed by the lane infra for the integrator. The CLAUDE.md line is the durable fact, the two records history; GOTCHAS.md gets the
+measurement.
+
+### [ ] INFRA-234 · A second run of one instance on one path is listed as loaded: mocha 10.8.2 refuses a second run, and the run says so `S`
+**Why:** INFRA-199's review and its measurement (2026-12-07). `filesAddedIn` (`src/test/unit/suiteListing.test.ts`) lists the files of every
+run of an instance on a path, so `runMocha(mocha); mocha.addFile(…); return runMocha(mocha);` is green at the gate. mocha 10.8.2 refuses a
+second `run()` of an instance — `Mocha instance is already disposed, cannot start a new test run. Please create a new mocha instance. Be
+sure to set disable cleanReferencesAfterRun when you want to reuse the same mocha instance for multiple test runs.` [executed 2026-12-07, macOS
+arm64, Node v24.18.0, under vitest 5.1.2, a throwaway `it` of INFRA-199's session since removed] — so the extension run is red with that
+message, not silently wrong.
+**Done when:** decided: the reading refuses a second run of an instance on one path by its line, seen red on a text of the spec's own; or the
+header of `suiteListing.test.ts` names it as not held, with why — the run is red —, and this item is closed with that word.
+**Notes:** One set per path of the instances run, and a refusal in `runWith`. Filed by the lane infra.
+
 ### [x] INFRA-223 · Quick Open lists no file result for probe.md in 30 s: read the page CI's `windows` job and a hidden window give `S`
 **Why:** INFRA-222's record: every Windows run since INFRA-112 ended at `builtInsRegistered`'s `Quick Open did not list probe.md first`, and
 on macOS one run of four on 1.149.0 did too, its page `document.hasFocus() false, visibilityState hidden`, the input `probe.md`, the first
@@ -10333,7 +10357,7 @@ Mutants: `errorCause.test.ts`'s `suite` block made a function never called — `
 Not held, by the review: a spec file that registers its tests through a helper keeping the global `test` of another file's load would have them
 counted under that file; none does. A `.only` left in one file makes every other file silent, and the run names them all (the docstring says so).
 
-### [ ] INFRA-199 · The entry's reading cannot tell three listings from a loaded file, and names a spec file in a subfolder only as not named `S`
+### [x] INFRA-199 · The entry's reading cannot tell three listings from a loaded file, and names a spec file in a subfolder only as not named `S`
 **Why:** The review of INFRA-118, read and not run. `src/test/unit/suiteListing.test.ts` reads every call of `addFile` as a file named, whatever
 reaches the call: the same file named twice — mocha loads it twice, and its suites are registered twice (P2-44's case, by `addFile`) —; a call
 in a branch never taken, or after a `return`; a call on a second `Mocha` instance that is never run. The last two are one shape with the second
@@ -10347,6 +10371,50 @@ the entry's shape, widened, or its red says that spec files belong at the top of
 spec's header names them so, finally.
 **Notes:** Filed by the infra lane beside INFRA-198. One count per file is three lines of the spec; the branch and the instance ask for a reading
 of control, which INFRA-118's has none of.
+**Done (2026-12-07 — lane infra; the loop's decisions to ratify: the subfolder's road, the size):** this commit —
+`src/test/unit/suiteListing.test.ts`, no product source. `filesAddedIn` reads the entry for control. Every call of `addFile` in the text is
+read for its shape first, as before. The entry is then to hold one function `run()` with a body, the function VS Code calls, and that body is
+walked path by path: a name reads as an instance — the `new Mocha(…)` that made it —, as a literal's truth, or as nothing; an `if` whose
+condition is a literal, a name bound to one or a `!` of either takes one branch, and the other's calls are never reached; any other condition
+forks the path, both ways taken, 64 paths at most; the statements past a `return` or a `throw` in their block are never reached; a `let` or a
+`const` of a block gives its name the outer binding back after it, a `var` does not; a statement of another kind — a loop, `switch`, `try`, a
+nested function — is refused by its line, whatever it holds, and an empty one is nothing. A call is listed only where a path reaches it and a
+run after it on that path — `runMocha(<name>)`, `<name>.run(…)`, returned or not — takes the instance it was added to; each call not listed
+is refused by its line: never reached, and why, or reached with no run taking it. A file loaded twice on one path is refused by a count. The
+Done when's three, each seen red on an entry of the spec's own by the whole message: the count (one instance naming a file twice; two
+instances one path runs), a call in a branch never taken (a false literal, the else of a true one, a name bound to a literal), after a return
+and after a throw, on an instance no run takes (a second one; a run before the call and none after; a bare `addFile(…)`; a name rebound; a
+name a block declared over it); beside them a call in a loop, outside the body of `run()`, inside an expression, past a return on each
+branch; an entry with no or two functions `run()`; 128 paths; the second launch's branch, taken either way, as the control.
+**The subfolder:** the entry's shape is widened to the folder's depth — `path.resolve(__dirname, '<folder>', …, '<file>.js')` names a spec file in a
+folder of the folder as the disk lists it —, the first of the Done when's three roads: the loop's decision, for the folder is read at any depth and
+the other specs of the suite read it so.
+**Measured, and the Why's premise corrected:** mocha 10.8.2 does not register a file's suites twice when it is named twice; `require` answers the
+second naming from its cache [executed 2026-12-07, macOS arm64, Node v24.18.0, under vitest 5.1.2, by a throwaway `it` since removed: one instance
+with the same file twice in its list, `2 passing`; a second instance naming it once, `0 passing`, twice; a second `run()` of one instance thrown
+back, `Mocha instance is already disposed, cannot start a new test run…`]. So the count's message says the second naming loads nothing; this item's
+Why, P2-44's and CLAUDE.md's Layout line say otherwise (INFRA-235), and the second run is INFRA-234. [executed, before one fix] The reading read
+the block row's call as loaded: the kind of a declaration is its list's flag, not the declaration's.
+[executed 2026-12-07, macOS arm64] `npm run check` exit 0 (63 files, 4315 tests); `npm run test:ext` on 1.149.0 `384 passing` — an earlier run,
+before the review's fixes, `382 passing, 2 pending` —, then `1 passing`, `Exit code: 0` twice; `npx vsce ls` the six. Mutants of the spec, each
+restored, each red alone by its rows: the count off (2); an assignment not read (1);
+the statement whitelist off (1); the path cap off (1); `runs.length` not held (1); a block's declarations not restored (1); dead statements walked
+as live (3); a reached call never run not refused (5); the statements past a return walked as live (3); the widened shape off (2); `mocha.run(…)`
+not read (3); an else-less `if` read as always taken (6, the tree's two among them); no name read (20); an empty statement refused (1). The
+entry's, on the real `index.ts`, the tree's two specs red each: a call in `if (false) {…}` — `index.ts, line 58, adds problemList.test.js on a path
+that never runs it — in a branch never taken: the condition on line 57 is false`; a second instance — `… adds pickProblem.test.js — and no run takes
+what it is added to afterwards`; `extension.test.js` named twice — `… names extension.test.js twice for one run: …` (both as the messages stood
+before the review).
+**Review (loop-reviewer, foreground, 2026-12-07; 16.1 min; it ran `npm run check` and the spec, read-only, no mutant): APPROVE, no must-fix; four
+should-fix, all taken.** (1) The count's why was P2-44's premise, unmeasured and, as the reviewer read mocha's `loadFiles`, wrong: measured above,
+and the message and the JSDoc reworded. (2) "No run takes what it is added to" was the answer also where the instance or the run was of a shape
+the reading cannot see — one made outside `run()`, destructured, `runMocha(mocha).catch(…)`: the message says so now, and the header names the
+shapes it sees. (3) The header's "a call of anything else" covered no assignment to a property (`mocha.files = […]`): named. (4) The size, below.
+Its follow-ups built here: an empty statement, refused as `EmptyStatement` before, is nothing now, with its row. **Not held, the header's:** a file
+added in no call of `addFile`; a branch dead by a condition the reading cannot evaluate (`1 === 2`); what an expression statement it does not read
+changes; an instance or a run of another shape — refused, by the message of a missing run —; an instance run a second time on one path.
+**Size: 510 raw lines in four files for an item filed `S`** — the spec 428, BACKLOG 70, CLAUDE.md 8, CHANGELOG.md 4 —, past rule 8's ~400: a
+reading of control and its rows; whether the heading's letter changes is a human's. Not run: the floor, the probe, CI, Linux, Windows.
 
 ### [ ] INFRA-194 · Two readings of the library's module say not what a red after a bump means: `stableReleases.test.ts`, `ciWorkflow.test.ts` `S`
 **Why:** INFRA-116 wrote `@vscode/test-electron`'s exception into `.github/dependabot.yml`'s comment: a bump that recompiles the library's
