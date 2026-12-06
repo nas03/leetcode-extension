@@ -191,6 +191,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   Python3 starter alone. A Pandas starter gets `from typing import *` above it and `pass` in its empty body, as a Python3 one does,
   and no main block: its `def` stands in no class, so none of its examples becomes a call. What the extension writes does not change —
   a Pandas starter is made runnable because, left as LeetCode wrote it, its empty body is one Python refuses (BACKLOG P2-72).
+- **The README names Pandas beside Python3 among the features, and says what its reason for a Pandas file's missing main block rests on**:
+  the row "A File That Runs" named the Python3 starter alone. The row of `leetcode.makeRunnable`, and the setting's description, now say
+  that the `def` standing in no class is true of the two Pandas starters captured — Combine Two Tables' and Second Highest Salary's —, and
+  the row points to "Not built yet" under Demo for the other reason a database problem gets no call: its `Input:` stands alone above a
+  table (BACKLOG P2-421).
 - **Enter on the row of a failed search shows the cause whole**: the row shows the cause on one line, which VS Code ends with an ellipsis where
   the cause is longer than the row is wide, and nothing of the failure was left once the list was closed. The row's label names Enter now,
   `Search error — press Enter to show the whole cause`; Enter on the row closes the list, fetches nothing, and shows the cause as an error

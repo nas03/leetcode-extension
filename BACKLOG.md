@@ -9725,7 +9725,7 @@ exit 0.
 taken — the CHANGELOG bullet's closing clause read as though the extension writes the starter Python refuses; three follow-ups — one item
 filed, P2-421, and two limits above. No second pass.
 
-### [ ] P2-421 · README's features row, Quick Start and the Settings row of `leetcode.makeRunnable` say three things of a Pandas starter `S`
+### [x] P2-421 · README's features row, Quick Start and the Settings row of `leetcode.makeRunnable` say three things of a Pandas starter `S`
 **Why:** Filed by P2-72 (its reviewer's follow-ups). P2-72's decision — a human's, 2026-12-03 — had the Settings row say that a Pandas starter is
 made runnable too and what it gets: the typing import and `pass`, and no main block, "for its `def` stands in no class". (1) The features row
 "A File That Runs" names the Python3 starter alone, and a main block with a call for each example. (2) Quick Start's "Not built yet" gives a
@@ -9741,6 +9741,25 @@ numbered higher than the last). Without them the item is `S`, with them `M`.
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** the `S` road without new captures: the features row names
 Pandas beside Python3, the Settings row points to "Not built yet" for the second reason, the row's reason scoped to the two captured Pandas
 starters, each changed sentence held by a spec. More captures are a later item, a human's.
+**Done:** this commit — the `S` road of the Decision. README's features row "A File That Runs" names "the Python3 or Pandas starter code",
+the main block "for a Python3 method". The Settings row of `leetcode.makeRunnable` scopes its reason — "the `def` of each of the two Pandas
+starters captured, those of Combine Two Tables and Second Highest Salary, stands in no class" — and gives the second, "besides, a database
+problem's `Input:` stands alone above a table", pointing to "Not built yet" under [Demo](#-demo): that paragraph is under Demo, not Quick
+Start as the title says, and is left as it was. `package.json`'s description of the setting scoped the same way (beyond the Decision's
+letter, for the two to say one thing); a CHANGELOG bullet. Specs: `settings.test.ts` holds the features row, the row's pointer, the Demo
+heading and the paragraph's sentence, and the description; `capturedStarters.test.ts` holds the row to the captures — the `pythondata`
+rows of `PYTHON_STARTERS`, which the spec of the twelve holds to every capture, are two, each `no class`, and the row names their titles
+as captured, so a capture of another Pandas problem is red until the row says so. Mutants [executed 2026-12-07], each red at its spec:
+the features row back to "Python3 starter" alone; the row's pointer cut; one title cut from the row. `npm run check` 4259 unit tests;
+`npx vsce ls` the six files. Filed: P2-467 (2026-12-07)
+
+### [ ] P2-467 · README's in-page links to headings that begin with an emoji `S`
+**Why:** Found by the review of P2-421. README's top navigation links `#features`, `#usage`, `#demo` and `#development`, while the headings
+begin with an emoji (`## 📸 Demo`), which GitHub's slug keeps as a leading hyphen (`#-demo`, the link P2-421's Settings row uses) [read,
+not run: GitHub's slugging as remembered; the Marketplace's not read]. No spec reads an in-page link against the headings, so either form
+may point nowhere where README is shown.
+**Done when:** a human reads where the links land on GitHub and on the Marketplace; README's in-page links take the form that lands there,
+and a spec of `readme.test.ts` holds each `(#…)` link of README to a heading by that slug rule.
 
 ### [x] P2-75 · The README shows no file in a language other than Python3 `S`
 **Why:** Filed by P1-1d. Since it, `Fetch LeetCode Problem` writes a problem in the comments of another language, and the README says so in words
@@ -17771,7 +17790,7 @@ this item (a list returned with a cycle). 43 raw lines in 2 files for an `S`, co
 
 ---
 
-### [ ] P2-425 · A list returned with a cycle is read by no spec with a real `python3` `S`
+### [x] P2-425 · A list returned with a cycle is read by no spec with a real `python3` `S`
 **Why:** Found by the review of P2-360. The suite's Reorder List spec leaves a list changed in place with a node reached twice, and the line
 `the linked list has a cycle` is read by a real `python3` there. A list a method returns with a cycle — `list_node_values` on the return, the
 loop of `PLAIN` in `src/text/runnerScript.ts` — is read by none still: the suite runs one problem whose method returns a linked list, Add Two
@@ -17780,6 +17799,11 @@ Numbers, and its solutions return lists without one [read: the slugs the suite a
 **Done when:** a spec of the suite with a real `python3` on a problem whose method returns a linked list runs a solution that returns a list
 with a node reached twice and reads `FAIL example 1: raised ValueError: the linked list has a cycle`; `npm run check` and `npm run test:ext`
 exit 0.
+**Done:** this commit — the suite's Add Two Numbers spec (`src/test/suite/runExamples.test.ts`, the captured answer, the loop of `PLAIN`) runs a
+solution that returns 7, 0, 8 with the last node linked back to the first: a real `python3` reads `FAIL example n: raised ValueError: the linked list
+has a cycle` for each of the three examples and `0/3 examples passed`. [executed 2026-12-06, macOS arm64, VS Code 1.149.0] `npm run test:ext` 379
+passing, the spec run, not pending; `npm run check` 4257 unit tests. Mutant: `list_node_values`'s check replaced by a walk cut after 30 values — the
+new lines red (`got [7,0,8,7,0,8,…]`), and Reorder List's with them. The floor was not run (2026-12-06)
 
 ---
 
