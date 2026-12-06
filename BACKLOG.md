@@ -4140,6 +4140,10 @@ P2-42's, report before the fetch or leave it, and README says so.
 **Notes:** The lane core's files, the seam's and the two commands'. The suite has a helper for the buffer (`focusTerminalBuffer`,
 `src/test/suite/terminalBuffer.ts`, whose specs `index.ts` lists last); a notebook is opened by Quick Open in the probe (INFRA-26). P2-42's two
 decisions are a human's to ratify with it.
+**Notes (P2-434's reading, 2026-12-06):** one case read by the way, not by a focus of its own: a notebook cell's editor, read as the active one and
+hidden behind another file, took the seam's edit on both versions — the cell's text and the notebook's cell held the problem, the success message
+shown (P2-434's record; a suite throwaway, `vscode.open` of an `.ipynb` on disk) — so `edit` resolved `true`, inferred from that message. Not read
+there: a cell's editor in front.
 
 ### [ ] P2-455 · `withOutputChannel`'s failure paths are held by no spec: a unit spec with `vscode` mocked, as `openUntitled`'s has `S`
 **Why:** The review of P2-42 and its third session's repairs, by reading and by one throwaway. The suite's helper (`src/test/suite/outputPanel.ts`)
@@ -4175,7 +4179,7 @@ measured, left as the review named them: two diffs of one file — the first dif
 ran in —, and a refused `vscode.diff` with a text tab open, reported as a file closed. `npm run check` 3787 tests in 59 files;
 `npm run test:ext` on 1.149.0 371 passing, then 1, exit 0 (2026-12-03)
 
-### [ ] P2-434 · A notebook cell's editor switched away from is reported as a closed file: no row states it `S`
+### [x] P2-434 · A notebook cell's editor switched away from is reported as a closed file: no row states it `S`
 **Why:** The review of P2-415, by reading; not run. A notebook cell's editor has no column and its document (`vscode-notebook-cell`) has
 no text tab, so `editorShowing` goes to `diffShownAgain`, which finds no diff and answers `undefined`: the command reports the file
 closed. P2-415 did not change it; no spec states it, and whether a command can be run with such an editor active and then lose it was
@@ -4186,6 +4190,38 @@ it, or the seam shows the notebook again by a human's decision.
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** recorded as a known limit: a throwaway spec reads what the
 seam does with a notebook cell's editor hidden, and a unit row pins today's "file closed" report as a KNOWN QUIRK; the seam does not show the
 notebook again.
+**Done:** this commit — read first [executed 2026-12-06, macOS arm64, VS Code 1.149.0 and 1.74.0, a throwaway spec at the head of the suite's
+`fetchAndInsert` suite (`src/test/suite/fetchAndInsert.test.ts`), since removed]: a notebook of one code cell written to a folder of its own,
+opened by `vscode.open`, its cell's editor the active one — no `viewColumn`, its document of the scheme
+`vscode-notebook-cell` (`<folder>/probe.ipynb#W0sZmlsZQ%3D%3D`), the group's one tab the notebook's —;
+the seam handed that editor, and from the fetch an untitled file shown over the notebook in its group.
+The Why's premise did not come: on both versions the cell's editor stayed among `visibleTextEditors` right after the show and for the 5 s polled
+after it, with no visible notebook editor, `activeTextEditor` the untitled file and the cell's document open; the seam took the editor at its first
+branch and put the problem into the hidden cell — the cell's text and the notebook's cell 0 alike —, `Successfully fetched problem: …` shown, the
+untitled file untouched. Afterwards the notebook's tab stayed inactive on 1.149.0 and was the active one again on 1.74.0 (why not read). So the
+"file closed" report is the seam's for a cell's editor VS Code no longer lists, which no run showed: a unit describe of
+`src/test/unit/fetchAndInsert.test.ts` pins it as a KNOWN QUIRK row — no text tab, no diff, nothing shown again, no command run, the message of an
+edit not taken —, beside a row of what VS Code did: the cell's editor still listed takes the problem with the success message. Mutants, each the
+spec file alone, the source restored after: the notebook's document shown again where no tab or diff holds it (`?? showTextDocument` after
+`diffShownAgain`) — the KNOWN QUIRK row alone red; a cell's scheme told as an Output channel's in `isOutputChannel` — both rows and the scheme row
+red. GOTCHAS.md has the reading. P2-454's sentence in `isOutputChannel`'s comment — whether a notebook cell's editor holds the problem was not
+measured — is left to that item: a cell's editor VS Code still listed, its notebook hidden, took it here.
+Follow-up: P2-469 (a hidden cell takes the problem unseen). Gate: `npm run check` exit 0 (4259 tests in 63 files); no suite file changed,
+the throwaway's runs on both versions aside. Review: loop-reviewer, APPROVE, no must-fix; three should-fixes taken — "a visible cell" said of a
+hidden one, `edit`'s `true` inferred from the success message, "5 s and more" where 5 s was polled; its follow-up, the unit file's header naming
+describes by position, stale before this item, not filed. (2026-12-07)
+
+### [ ] P2-469 · A notebook cell's editor hidden meanwhile takes the problem unseen: VS Code keeps listing it among the visible editors `S`
+**Why:** P2-434's reading [executed 2026-12-06, macOS arm64, VS Code 1.149.0 and 1.74.0, a throwaway since removed]: with another file shown over
+a notebook in its group while LeetCode answered, the cell's editor the command read stayed among `visibleTextEditors` for the 5 s polled, no notebook
+editor visible, so `editorShowing` (`src/fetchAndInsert.ts`) took it at its first branch and the problem went into the hidden cell, the success
+message shown. On 1.149.0 the notebook stayed behind the other file afterwards — the user sees no problem anywhere —; on 1.74.0 its tab was the
+active one again afterwards. A text file switched away from is shown again in front of its group (P2-41, P2-185); the notebook is not.
+**Done when:** a human decides: the notebook is shown again in front of its group before the cell takes the problem (by `vscode.open` of the
+notebook's URI, or `showNotebookDocument`), with a suite spec that reads the notebook's tab active afterwards on both versions; or it stands, and
+README's sentence on a file switched away from says a notebook's cell takes the problem behind the file shown over it.
+**Notes:** needs human. Not read: whether the cell's editor ever leaves `visibleTextEditors` while its notebook is hidden, a notebook in another
+group, a notebook closed meanwhile, Linux, Windows.
 
 ### [!] P2-197c · The specs of P2-197b are red by the seam's two mutants of the focus only in a window with the desktop's focus, all but one: a human's run `S`
 **Why:** P2-197b's two suite specs state where a key typed after the problem goes once a diff is shown again (`openDiffAlone`,

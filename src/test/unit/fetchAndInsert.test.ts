@@ -19,6 +19,7 @@ import { formatProblemContent } from '../../text/python';
 // than the one asked for: what only the extension suite held before.
 // Since BACKLOG P2-197 the describe before the last states which focus the seam asks for when it shows a diff editor again: with the diff's group standing for the file's.
 // Since BACKLOG P2-90 the last describe states where the cursor stands once the problem is in: the line after it, on the editor that took it.
+// Since BACKLOG P2-434 the last describe pins what the seam does with a notebook cell's editor, listed among the visible editors or not.
 
 /** VS Code's state, as the mocked module reads it: what a spec sets, and what the seam asked of `showTextDocument`. */
 const state = vi.hoisted(() => ({
@@ -1026,6 +1027,67 @@ describe('fetchAndInsert, an Output channel as the editor (vscode mocked)', () =
         const shown = await insertWith(editor, () => undefined);
 
         expect(editor.edits).toBe(1);
+        expect(shown.errors).toEqual([]);
+        expect(shown.information).toEqual([insertedMessage]);
+    });
+});
+
+// BACKLOG P2-434 (a human's decision of 2026-12-04: recorded as a known limit, the notebook not shown again). A notebook cell's editor has no column
+// and its document — of the scheme `vscode-notebook-cell` — no tab of its own: the notebook's tab is a `TabInputNotebook` [executed 2026-12-03 and
+// 2026-12-06, VS Code 1.74.0 and 1.149.0; P2-191's and P2-434's records]. Where VS Code no longer lists that editor among the visible ones, the seam
+// finds no text tab and no diff of the document and reports the file closed. [executed 2026-12-06, macOS arm64, VS Code 1.149.0 and 1.74.0, a
+// throwaway spec of the suite since removed] VS Code did not drop it there: with another file shown over the notebook in its group, the cell's editor
+// stayed among `visibleTextEditors` for the 5 s read, with no visible notebook editor, and the seam put the problem into the hidden cell, the success
+// message shown — the second row. The first row pins the report for an editor VS Code no longer lists, which no run has shown
+describe('fetchAndInsert, a notebook cell\'s editor (vscode mocked)', () => {
+    beforeEach(() => {
+        state.visible = [];
+        state.active = undefined;
+        state.activeGroup = 1;
+        state.documents = [];
+        state.tabbed = [];
+        state.shown = [];
+        state.landing = undefined;
+        state.diffTabs = [];
+        state.commands = [];
+    });
+
+    /** A cell's editor as the command reads it: of no column, its document open, of the scheme `vscode-notebook-cell`, with no text tab and no diff of its own. */
+    function cellEditor(): FakeEditor {
+        const document = new FakeDocument('x = 1\n');
+        Object.assign(document, { uri: { toString: () => 'vscode-notebook-cell:/folder/probe.ipynb#W0sZmlsZQ%3D%3D', scheme: 'vscode-notebook-cell' } });
+        const editor = new FakeEditor(document, noColumn);
+        state.documents = [document];
+        return editor;
+    }
+
+    it('KNOWN QUIRK (pinned, not endorsed): no longer among the visible editors, it is reported as a closed file — the notebook is not shown again, nothing goes in', async () => {
+        const editor = cellEditor();
+        // Switched away from while LeetCode answered: the notebook hidden behind another file of its group, the cell's editor no longer listed
+        state.visible = [];
+
+        const shown = await insertWith(editor, () => undefined);
+
+        expect(editor.edits).toBe(0);
+        expect(editor.document.text).toBe('x = 1\n');
+        // Nothing shown again: no text editor of the cell's document, no diff — none holds it
+        expect(state.shown).toEqual([]);
+        expect(state.commands).toEqual([]);
+        expect(shown.errors).toEqual(['Could not insert the problem: the file that was active when you ran the command did not take it. Open that file and run the command again.']);
+        expect(shown.information).toEqual([]);
+    });
+
+    // What VS Code was seen to do with the notebook hidden: the cell's editor still listed — it takes the problem though the notebook is behind
+    // another file, and the success message is shown (whether the notebook is shown again first is BACKLOG P2-469, a human's)
+    it('still among the visible editors, as VS Code kept it with the notebook hidden: the problem goes into the cell, and the success message is shown', async () => {
+        const editor = cellEditor();
+        state.visible = [editor];
+
+        const shown = await insertWith(editor, () => undefined);
+
+        expect(editor.edits).toBe(1);
+        expect(editor.document.text).toBe(`${inserted}x = 1\n`);
+        expect(state.shown).toEqual([]);
         expect(shown.errors).toEqual([]);
         expect(shown.information).toEqual([insertedMessage]);
     });
