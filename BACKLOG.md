@@ -4236,6 +4236,7 @@ CI run a human pushes —, and the spec, or the crawler, is changed for what tha
 decides it stands as a known flake of the runner, recorded in GOTCHAS.md.
 **Notes:** a Windows reading through CI alone (no Windows machine). The same run's other red, the acceptance teardown's `ENOTEMPTY`, was
 made a retried removal at once (`removeFolder`, `src/test/suite/everyOS.ts`).
+The next run, 47691351309 (bf2ddc1), was green in all four jobs: Windows 384 passing, this spec among them, the probe 137 PASS.
 
 ### [!] P2-197c · The specs of P2-197b are red by the seam's two mutants of the focus only in a window with the desktop's focus, all but one: a human's run `S`
 **Why:** P2-197b's two suite specs state where a key typed after the problem goes once a diff is shown again (`openDiffAlone`,
