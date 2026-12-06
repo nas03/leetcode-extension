@@ -4140,6 +4140,10 @@ P2-42's, report before the fetch or leave it, and README says so.
 **Notes:** The lane core's files, the seam's and the two commands'. The suite has a helper for the buffer (`focusTerminalBuffer`,
 `src/test/suite/terminalBuffer.ts`, whose specs `index.ts` lists last); a notebook is opened by Quick Open in the probe (INFRA-26). P2-42's two
 decisions are a human's to ratify with it.
+**Notes (P2-434's reading, 2026-12-06):** one case read by the way, not by a focus of its own: a notebook cell's editor, read as the active one and
+hidden behind another file, took the seam's edit on both versions — the cell's text and the notebook's cell held the problem, the success message
+shown (P2-434's record; a suite throwaway, `vscode.open` of an `.ipynb` on disk) — so `edit` resolved `true`, inferred from that message. Not read
+there: a cell's editor in front.
 
 ### [ ] P2-455 · `withOutputChannel`'s failure paths are held by no spec: a unit spec with `vscode` mocked, as `openUntitled`'s has `S`
 **Why:** The review of P2-42 and its third session's repairs, by reading and by one throwaway. The suite's helper (`src/test/suite/outputPanel.ts`)
@@ -4175,7 +4179,7 @@ measured, left as the review named them: two diffs of one file — the first dif
 ran in —, and a refused `vscode.diff` with a text tab open, reported as a file closed. `npm run check` 3787 tests in 59 files;
 `npm run test:ext` on 1.149.0 371 passing, then 1, exit 0 (2026-12-03)
 
-### [ ] P2-434 · A notebook cell's editor switched away from is reported as a closed file: no row states it `S`
+### [x] P2-434 · A notebook cell's editor switched away from is reported as a closed file: no row states it `S`
 **Why:** The review of P2-415, by reading; not run. A notebook cell's editor has no column and its document (`vscode-notebook-cell`) has
 no text tab, so `editorShowing` goes to `diffShownAgain`, which finds no diff and answers `undefined`: the command reports the file
 closed. P2-415 did not change it; no spec states it, and whether a command can be run with such an editor active and then lose it was
@@ -4186,6 +4190,38 @@ it, or the seam shows the notebook again by a human's decision.
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** recorded as a known limit: a throwaway spec reads what the
 seam does with a notebook cell's editor hidden, and a unit row pins today's "file closed" report as a KNOWN QUIRK; the seam does not show the
 notebook again.
+**Done:** this commit — read first [executed 2026-12-06, macOS arm64, VS Code 1.149.0 and 1.74.0, a throwaway spec at the head of the suite's
+`fetchAndInsert` suite (`src/test/suite/fetchAndInsert.test.ts`), since removed]: a notebook of one code cell written to a folder of its own,
+opened by `vscode.open`, its cell's editor the active one — no `viewColumn`, its document of the scheme
+`vscode-notebook-cell` (`<folder>/probe.ipynb#W0sZmlsZQ%3D%3D`), the group's one tab the notebook's —;
+the seam handed that editor, and from the fetch an untitled file shown over the notebook in its group.
+The Why's premise did not come: on both versions the cell's editor stayed among `visibleTextEditors` right after the show and for the 5 s polled
+after it, with no visible notebook editor, `activeTextEditor` the untitled file and the cell's document open; the seam took the editor at its first
+branch and put the problem into the hidden cell — the cell's text and the notebook's cell 0 alike —, `Successfully fetched problem: …` shown, the
+untitled file untouched. Afterwards the notebook's tab stayed inactive on 1.149.0 and was the active one again on 1.74.0 (why not read). So the
+"file closed" report is the seam's for a cell's editor VS Code no longer lists, which no run showed: a unit describe of
+`src/test/unit/fetchAndInsert.test.ts` pins it as a KNOWN QUIRK row — no text tab, no diff, nothing shown again, no command run, the message of an
+edit not taken —, beside a row of what VS Code did: the cell's editor still listed takes the problem with the success message. Mutants, each the
+spec file alone, the source restored after: the notebook's document shown again where no tab or diff holds it (`?? showTextDocument` after
+`diffShownAgain`) — the KNOWN QUIRK row alone red; a cell's scheme told as an Output channel's in `isOutputChannel` — both rows and the scheme row
+red. GOTCHAS.md has the reading. P2-454's sentence in `isOutputChannel`'s comment — whether a notebook cell's editor holds the problem was not
+measured — is left to that item: a cell's editor VS Code still listed, its notebook hidden, took it here.
+Follow-up: P2-469 (a hidden cell takes the problem unseen). Gate: `npm run check` exit 0 (4259 tests in 63 files); no suite file changed,
+the throwaway's runs on both versions aside. Review: loop-reviewer, APPROVE, no must-fix; three should-fixes taken — "a visible cell" said of a
+hidden one, `edit`'s `true` inferred from the success message, "5 s and more" where 5 s was polled; its follow-up, the unit file's header naming
+describes by position, stale before this item, not filed. (2026-12-07)
+
+### [ ] P2-469 · A notebook cell's editor hidden meanwhile takes the problem unseen: VS Code keeps listing it among the visible editors `S`
+**Why:** P2-434's reading [executed 2026-12-06, macOS arm64, VS Code 1.149.0 and 1.74.0, a throwaway since removed]: with another file shown over
+a notebook in its group while LeetCode answered, the cell's editor the command read stayed among `visibleTextEditors` for the 5 s polled, no notebook
+editor visible, so `editorShowing` (`src/fetchAndInsert.ts`) took it at its first branch and the problem went into the hidden cell, the success
+message shown. On 1.149.0 the notebook stayed behind the other file afterwards — the user sees no problem anywhere —; on 1.74.0 its tab was the
+active one again afterwards. A text file switched away from is shown again in front of its group (P2-41, P2-185); the notebook is not.
+**Done when:** a human decides: the notebook is shown again in front of its group before the cell takes the problem (by `vscode.open` of the
+notebook's URI, or `showNotebookDocument`), with a suite spec that reads the notebook's tab active afterwards on both versions; or it stands, and
+README's sentence on a file switched away from says a notebook's cell takes the problem behind the file shown over it.
+**Notes:** needs human. Not read: whether the cell's editor ever leaves `visibleTextEditors` while its notebook is hidden, a notebook in another
+group, a notebook closed meanwhile, Linux, Windows.
 
 ### [!] P2-197c · The specs of P2-197b are red by the seam's two mutants of the focus only in a window with the desktop's focus, all but one: a human's run `S`
 **Why:** P2-197b's two suite specs state where a key typed after the problem goes once a diff is shown again (`openDiffAlone`,
@@ -4335,7 +4371,7 @@ green; no code changes.
 record, not from the log] Which PASS lines are those states's was not read: before the places change, a human or the integrator reads the
 run's log for them, and should a state have been skipped there the places stand and this says so.
 
-### [ ] P2-428 · P2-377's skip takes a key that reaches no file after one arrived for the window's: on 1.74.0 no mutant of the focus in a diff's command turns a spec red `S`
+### [x] P2-428 · P2-377's skip takes a key that reaches no file after one arrived for the window's: on 1.74.0 no mutant of the focus in a diff's command turns a spec red `S`
 **Why:** From the review of P2-197b, by reading. The specs of the focus (P2-180's, P2-185's and the two of P2-197b, `src/test/suite/fetchAndInsert.test.ts`)
 skip themselves when the key typed after the problem reaches no file and VS Code then says the window has not the desktop's focus: P2-377 read that as a
 focus lost since the first key, as another VS Code starting takes it. [executed 2026-12-03, macOS arm64, 1.74.0, a window that had not the focus throughout]
@@ -4353,6 +4389,11 @@ the suite's; P2-197c is the human's road to the same readings.
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** P2-377's skip stays as it is: the four focus specs go on
 skipping as today, and "no mutant of the diff's focus is red on 1.74.0 by the loop's run" is recorded as a known limit; P2-197c stays the human's
 road to those readings. Close the item with that record.
+**Done:** this commit — closed by the decision, no source or spec changed: P2-377's skip stands in the four specs of the focus
+(`src/test/suite/fetchAndInsert.test.ts`), and that no mutant of the focus in `diffShownAgain` turns a spec red on 1.74.0 by the loop's run
+is recorded as a known limit in GOTCHAS.md, in the diff editor's bullet, where it named this item as the skip's cause; P2-197c stays `[!]`,
+the human's road. Not read, as the decision leaves it: why P2-180's spec is pending on the floor in a window without the desktop's focus.
+No extension run — no suite file changed. Gate: `npm run check` exit 0 (4257 tests in 63 files). (2026-12-06)
 
 ### [ ] P2-430 · The cursor is on the line after a problem that went in, and the view does not follow it: out of sight in a long file `S`
 **Why:** Found while building P2-90. The seam sets the cursor on the line after the problem through `editor.selection`, and a cursor set through
@@ -4405,7 +4446,7 @@ at the answer; where every run had it, the record says so and the seam is left a
 inserted, the message is shown once, no text editor of the file's own is shown.
 **Notes:** the message's advice holds meanwhile: the diff is in front, and the command run again goes in by the branch of a side that is shown.
 
-### [ ] P2-419 · A diff whose tab is a `TabInputTextDiffSideBySide` still reads as closed: `diffTabOf` asks for `TabInputTextDiff` alone `S`
+### [x] P2-419 · A diff whose tab is a `TabInputTextDiffSideBySide` still reads as closed: `diffTabOf` asks for `TabInputTextDiff` alone `S`
 **Why:** From the review of P2-197a, by reading and not run. VS Code 1.96 added `TabInputTextDiffSideBySide` to the tabs API, beside
 `TabInputTextDiff`; the floor's typings (`@types/vscode` ~1.74.0) name the first alone, so the seam cannot name the class. A diff shown in such a
 tab would go on reading as closed. Which ways of opening a diff make the other type was not read.
@@ -4417,6 +4458,15 @@ whose fake lists such a tab, and README's sentence and CLAUDE.md say so; where i
 has no `TabInputTextDiffSideBySide` — only `TabInputText`, `TabInputTextDiff`, `TabInputTextMerge`, `TabInputTextMultiDiff` [read in
 `.vscode-test`'s bundle by the integrator's subagent, 2026-12-04] —, so `diffTabOf` misses no diff tab; a multi-diff editor is none the command
 opens. The record says so.
+**Done:** this commit — closed by the decision, no code change. Read [2026-12-06, macOS arm64, by this session, `grep -o` over each
+downloaded build's `out/vs/workbench/api/node/extensionHostProcess.js` in `.vscode-test`]: the classes of the API's tab inputs named
+`TabInputText…` are `TabInputText`, `TabInputTextDiff`, `TabInputTextMerge` and `TabInputTextMultiDiff` on 1.149.0 and on 1.148.0, the first
+three on 1.74.0; a recursive grep for `TabInputTextDiffSideBySide` over 1.149.0's `out` and `extensions` folders named no file, and the
+installed typings (`@types/vscode` 1.74.0) name no `SideBySide`. So the class the Why read as VS Code 1.96's is in none of the hosts the suite
+runs on, and `diffTabOf` (`src/fetchAndInsert.ts`, `instanceof vscode.TabInputTextDiff`) misses no diff tab of theirs; a multi-diff editor's
+tab (`TabInputTextMultiDiff`) is none `vscode.diff` opens, the command the seam runs. Not read: which input a multi-diff editor's tab of the
+file would need to count as open, nor any build after 1.149.0. No source, spec, README or CLAUDE.md line changes. Gate: `npm run check`
+exit 0 (4257 tests in 63 files). (2026-12-06)
 
 ### [x] P2-415 · `editorShowing` compares two `viewColumn`s that may both be `undefined`: the focus is taken on a re-show where none should be `S`
 **Why:** Found building P2-192, by reading; not run. `editorShowing` (`src/fetchAndInsert.ts`) takes the focus on a re-show when VS Code's
@@ -5169,7 +5219,7 @@ size); of five follow-ups one is held by a spec now (the order of the closing), 
 Notes. The fixes were not reviewed a second time. 544 raw lines over five files — over the ~400, said plainly: an `S` by its heading, an
 `M` by its lines (the unit spec 286, the suite 112, BACKLOG 64, the helper 56, CLAUDE.md 26).
 
-### [ ] P2-401 · A source that parses but the checker refuses for a grammar error alone is read as the seam's: shall `readSeam` ask the checker? `S`
+### [x] P2-401 · A source that parses but the checker refuses for a grammar error alone is read as the seam's: shall `readSeam` ask the checker? `S`
 **Why:** The review of P2-372, by reading; not run. `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) refuses a source with a
 parse diagnostic alone (P2-372). The checker's grammar errors — `await` outside an `async` function, a modifier misplaced (TS1184) — are
 semantic diagnostics, reported once the file parses [read in TypeScript 5.9.3's `typescript.js`: `hasParseDiagnostics` gates them, and a
@@ -5181,6 +5231,13 @@ with a row for a grammar error; or CLAUDE.md's Gotchas keep saying it is not ref
 its `async` — whether its `await`s are counted the same. The decision is a human's.
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** `readSeam` does not ask the checker: a grammar error the
 checker alone refuses is not refused there, as GOTCHAS.md says, `npm run check`'s `tsc` failing first. Close the item as kept.
+**Done:** this commit — closed as kept, by the decision: `readSeam` (`src/test/unit/fetchAndInsert.source.test.ts`) asks no checker, and no
+source or spec changes. Measured first, as the Notes asked [executed 2026-12-06, macOS arm64, TypeScript 5.9.3, a throwaway at the spec's
+end since removed]: two seams in little (`inLittle`) with `async` taken off their function, one with nothing between the step and the edit
+and one with `await pause(25)` there — no parse diagnostic in either, and the reading answered `{ awaited: [] }` and `[{ line: 6, text:
+'await pause(25)' }]`, as for the `async` seam: a lost `async` is read the same; a program of each gave TS1308 for every `await` (two and
+three) through `getSemanticDiagnostics`, `getSyntacticDiagnostics` none. GOTCHAS.md's sentence on what is not refused now names the
+decision and that reading. Gate: `npm run check` exit 0 (4257 tests in 63 files). (2026-12-06)
 
 ### [x] P2-297 · An `await using` in a block that ends between the step and the edit waits there, and the reading of P2-189 sees nothing `S`
 **Why:** Found while P2-205 was built. Its Why says `await using` gives its object up at the end of the block, after the edit: so it is when the block
@@ -8031,7 +8088,7 @@ the whole list showing an id that is not a number reopens it, the decision still
 **Decision (human, 2026-12-03 — the user asked the integrator to decide for them):** it is not, as the loop recommends. LeetCode's list holds no id that is not a number (the captures of 2026-11-30 and 2026-12-01), so there is no id to match `LCP 06` against; the item closes as it stands. A capture of the whole list showing such an id reopens it. P2-400's rewording of the spec list's doc goes on.
 **Attempts:** 0
 
-### [ ] P2-400 · The spec's list is documented as LeetCode's full one, with two ids that are not a number; LeetCode's list holds none `S`
+### [x] P2-400 · The spec's list is documented as LeetCode's full one, with two ids that are not a number; LeetCode's list holds none `S`
 **Why:** Found in the review of P2-307's record (above). The list of `src/test/unit/search/local.test.ts` is documented as one that "stands
 for LeetCode's full one", "with two problems whose id is not a number — LeetCode has such ids, and `parseInt` gives NaN for them". LeetCode
 has such problems; its list does not hold them: a human's capture of 2026-12-01 found no id that is not a number among the 4128 entries
@@ -8042,6 +8099,57 @@ fixture of the order alone —, as P2-171's decision keeps the crawler's handlin
 assertion and no entry of the list changes; `npm run check` exits 0. For the integrator, beside it: P2-171's Done when (the inbox of the
 final lane) still asks for a capture of such an entry and for the acceptance pass to list it, which its Decision of 2026-12-01 dropped.
 **Notes:** in no lane's line — `scripts/lanes.conf` is the integrator's to edit —, the search lane's by its file: the spec is the lane's.
+**Done (2026-12-05):** this commit — the doc comment of the list (`src/test/unit/search/local.test.ts`) says what the two entries stand
+for. As it was, the list "stands for LeetCode's full one", "with two problems whose id is not a number — LeetCode has such ids". Now: the
+list stands for LeetCode's full one — in no order of its own, with two Premium-only problems — but in two entries, `LCP 42` and `LCP 07`,
+whose id is not a number: they stand for no entry of it and are no capture. LeetCode has such problems (P2-171's record, quoted: "the `LCP`
+problems are not in it"), but its problem list holds no id that is not a number: a human's capture of 2026-12-01 read all 4128 entries and
+found none, and the five captured pages hold none (P2-307's record). No capture of such an entry is to be made while the list holds none,
+there being none to capture (P2-307's Decision of 2026-12-03: a capture of the whole list that shows such an id reopens that item). The two
+entries have an id that is not a number for the order's sake alone — no spec depends on their standing for an entry of LeetCode's list
+—, `parseInt` giving NaN for such an id: the spec below, "an id that is not a number comes after every number, in the order of the ids"
+(P0-10a). P2-171's Decision of 2026-12-01 keeps the crawler's handling of such an id what its unit specs say. The rest of the doc as it
+was: not a capture, the two titles made up; the difficulties Easy and the two flags by design; P2-379's spec and its three left out, named.
+No row, no assertion and no entry of the list changed: every changed line of the spec is a ` * ` line of that comment, its text 12 lines
+where 5 stood. [executed 2026-12-05, macOS arm64, vitest 5.1.2; a throwaway top-level `it` in that spec, run before the comment was
+changed and removed at once — `git status --short` empty after it] The five captured pages, as `capturedDifficulties` holds them, give
+500 ids, every one digits alone: none that is not a number. [read] P2-171's record, Decision and Done when; P2-307's Why, Notes, Blocked
+record and Decision; P0-10a's Done when and record.
+Not run, and not read from LeetCode: the loop is offline — nothing was captured; the form of the ids of all 4128 entries was read from
+the human's capture of 2026-12-01 alone (the capture of 2026-11-30 "says nothing of their form", P2-307's Notes), the entries of the
+pages other than the five are in no file under `src/test/` — a sixth page is captured, the one past the end of the list,
+`"total":4128,"questions":[]` [read by `git grep`] —, and that LeetCode has problems with such ids is this item's Why's and P2-171's
+record's — "the `LCP` problems are not in it". Left as they are, each a claim about no list: the comment above the order's spec (`parseInt`
+of "LCP 07" is NaN) and `numberOf` of `src/search/local.ts`, which names `LCP 06` as an id that is not a number. No source, README,
+CHANGELOG or CLAUDE.md line changed: nothing is user-visible. For the integrator, as the Done when says and not done here — another
+lane's item: P2-171's Done when still asks for a capture of such an entry and for the acceptance pass to list it, which its Decision of
+2026-12-01 dropped. Gate on the first comment, before the review: `npm run check` 4230 tests in 63 files; `npm run test:ext` on VS Code
+1.149.0 369 passing, 8 pending, then 1 passing, exit 0 for both launches — the baseline the same.
+Review (loop-reviewer, foreground: 9.6 min / 187.1k tokens / 77 tool uses; read-only, `npm run check` run by it, 4230 in 63): CHANGES
+REQUIRED — two must-fix, both in this record as it first stood, both taken: "14 lines where 6 stood" — five stood, the line of P2-379 among
+those rewrapped —; and "the file back to the index" after the throwaway, which the tree did not show, the comment being the file's diff
+since. Five should-fix taken: "save in two entries" read as a verb — "but in two entries" —; "for no capture" — "are no capture" —; "LeetCode
+has such problems", stated flat, is attributed to P2-171's record; "the fixture of the order alone" — five title assertions in three specs
+list the entries by their made-up titles and one by the list's own order, so "alone" is said of the id alone: they have an id that is not
+a number for the order's sake —; and the comment's citation of this item is gone, as is the Blocked record's quote — asked for by no Done
+when —, the reopening clause kept to P2-307's Decision. It verified every quote and date; that `LCP 42`, `LCP 07`, "Pair Sum" and "Sum of"
+Two Coins" are in no other file under `src/test` [run again by `git grep -l`]; that `captureHeaders.test.ts` reads this file's header,
+which ends at `function problem`, and `unitListeners.test.ts` parses it, a comment being no node — both green for the right reason —; and
+that nothing outside BACKLOG's records makes the stale claim — P2-307's Why still does, corrected by its Notes: history. Its follow-ups,
+none built here: for the integrator, beside P2-171's Done when — its Captured line names the field `questionFrontendId`, where the captures
+say `frontendQuestionId` (`src/test/unit/capturedList.ts`); a note for the human: P2-307's Decision credits "the captures of 2026-11-30"
+and 2026-12-01" with the list's holding no such id, where its Notes say the earlier one "says nothing of their form" — the comment cites
+2026-12-01 alone. Its observation, read again by `git grep`: the pages of 2026-12-02 (`skip0`, `skip600`, `skip700`, `skip800`, by the
+header of `capturedList.ts`) report `total` 4129; `skip100`, of 2026-11-30, and the page past the end report 4128 — "all 4128 entries" is
+true of the capture the comment cites.
+A second pass by the same agent (2.6 min / 209.2k tokens / 14 tool uses; `npm run check` run by it on the final comment, 4230 in 63):
+APPROVE, no must-fix; four should-fix taken — "five title specs" is five assertions in three specs, `ids('SUM')` reading the order too;
+"nothing else in the tree" is "nothing outside BACKLOG's records"; the gate before the review is labelled so, and the runs after it are
+named next; two short lines a rewrap had left are joined. Gate on the final tree: `npm run check` 4230 tests in 63 files, three times
+beside the second pass and once more after this record's last line; `npm run test:ext` on VS Code 1.149.0 369 passing, 8 pending, then
+1 passing, and `npm run test:ext:floor` on 1.74.0 374 passing, 3 pending, then 1 passing — exit 0 for both launches of each. Not run:
+the probe, CI, Linux, Windows. **70 raw lines in two files for an `S`**: BACKLOG.md 53 — this record 51 and the checkbox —, the spec's
+comment 17: 12 lines where 5 stood.
 
 ### [x] P2-55 · A Premium-only problem is listed like a free one, although every search now knows which is which `S`
 **Decision (human, 2026-11-30):** mark it in the row: "Premium" beside the difficulty in the `description` (plain text, no `$(…)` icon). Build it.
@@ -9221,7 +9329,7 @@ Testing row say the change. Gate on the final tree, after the review's fixes: `n
 1.149.0 336 passing, 4 pending, then 1 passing, exit 0. Size: 150 raw lines.
 **Attempts:** 0
 
-### [ ] P2-395 · `src/text/literal.ts` keeps three cursors in module-level sticky patterns, which `matched()` sets through its parameter `S`
+### [x] P2-395 · `src/text/literal.ts` keeps three cursors at its module's level, which `matched()` sets through its `pattern` parameter `S`
 **Why:** The review of P2-383, by reading. `WHITESPACE`, `NUMBER` and `STRING` (`src/text/literal.ts`) are sticky patterns at the module's level
 whose cursor `matched(pattern, text, at)` sets through its `pattern` parameter, as `at()` of `src/text/examples.ts` did before P2-383 made every
 pattern that keeps a cursor where it is read. Nothing is wrong today: every call sets the cursor first, so no copy's is stale, and the reading of
@@ -9232,6 +9340,57 @@ specs of `src/test/unit/text/literal.test.ts` green and `npm run check` green; o
 **Notes:** an orphan beside P2-13 and P2-390, the text lane having no inbox: the integrator routes it. Not this item's [read]: two module-level
 patterns with a cursor that nothing writes — `TOKEN` of `src/text/runnable.ts` (`gy`), read through `matchAll`, which reads a pattern it makes
 from it, and `ANY_ITEM` of `src/text/exampleCases.ts` (`g`), read through `replace`, which sets the cursor back to 0.
+**Decision (the loop's, to ratify; 2026-12-05):** the Done when's first road — the three are made where they are read, as `src/text/examples.ts`'s
+were by P2-383 (its decision to ratify too): one rule for the two modules of `src/text` that read a text by patterns set by hand, and none left
+that a later reading would not see. The second road — a sentence saying why the three stay — is not taken: nothing holds them there. What it costs
+is a new `RegExp` for each read [executed 2026-12-05, macOS arm64, Node v24.18.0 under vitest, a throwaway spec since removed: 2,000,000 reads of
+a number by a sticky pattern — one kept at a module's level 33.8 to 34.3 ms in three runs, one made for each read 35.1 ms in three].
+**Done:** this commit — `src/text/literal.ts`: `WHITESPACE`, `NUMBER` and `STRING` are gone from the module's level; each pattern stands as a literal
+at its one use, in `pastWhitespace` and in `valueAt`, its text as it was, handed to `matched`, which sets its cursor before it reads; the three
+docs stand by their patterns, and a comment above `matched` states the rule. A reading holds it, `cursorsAtModuleLevel` in the describe "the
+module of the literal (BACKLOG P2-395)" of `src/test/unit/text/literal.test.ts`: of a module's level — outside every function —, the flags of every
+regular expression literal with `g` or `y`, and of every `RegExp` constructed there by that name: its flags as written, `unread` where they are
+not. It is run on `src/text/literal.ts` and on `src/text/examples.ts`, which P2-383's rule had held by its comment alone: both keep none. Its 25
+rows, on text of the spec's own: literals and constructions at a module's level and under its declarations, a static block of a class read as at
+it; in a function, made per call; and what it does not read — a pattern a function called at the module's level makes once, a closure's or one
+handed to a top-level `const`, and a `RegExp` under another name, behind a property access or a parenthesis. `src/text/examples.ts`: its comment
+names the spec. CHANGELOG's first Development bullet of `[Unreleased]`; CLAUDE.md and GOTCHAS.md are unchanged — neither says where either module
+keeps a pattern.
+Red first: 1 before the change — `src/text/literal.ts: y, y, y at its module's level`; the 19 rows there were and the row of `examples.ts`
+green already; six came after, each green as written — two limits before the review, then a static block, read as at the module's level, and
+three limits with it.
+Mutants, each restored: the reading counting no `unread` — 3; the reading walking into functions — 8 with the final rows, four of functions, a
+closure's, a factory's and both of the tree; the whitespace pattern without `y` — 5, in `parseLiteral`'s specs, the same five under the module's
+level before the change; `matched` leaving the cursor alone — 11. Gate on macOS arm64, on the final code and specs, before this record's last
+lines: `npm run check` exit 0 (4257 in 63 files); `npm run test:ext` on VS Code 1.149.0 369 passing, 8 pending, exit 0, then 1 passing, exit 0 —
+the baseline's counts, both after the review's fixes. Not run: the floor, the probe, CI, Linux, Windows.
+Review: loop-reviewer, foreground (8.9 min / 149.7k tokens / 37 tool uses): CHANGES_REQUIRED — one must-fix, taken: the spec's header said two
+patterns with a cursor stood at their modules' levels outside the two modules — this item's Notes' count —, and there are seven, five constructed
+with `g` in `src/text/html.ts` beside `TOKEN` and `ANY_ITEM`, read by the reading over the 32 sources of `src/` outside `src/test` [executed
+2026-12-05, a throwaway since removed]; "a cursor no read depends on" gave way to what each built-in does. One should-fix, taken: the limit of a
+`RegExp` "under another name" says behind a property access and a parenthesis too. Three follow-ups: this heading, which read at its end as if
+`S` named the parameter — `pattern` is its name —, is shortened to say so within 150 characters; the seven, filed as P2-460 — the Notes above
+say two and stay as written; a static block pinned and a factory recorded as a limit, both taken as rows. Read and not built: a pattern a
+factory call hands to a top-level `const` is the suite's reading's where the cursor is set by name
+(`src/test/unit/suiteImports.test.ts`), and no reading's where it is set through a parameter (P2-382).
+Raw lines: 187 in 5 files for an `S`: the sources and the specs 130 — `src/text/literal.ts` 27, its spec 101, `src/text/examples.ts` 2 —, the
+documents 57: BACKLOG.md 53 (this record 35, the orphan P2-460 15, the heading twice and a blank line), CHANGELOG.md 4.
+
+### [ ] P2-460 · Seven patterns with a cursor stand at their modules' levels in `src/text`, outside the rule of P2-383 and P2-395 `S`
+**Why:** From the review of P2-395. Its Notes counted two outside `src/text/examples.ts` and `src/text/literal.ts`; there are seven [executed
+2026-12-05: `cursorsAtModuleLevel` of `src/test/unit/text/literal.test.ts` over the 32 sources of `src/` outside `src/test`, by a throwaway
+since removed]. `TOKEN` of `src/text/runnable.ts` (`gy`) is read through `matchAll`, which reads a pattern it makes from `TOKEN`'s cursor;
+`ANY_ITEM` of `src/text/exampleCases.ts` (`g`) and `DROPPED_CONTROLS`, `INVISIBLE`, `SPACE_LIKE`, `LINE_SEPARATOR` and `CODE_TAG` of
+`src/text/html.ts` (`g`) are read through `replace` alone [executed, a grep: `git grep -n lastIndex -- src` names, outside the specs,
+`src/text/examples.ts` and `src/text/literal.ts` alone, each on a pattern made in a function]. So no read starts from a stale cursor [read from
+ECMAScript's `RegExp.prototype[@@matchAll]` and `[@@replace]`, as remembered, not run]. What is left is the rule the two modules keep, which seven
+patterns of three more do not.
+**Done when:** decided and built, or decided and recorded here: each of the seven is made where it is read, or stays with a sentence saying why by
+its declaration, the cost measured before it is paid, as P2-395's was; `cursorsAtModuleLevel` takes the modules decided — red on
+`src/text/html.ts` today, five times `g` —, with the specs of each module green and `npm run check` green.
+**Notes:** An orphan beside P2-395, as the text lane has no inbox: the integrator routes it. P2-395's Notes left `TOKEN` and `ANY_ITEM` outside
+its rule as they were; whether they follow it is for this item to decide.
+**Attempts:** 0
 
 ### [ ] P2-396 · The spec of the trimmed save builds problem 175 as `problem175()` does: a third copy, left by P2-370 `S`
 **Why:** From the review of P2-370. In `src/test/unit/text/comments.test.ts` the spec of problem 175 written with its examples kept and trimmed
@@ -9623,7 +9782,7 @@ exit 0.
 taken — the CHANGELOG bullet's closing clause read as though the extension writes the starter Python refuses; three follow-ups — one item
 filed, P2-421, and two limits above. No second pass.
 
-### [ ] P2-421 · README's features row, Quick Start and the Settings row of `leetcode.makeRunnable` say three things of a Pandas starter `S`
+### [x] P2-421 · README's features row, Quick Start and the Settings row of `leetcode.makeRunnable` say three things of a Pandas starter `S`
 **Why:** Filed by P2-72 (its reviewer's follow-ups). P2-72's decision — a human's, 2026-12-03 — had the Settings row say that a Pandas starter is
 made runnable too and what it gets: the typing import and `pass`, and no main block, "for its `def` stands in no class". (1) The features row
 "A File That Runs" names the Python3 starter alone, and a main block with a call for each example. (2) Quick Start's "Not built yet" gives a
@@ -9639,6 +9798,25 @@ numbered higher than the last). Without them the item is `S`, with them `M`.
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** the `S` road without new captures: the features row names
 Pandas beside Python3, the Settings row points to "Not built yet" for the second reason, the row's reason scoped to the two captured Pandas
 starters, each changed sentence held by a spec. More captures are a later item, a human's.
+**Done:** this commit — the `S` road of the Decision. README's features row "A File That Runs" names "the Python3 or Pandas starter code",
+the main block "for a Python3 method". The Settings row of `leetcode.makeRunnable` scopes its reason — "the `def` of each of the two Pandas
+starters captured, those of Combine Two Tables and Second Highest Salary, stands in no class" — and gives the second, "besides, a database
+problem's `Input:` stands alone above a table", pointing to "Not built yet" under [Demo](#-demo): that paragraph is under Demo, not Quick
+Start as the title says, and is left as it was. `package.json`'s description of the setting scoped the same way (beyond the Decision's
+letter, for the two to say one thing); a CHANGELOG bullet. Specs: `settings.test.ts` holds the features row, the row's pointer, the Demo
+heading and the paragraph's sentence, and the description; `capturedStarters.test.ts` holds the row to the captures — the `pythondata`
+rows of `PYTHON_STARTERS`, which the spec of the twelve holds to every capture, are two, each `no class`, and the row names their titles
+as captured, so a capture of another Pandas problem is red until the row says so. Mutants [executed 2026-12-07], each red at its spec:
+the features row back to "Python3 starter" alone; the row's pointer cut; one title cut from the row. `npm run check` 4259 unit tests;
+`npx vsce ls` the six files. Filed: P2-467 (2026-12-07)
+
+### [ ] P2-467 · README's in-page links to headings that begin with an emoji `S`
+**Why:** Found by the review of P2-421. README's top navigation links `#features`, `#usage`, `#demo` and `#development`, while the headings
+begin with an emoji (`## 📸 Demo`), which GitHub's slug keeps as a leading hyphen (`#-demo`, the link P2-421's Settings row uses) [read,
+not run: GitHub's slugging as remembered; the Marketplace's not read]. No spec reads an in-page link against the headings, so either form
+may point nowhere where README is shown.
+**Done when:** a human reads where the links land on GitHub and on the Marketplace; README's in-page links take the form that lands there,
+and a spec of `readme.test.ts` holds each `(#…)` link of README to a heading by that slug rule.
 
 ### [x] P2-75 · The README shows no file in a language other than Python3 `S`
 **Why:** Filed by P1-1d. Since it, `Fetch LeetCode Problem` writes a problem in the comments of another language, and the README says so in words
@@ -10124,7 +10302,7 @@ holds, are in INFRA-121's record.
 **Attempts:** 0 — nothing to build.
 **Read (integrator, 2026-12-03; the reading the Done when asked of a human, at the user's request):** read by the integrator from run 47051737807's Node 22 job: without the extension the states are six — the suggest widget, the find widget, snippet mode, a Python file, a notebook in command mode, a notebook in edit mode —, each with nine `PASS`, one per chord's first key, 54 in all; none missing, none failed. INFRA-121's record said "the five states": six is right, and a line under that record says so. README's "Keyboard Shortcut" and CLAUDE.md's probe row are written from that record by INFRA-121's build, six with it. Closed.
 
-### [ ] INFRA-198 · A spec file the suite's entry lists is held to no count of its own: at least one spec ran from it — a human's call `S`
+### [x] INFRA-198 · A spec file the suite's entry lists is held to no count of its own: at least one spec ran from it — a human's call `S`
 **Why:** INFRA-118's Done when left it to a human, and none stood when that item was built (2026-12-03): a spec file that
 `src/test/suite/index.ts` names whose `suite` blocks were lost runs no spec while the others ran, and nothing is red — that item's second
 case, read and not executed. INFRA-118 holds the entry to the folder each way; that a file named holds a spec at all is not held, and
@@ -10141,6 +10319,19 @@ no spec by design — the count is per launch, or over the two.
 `src/test/suite/index.ts` names to at least one spec that ran, counted over both launches (so `workspaceFolder.test.js` is not flagged in the
 first), through the runner's file of each test in `suiteRun.test.ts`; seen red on a file whose specs were removed; the decision written under
 INFRA-118 too.
+**Record (2026-12-06, a subagent of the integrator's):** `runMocha` (`src/test/suite/index.ts`) binds the runner's `test end` and keeps the
+`file` of each test that ended — mocha's interface sets it as it loads the file (`tdd.js`, `bdd.js`, line 88) —, and rejects a run in which a
+file it added ran none: `No extension test ran from <file>, which the suite's entry names.` (`silentFilesMessage`), after the failures' message
+where there are both. Counted per launch over the files that launch added: the two launches add disjoint sets today — `workspaceFolder.test.js`
+alone in the second —, so that is the decision's count over both, the file held in the second launch and not flagged in the first. Five specs
+of `suiteRun.test.ts` hand it real files of their own, under mocha's `bdd` interface, which binds none of the suite's `tdd` globals: a file with
+no test beside one that passed (red, that file named), two that ran (green), one whose test is pending (counted), a failure and a silent file
+(both said), and the message. [executed 2026-12-06, macOS arm64] `npm run check` exit 0 (4257 unit tests); `npm run test:ext` on 1.149.0
+`381 passing, 3 pending`, then `1 passing`, exit 0; `npm run test:ext:floor` on 1.74.0 (v16.14.2) `381 passing`, then `1 passing`, exit 0.
+Mutants: `errorCause.test.ts`'s `suite` block made a function never called — `npm run test:ext` `381 passing`, then red with the message for
+`errorCause.test.js`, exit 1 (the decision's "seen red"); the check made `silent.length > 99` — the two specs that expect a silent file red.
+Not held, by the review: a spec file that registers its tests through a helper keeping the global `test` of another file's load would have them
+counted under that file; none does. A `.only` left in one file makes every other file silent, and the run names them all (the docstring says so).
 
 ### [ ] INFRA-199 · The entry's reading cannot tell three listings from a loaded file, and names a spec file in a subfolder only as not named `S`
 **Why:** The review of INFRA-118, read and not run. `src/test/unit/suiteListing.test.ts` reads every call of `addFile` as a file named, whatever
@@ -10182,7 +10373,7 @@ not. A red is loud, not a pass: the item is small.
 one number of each reader leaves the spec file green.
 **Notes:** Found by the review of INFRA-40, out of its Done when. No product code.
 
-### [ ] INFRA-188 · A number in a unit the list does not have — `characters`, `requests` — is nobody's outside one phrasing: a human's call `S`
+### [x] INFRA-188 · A number in a unit the list does not have — `characters`, `requests` — is nobody's outside one phrasing: a human's call `S`
 **Why:** The review of INFRA-40. The catch-all of INFRA-41 lists every number the README states with one of `UNITS` — the search's and the
 seconds —, and each must lie in a reader's match or in `NO_CODE`. "At most 50 characters" it does not see, so `hintWidth` is `unlisted`, and a
 second phrasing of the width — "rows of 50 characters", "50-character rows" —, or any number in characters, requests or results anywhere in
@@ -10194,6 +10385,10 @@ unit — "10 results", "42 requests" — is read by nothing".
 needs a reader: the decision is a human's.
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** `characters` stays out of `UNITS`: the README Gotcha says
 numbers in characters, requests and results are read by nothing, by choice, beside INFRA-176's hole.
+**Done:** this commit — doc-only, by the decision: GOTCHAS.md's bullet of the README, after "a number with another unit … is read by
+nothing", says it is so by choice, `characters` staying out of `UNITS` (this item), the width of a row of a hint held in the one phrasing
+"at most 50 characters" by `hintWidth`, `unlisted`, a second phrasing of it nobody's, beside INFRA-176's hole (an `unlisted` reader whose
+spec is emptied leaves nothing red). No spec changed: `UNITS` and `hintWidth` stand as they were; `npm run check` exit 0 (2026-12-06).
 
 ### [ ] INFRA-187 · `readBy` takes a word `NUMBER_WORDS` lacks as `NaN`, and a reader of one place passes its one-number check on it `S`
 **Why:** The review of INFRA-40 asked that its record carry what the final spec prints under a mutant. With the README's "ten minutes" made
@@ -10360,12 +10555,23 @@ says why nothing is changed.
 **Notes:** [executed 2026-12-03, macOS, 1.74.0, a throwaway] one occurrence, in the pass without the extension; `reachNotebook`,
 `builtInsRegistered` and `reachProblems` use no palette right after Quick Open today.
 
-### [ ] INFRA-165 · `## [Unreleased]` of CHANGELOG.md has two `### Development` headings `S`
+### [x] INFRA-165 · `## [Unreleased]` of CHANGELOG.md has two `### Development` headings `S`
 **Why:** The review of INFRA-125 found the headings twice under `## [Unreleased]` — lines 70 and 140 once its bullet is in: a lane's bullet lands
 under whichever comes last, and a reader looking for the section finds two. No spec reads the CHANGELOG's headings.
 **Done when:** one `### Development` heading under `## [Unreleased]`, its bullets in the order they were added; a spec that reads the CHANGELOG
 refuses a second heading of one name under a version — or the record says why none is written.
 **Notes:** every lane adds a bullet there: the integrator folds them at an integration, when no lane has the file open.
+**Done:** this commit — `## [Unreleased]` has one `### Development` and one `### Fixed`: `### Fixed` came twice as well (lines 7 and
+176), which the spec would have refused. The second of each is folded under the first, its bullets after the first's in their own order —
+the order they were added is not one order in the file: some sections take a bullet at their top, others at their end —, the headings and
+their blank lines alone removed (30 lines moved, two headings gone). A describe of `src/test/unit/readme.test.ts` reads the file
+(`changelogHeadings`: each `### ` heading with the `## ` version above it, CRLF and trailing blanks read as `lines` reads them) and is red on
+a heading that comes twice under one version (`repeatedHeadings`), the whole file — a release moves [Unreleased] under its version —, with a
+row on a fixture of its own and a check that `[Unreleased] › Development` was read. Red on the file as it was (`[Unreleased] › Fixed`,
+`[Unreleased] › Development`). Mutants, each red: the version not kept (both rows); `lines` not applied (the fixture's row). A lane that
+adds a heading its section has turns `npm run check` red now, and folds it there, so the integrator has nothing to fold.
+Review: APPROVE; its should-fix — the fold keeps each section's order, not the order of adding, which the record says the file has
+none of — **to ratify**. Not read by the spec: a `## ` or `### ` line inside a code fence (the file has none).
 
 ### [ ] INFRA-167 · A key of a notebook's reach that the log does not resolve ends the run, where the suggest widget's is one more try `S`
 **Why:** The review of INFRA-126. `reachFocusedSuggestion` presses ctrl+space through a `resolve` whose rejection is caught — a ctrl+space the
@@ -12657,6 +12863,9 @@ message — 5 red, the five `refuses …` rows.
 the floor, the probe, Windows and Linux (CI's `windows` job runs the spec; its reading is INFRA-185's), CI.
 Size: 307 raw lines for an `S` — `suiteListing.test.ts` 227, BACKLOG.md 64 (63 added, 1 removed: the record, INFRA-198, INFRA-199),
 CHANGELOG.md 4, CLAUDE.md 12 (9 added, 3 removed).
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them; written here by INFRA-198, as its decision asks):** yes — a
+spec holds each file `src/test/suite/index.ts` names to at least one spec that ran, counted over both launches (so `workspaceFolder.test.js`
+is not flagged in the first), through the runner's file of each test in `suiteRun.test.ts`. Built by INFRA-198 (its record).
 
 ### [x] INFRA-120 · Nothing holds the two download rows of CLAUDE.md's Commands to the messages they restate — the rows of `npm run test:ext` and of the keybinding probe `S`
 **Why:** The review of INFRA-38b. The two rows say, since INFRA-38a and INFRA-38b, what the deadline messages of `src/test/vscodeDownload.ts`
@@ -14073,7 +14282,7 @@ launcher's status, and CLAUDE.md's row of `npm run test:ext` says so in place of
 **Notes:** Filed beside INFRA-157 by the tooling lane, which has no inbox; the integrator routes it. Before building: can a spec allocate a pty
 — `script` of macOS, a dependency of none — and close it? If not, a human's run.
 
-### [ ] INFRA-161 · The launcher's status for a signal differs by phase: 1 in a launch, the signal's own in the download — a human's to decide `S`
+### [x] INFRA-161 · The launcher's status for a signal differs by phase: 1 in a launch, the signal's own in the download — a human's to decide `S`
 **Why:** Review of INFRA-152. Since INFRA-10 an interrupt of the launcher ends it with 1, and a SIGTERM or SIGHUP in a launch is that interrupt
 since INFRA-152; in the download `endAsSignalled` keeps the signal's own status (143, 129; INFRA-21), as the keybinding probe does for a
 failed output (130; INFRA-150). A shell reading `$?` sees 1 for one phase and 143 for the other.
@@ -14084,6 +14293,19 @@ INFRA-152's session: leave it at 1.
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** status 1 everywhere, as INFRA-152's Done when ("as SIGINT
 does") has it: the download's `endAsSignalled` ends a SIGTERM or SIGHUP with 1 after its cleanup, held by a spec of
 `src/test/unit/brokenOutput.test.ts`; the probe's 130 for a failed output is another case and stays.
+**Done:** this commit — `endAsSignalled` is `endAsInterrupted` (`src/test/vscodeDownload.ts`): the default `end` of `underDeadline` exits 1
+once the folders are removed, the listeners off and `TMPDIR` put back, and sends no signal again. Read as "everywhere": SIGINT too, where
+the download ended with 130 until now — in a launch SIGINT ends with 1 already (the library's handler), so a Ctrl+C in either phase is
+1 — **to ratify**: the Decision names SIGTERM and SIGHUP. The spec is in `src/test/unit/vscodeDownload.test.ts`, beside the module's other
+specs of the signal, not in `brokenOutput.test.ts` as the Decision has it — `endAsSignalled` lived there and nowhere else: one row per
+signal, `process.exit` and `process.kill` stubbed — status 1, the temporary folder empty and no listener left at the exit, no kill —, and
+a row of the function alone; the two rows of the signal sent again and of 128 + its number are gone with what they held. The probe hands
+the helper an `end` that ends nothing, so its 130 is untouched. CLAUDE.md's row of `npm run test:ext` and its Layout entry, two comments of
+the probe and its spec, and the two Unreleased bullets of INFRA-21 and INFRA-10 say 1. Not run with a real download: a unit spec alone.
+Mutants, each red: `process.exit(130)` (4 rows); the signal sent again as before (4); `end` called before the cleanup (6, the INFRA-21
+rows with them); `TMPDIR` put back after `end` (6). A failed output during the download — INFRA-10's interrupt, a SIGINT the download's
+listener takes — ends with 1 too now, where it ended with 130. Review: APPROVE; its should-fix — `TMPDIR` read at the exit — applied,
+the two readings past the Decision's words left to ratify. Follow-up for a human: Ctrl+C in a real download of `npm run test:ext` reads 1.
 
 ### [ ] INFRA-162 · A second SIGTERM or SIGHUP while VS Code closes: the forceful close is the library's, read and not run `S`
 **Why:** Review of INFRA-152. `interruptWhenSignalled` answers each signal with `interruptRun`, so the second is the library's `ctrlc2` —
@@ -15734,7 +15956,7 @@ comment or of the Gotchas, with its length; each is read under a page that reads
 wait is lengthened or the spec skips itself naming the state — no spec weakened; a spec that reads the list holds it to the suite's waits, so a
 wait added later without its row is red; `npm run check` and `npm run test:ext` exit 0.
 
-### [ ] P2-423 · A file with content, open with unsaved edits through another spelling of its folder: the command opens a second, clean document `S`
+### [x] P2-423 · A file with content, open with unsaved edits through another spelling of its folder: the command opens a second, clean document `S`
 **Why:** Found by P2-331. For an empty file the command finds the document open with unsaved edits by the file's real path and shows that
 document. A file with content — `whatIsAt` answering `file` — is shown by the command's own path still, no document remembered: opened by
 its real path and looked for through a link to its folder, it is, as P2-331 measured for the empty file with the showing alone, a second
@@ -15746,6 +15968,53 @@ and states what is shown; a human decides whether the open document is the one s
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** show the open document with its unsaved edits, as for the
 empty file (P2-331), not a second clean document of the file: a suite spec opens a file with content and unsaved edits through one spelling of its
 folder, runs the command through the other, and states what is shown.
+**Done:** this commit — as decided: the document open with unsaved edits is the one shown, for a file with content as for an empty one. The
+`whatIsAt` that `newProblemFile` (`src/newFile.ts`) hands the seam looks for it by the file's real path (`dirtyDocumentAt`) where the disk answers
+`file` as where it answers `empty`, and `openFile` shows that document by its own URI; nothing else changes — the message is that of an existing
+file, and LeetCode is asked for nothing. The suite's loop of P2-331 (`src/test/suite/newFile.test.ts`) runs over the file's two kinds now, empty and
+with content, each by the two spellings: four specs; the two empty ones keep their titles, the edit is made at the document's end, and the first
+reading of each says which documents of the file are open, by their URIs. Since the review another file is shown in front before the command, as
+the spec of P2-271 has it, and the premise that no editor shows the file is asserted: before, the document was left in front from its own
+opening, and the two readings of its showing could not fail under a command that showed nothing. [executed 2026-12-05, macOS arm64, VS Code
+1.149.0] Read first, on the tree before the change: the two rows of a file with content red there — two documents of the file, the one with the
+edits and a second by the command's spelling, one expected —, each way round; by a throwaway of that run, since removed, the second clean and
+holding what is on the disk, the one visible and the active editor, and the first in no visible editor. Mutants of `src/newFile.ts`, each
+restored, on the committed specs: the lookup for the empty file alone — the tree before the change —, 2 red; the file shown by the command's
+path alone whatever was found, 4 red; nothing shown where a document with edits was found, 5 red — the four rows and the spec of P2-271. Held by
+the suite alone, as P2-331's rows are: no unit spec reads the command's `whatIsAt` (P2-465). On the final tree `npm run check` exit 0 (4230) and
+`npm run test:ext` exit 0 (371 passing, 8 pending, then 1 passing). Not run: the floor, Windows, Linux; nor the other letter case of the folder,
+which README and the CHANGELOG name by the precedent of P2-331 and `realPath`'s unit spec alone — no suite spec opens a document by it. README:
+one sentence under "New Problem File"; GOTCHAS.md: the bullet on a document of each spelling; CLAUDE.md: the `realPath` entry of the Layout.
+Review (loop-reviewer, foreground: 9.1 min / 169.1k tokens / 35 tool uses; it ran check, no extension run, no mutant): APPROVE, no must-fix; six
+should-fix taken — the rows' two readings of the showing, which could not fail (the other file in front); the floor's run was P2-331's two rows
+alone; the clean file read one way, not "the same way"; the line endings of a file with content, which it keeps; the letter case, marked; the
+count and the checkbox, at the commit. Its follow-ups: P2-464, two clean documents — `[!]`, a human's decision, with the corner of two dirty
+ones —; P2-465, a unit spec with `vscode` mocked, for the lane. 178 raw lines in 7 files for an `S`: the source and the spec 99, the documents 79.
+
+### [!] P2-464 · A file with content open with no unsaved edits through another spelling of its folder: the command opens a second document `S`
+**Needs human:** a decision — whether a document open in VS Code with no unsaved edit is the one shown, whatever the spelling of its folder.
+**Why:** Found by P2-423, whose decision names a file "open with unsaved edits": that document is the one shown since, as for the empty file
+(P2-331). A file with content open with no unsaved edit through the folder itself — the command's path spelled through the link to it — is
+still opened a second time: two documents of the file are open, both clean, the one by the command's spelling visible and the active editor
+[executed 2026-12-05, macOS arm64, VS Code 1.149.0; a throwaway spec of the suite, since removed, one way alone]. Nothing unsaved is at stake.
+Not measured: what VS Code does with the first document once the second is saved. A corner of the same state, by reading and not run: two
+documents of one file, both with unsaved edits, by the two spellings — `dirtyDocumentAt` answers the first of `textDocuments`, where before
+P2-423 the command's spelling's own was shown for a file with content.
+**Done when:** a human decides whether the document open in VS Code — clean or with unsaved edits, and which of two — is the one shown, whatever
+the spelling of its folder, or a clean one is left to open a second time; if the first, a suite spec opens a file with content through one
+spelling of its folder, makes no edit, runs the command through the other and states what is shown, red first; `npm run check` and
+`npm run test:ext` exit 0.
+**Blocked:** a human's decision. Unblocked when a `**Decision (human, …)**` line is recorded here.
+
+### [ ] P2-465 · The command's lookup of the document open with unsaved edits (`whatIsAt`, `src/newFile.ts`) is held by the suite alone `S`
+**Why:** Found by the review of P2-423. The wiring — `whatIsAt` answers `file` and keeps the document's URI for `openFile` where the disk
+answers `empty` or `file` and a dirty document of the file's real path is open (P2-271, P2-331, P2-423) — is read by the suite's specs alone
+(`src/test/suite/newFile.test.ts`), which `npm run check` does not run: a mutant of that condition is red only in an extension run.
+`src/test/unit/newFile.test.ts` holds the registration alone.
+**Done when:** a unit spec with `vscode` mocked — as `src/test/unit/fetchAndInsert.test.ts` holds the seam (P2-204) — runs `newProblemFile`
+on a folder of a temporary one and a link to it (`problemFileDisk.test.ts` makes one): a file with content and an empty file, each with a
+dirty document of its real path among the fake's `textDocuments`, are shown by that document's URI, with the message of an existing file and
+no request; with no dirty document the command's own URI is shown; red first under the two mutants of P2-423's record; `npm run check` exits 0.
 
 ### [!] P2-411 · No captured lookup names a problem whose title gives not its slug `S`
 **Needs human:** a capture, which the loop cannot make (rule 9).
@@ -15762,7 +16031,7 @@ stand-in for one.
 **Blocked:** a human captures LeetCode's daily lookup byte for byte under `src/test/unit/responses/`, on a day whose challenge title does not give
 its slug (an apostrophe or a symbol). Unblocked when the capture is in `src/test/unit/responses/` and its record names it.
 
-### [ ] P2-409 · README's Two Sum is a written snapshot: two examples in code blocks, where LeetCode's page states three in inline code `S`
+### [x] P2-409 · README's Two Sum is a written snapshot: two examples in code blocks, where LeetCode's page states three in inline code `S`
 **Why:** Found by P2-62. The docstring and the runnable file of README's demo are built from `twoSumQuestion`
 (`src/test/unit/fixtures.ts`: a representative snapshot and no live capture, as its header says), and `src/test/unit/readme.test.ts` holds
 both blocks to it. LeetCode's description, as captured (`src/test/unit/responses/live-two-sum.json`), states three examples in
@@ -15777,8 +16046,13 @@ the snapshot is a change of many specs', and whether it is made is a human's cal
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** add the sentence now, as the item recommends: README says by
 its Two Sum blocks that they show a written snapshot and that LeetCode's page states three examples; `readme.test.ts` stays green and
 `twoSumQuestion` is unchanged.
+**Done:** this commit — one sentence under the runnable Two Sum block of README's Demo: the blocks show a snapshot written for the tests,
+which states two examples (the two calls), and LeetCode's own page states three, so a file fetched with `leetcode.makeRunnable` on calls
+the method three times; a CHANGELOG bullet under `## [Unreleased]`, Changed. `twoSumQuestion` untouched; no reader of `readme.test.ts`
+reads the sentence — no unit it knows. Facts read: `capturedInputs.test.ts` (three inputs of `live-two-sum.json`, three calls), the
+fixture's two examples. Gate: `npm run check` exit 0, 4271 tests. Review: approve; its two wording points taken (2026-12-07).
 
-### [ ] P2-405 · `newFile.test.ts`: the teardown of the suite of `leetcode.workspaceFolder` closes the editors only after it checks the setting `S`
+### [x] P2-405 · `newFile.test.ts`: the teardown of the suite of `leetcode.workspaceFolder` closes the editors only after it checks the setting `S`
 **Why:** Found by the review of P2-65. In `src/test/suite/newFile.test.ts` the suite `the setting leetcode.workspaceFolder` (about line 668) has a
 `teardown` that writes the setting back, asserts the default, then runs `workbench.action.closeAllEditors` and `rm(root)`: the order P2-65 took
 out of `extension.test.ts`, whose spec reads that file alone. A failed check would throw out of the teardown before the editors and the folder
@@ -15797,6 +16071,22 @@ By the second review of P2-65 [read]: hooks that close, write and check already 
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** that teardown closes the editors first, then writes and
 checks the setting, `rm(root)` in a `finally`; `suiteTeardown.test.ts` reads every spec file under `src/test/suite`, this suite in its table;
 `judged()` is not widened to the two suites that close without checking.
+**Done:** this commit — the teardown of `the setting leetcode.workspaceFolder` closes the editors first, then writes and checks the setting in a
+`try` whose `finally` removes the folder. `suiteTeardown.test.ts` reads every `*.test.ts` under `src/test/suite` (recursive `readdirSync`, a
+spec that the two files are among those read); its table is keyed by file and title, eight rows: `daily.test.ts`, `defaultMessages.test.ts`,
+`extension.test.ts` (two), `fetchAndInsert.test.ts`, `newFile.test.ts` (two), `pickProblem.test.ts` — `problemLink.test.ts`'s hook, which the
+Notes named, is not judged: it checks nothing. Widened, the reading found a second fault, `defaultMessages.test.ts`'s teardown, which checked
+VS Code's own functions back through `assert` before it closed: it closes first now, and its `removeFolder` is in a `finally` too (the
+review's should-fix); its row writes no setting (`WRITES_NONE`). A new reading, `removals()`, holds the two suites' `removeFolder` to a
+`finally`, with five probe rows. `judged()` unchanged. Mutants: `HEAD`'s `newFile.test.ts` — the order spec and the `finally` spec red;
+`HEAD`'s `defaultMessages.test.ts` — the order spec red. Gate: `npm run check` exit 0; `npm run test:ext` exit 0, 379 passing then 1, VS
+Code 1.149.0. Follow-up: P2-468 (2026-12-06).
+
+### [ ] P2-468 · `newFile.test.ts`: the suite `LeetCode: New Problem File` removes its folder after two checks, in no `finally` `S`
+**Why:** Found by the review of P2-405. Its teardown closes the editors first, then writes two settings back, checks both, and calls
+`removeFolder(root)` last: a failed check leaves the folder of `mkdtemp` in `os.tmpdir()` — the leak P2-405 closed in the suite above it.
+**Done when:** that teardown removes its folder in a `finally`; its row is added to `REMOVES_IN_FINALLY` of `src/test/unit/suiteTeardown.test.ts`;
+whether every judged teardown that removes a folder does so in a `finally` — the table widened to all — is a human's call.
 
 ### [ ] P2-406 · `suiteTeardown.test.ts`: a close under a condition is read too loosely both ways — a `finally` as none, a `return` ahead as made `S`
 **Why:** Found by the second review of P2-65. Its `isConditional` marks all under a `try` — its `finally` included —, an `if`, a `while`, a
@@ -16165,7 +16455,7 @@ C:\Users\runneradmin\AppData\Roaming\Python\Python312\site-packages\…`. In eac
 sortedcontainers without importing it passes when the interpreter has the package, …` passed, and the run was 371 passing. The real package's
 three facts held where it was installed.
 
-### [ ] INFRA-201 · A spec on the package that starts another interpreter — INFRA-185's `python` on Windows — leaves CI's step behind: a step by system, and each job's step read `M`
+### [x] INFRA-201 · A spec on the package that starts another interpreter — INFRA-185's `python` on Windows — leaves CI's step behind: a step by system, and each job's step read `M`
 **Why:** Found by the review of P2-200 [2026-12-03]. The step of the package (`.github/workflows/ci.yml`) is one command in the three jobs, and the
 spec of the coupling (`src/test/unit/ciWorkflow.test.ts`) reads the `ci` job's alone against the interpreter the two specs name. By design it goes
 red when INFRA-185 gives the Windows specs `python` by `process.platform`; nothing says then what the workflow is to become, and with a step by
@@ -16173,6 +16463,21 @@ system the `windows` job's own would be read by nothing.
 **Done when:** taken with INFRA-185 or after it: the workflow's step names, in each job, the interpreter that job's specs start — one step, or
 a step by system —; the spec of the coupling reads each job's step against the specs' interpreter for that system, and a mutant of each is red.
 **Notes:** for the integrator to route: a tooling item — the workflow and its spec —, which waits on an infra one, INFRA-185.
+**Decision (the loop's, 2026-12-06 — to ratify by a human):** one step, `python3`, in the three jobs, as it stands: INFRA-185 closed with
+the specs on the package naming `python3` on every system (INFRA-210's record: "the specs on `sortedcontainers` name `python3` of their own"),
+so the interpreter each job's specs start is `python3` everywhere; the spec reads each job by its system, so a step by system follows the
+day the specs name one.
+**Done:** this commit — `src/test/unit/ciWorkflow.test.ts`: the spec of the coupling reads the three jobs, a spec per job (`reads(<job>)`, so
+a job renamed skips its own reading alone — the review's), each by its runner's system
+(`ubuntu-latest` as `linux`, `windows-latest` as `win32`, any other runner red), its step's interpreter against what the specs on the package
+name on that system — a name in quotes, or one by system (`process.platform === 'win32' ? '<a>' : '<b>'`, `NAMED`) in the probe, in every
+`spawnSync` and in what `real()` hands Run Examples —, each failure naming the job, its system and the file. The spec of the step asks its
+form for the interpreter it names (`sortedcontainersStep`), no longer `python3` alone, and the Windows job's commands take its step by the
+same form: which interpreter is the coupling's. Mutants [executed 2026-12-06, macOS arm64, each restored]: `python` in the step of `ci` —
+`ci, on linux: src/test/suite/runExamples.test.ts: the probe of the package`, 1 failed | 61 passed —, of `floor` — `floor, on linux: …` —,
+of `windows` — `windows, on win32: …` —; the probe of `runnerPrelude.test.ts` named by system (`python` on Windows) — `windows, on win32:
+src/test/unit/text/runnerPrelude.test.ts`, `ci` and `floor` green before it —; and every interpreter of the two files by system with the
+Windows step on `python` — green, 62 passed: a step by system is read. The interpreter is escaped in the proof's pattern (the review's). CLAUDE.md's ci.yml row says so. `npm run check` exit 0 (2026-12-06).
 
 ### [ ] INFRA-202 · The suite's spec on the package prints no line of the half it took: CI's log tells it by the step's proof alone `S`
 **Why:** Found by the review of P2-200 [2026-12-03]. `src/test/suite/runExamples.test.ts` has one title for both halves of its spec on
@@ -16182,7 +16487,7 @@ package prints (P2-200), on a machine with the package from nothing.
 names where the run's log shows it.
 **Notes:** the file is the features lane's; for the integrator to route.
 
-### [ ] INFRA-203 · The matrix job `ci` is asked by no spec whether it can fail the run: a `continue-on-error` of the job's own would leave a red gate, a red suite or a red probe green in the run `S`
+### [x] INFRA-203 · The matrix job `ci` is asked by no spec whether it can fail the run: a `continue-on-error` of the job's own would leave a red gate, a red suite or a red probe green in the run `S`
 **Why:** Found by the second review of P2-200 [2026-12-03]. `src/test/unit/ciWorkflow.test.ts` asks of the `floor` job and of the `windows`
 job that they carry no `needs`, no `if` and no `continue-on-error` of their own, and of `ci` none of the three — of some of its steps alone. A
 `continue-on-error: true` on the job `ci` — the two matrix jobs that run the gate, the extension tests and the keybinding probe — would leave
@@ -16191,6 +16496,12 @@ each of them red with the run's own status green, as GitHub's documentation is r
 `ci` is red naming the job.
 **Notes:** for the integrator to route: a tooling item, beside INFRA-201. That a run reads green under a job's `continue-on-error` is GitHub's
 documentation's, as remembered: read from the spec's lines, not run on GitHub.
+**Done:** this commit — a spec per job in `src/test/unit/ciWorkflow.test.ts`, each through `reads(<job>)` so a job renamed skips its own
+ask alone (the review's): each of `ci`, `floor` and `windows` carries no `continue-on-error` and no `if` of its own, each failure naming its
+job. Mutants [executed 2026-12-06, macOS arm64]: `continue-on-error: true` on the job `ci` — `the job "ci" carries a continue-on-error of its
+own`, 1 failed | 59 passed —; `if: github.event_name == 'push'` on it — `the job "ci" carries an if of its own`, the same counts; restored,
+green. The floor's and the
+Windows job's own lines of the same asks stay where they were. `npm run check` exit 0 (2026-12-06).
 
 ### [x] P2-196 · A FAIL line cannot be written when what came back or what was expected holds a lone surrogate: the runner's thread raises, and the examples after it do not run `S`
 **Why:** Found while P2-87 was built [executed 2026-12-01, python3 3.10.20, macOS; a throwaway spec, not kept]. `as_text` in the runner's script (`src/text/runnerScript.ts`) writes a value with
@@ -17679,7 +17990,7 @@ this item (a list returned with a cycle). 43 raw lines in 2 files for an `S`, co
 
 ---
 
-### [ ] P2-425 · A list returned with a cycle is read by no spec with a real `python3` `S`
+### [x] P2-425 · A list returned with a cycle is read by no spec with a real `python3` `S`
 **Why:** Found by the review of P2-360. The suite's Reorder List spec leaves a list changed in place with a node reached twice, and the line
 `the linked list has a cycle` is read by a real `python3` there. A list a method returns with a cycle — `list_node_values` on the return, the
 loop of `PLAIN` in `src/text/runnerScript.ts` — is read by none still: the suite runs one problem whose method returns a linked list, Add Two
@@ -17688,6 +17999,11 @@ Numbers, and its solutions return lists without one [read: the slugs the suite a
 **Done when:** a spec of the suite with a real `python3` on a problem whose method returns a linked list runs a solution that returns a list
 with a node reached twice and reads `FAIL example 1: raised ValueError: the linked list has a cycle`; `npm run check` and `npm run test:ext`
 exit 0.
+**Done:** this commit — the suite's Add Two Numbers spec (`src/test/suite/runExamples.test.ts`, the captured answer, the loop of `PLAIN`) runs a
+solution that returns 7, 0, 8 with the last node linked back to the first: a real `python3` reads `FAIL example n: raised ValueError: the linked list
+has a cycle` for each of the three examples and `0/3 examples passed`. [executed 2026-12-06, macOS arm64, VS Code 1.149.0] `npm run test:ext` 379
+passing, the spec run, not pending; `npm run check` 4257 unit tests. Mutant: `list_node_values`'s check replaced by a walk cut after 30 values — the
+new lines red (`got [7,0,8,7,0,8,…]`), and Reorder List's with them. The floor was not run (2026-12-06)
 
 ---
 

@@ -530,11 +530,25 @@ describe('CI workflow (.github/workflows/ci.yml)', () => {
 	 */
 	const codeOf = (text: string): string => text.split('\n').filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line)).join('\n');
 	/**
-	 * The step that installs the package for the `python3` the specs start (BACKLOG P2-200): into the user's site of that interpreter — by `python3 -m pip`, the
-	 * pip of that interpreter and of no other on the path —, then what that interpreter imports, printed for the log.
+	 * The step that installs the package for `interpreter`, the one the specs start (BACKLOG P2-200): into the user's site of that interpreter — by
+	 * `<interpreter> -m pip`, the pip of that interpreter and of no other on the path —, then what that interpreter imports, printed for the log. Which
+	 * interpreter each job's step names is the spec of the coupling's to ask, by the job's system (BACKLOG INFRA-201).
 	 */
-	const SORTEDCONTAINERS = 'python3 -m pip install --user sortedcontainers && '
-		+ 'python3 -c "import sortedcontainers; print(\'sortedcontainers\', getattr(sortedcontainers, \'__version__\', \'of no version\'), \'from\', sortedcontainers.__file__)"';
+	const sortedcontainersStep = (interpreter: string): string => `${interpreter} -m pip install --user sortedcontainers && `
+		+ `${interpreter} -c "import sortedcontainers; print('sortedcontainers', getattr(sortedcontainers, '__version__', 'of no version'), 'from', sortedcontainers.__file__)"`;
+	/** The interpreter a step of the package installs for: the first word of its command, where the command is of that form; else `undefined`. */
+	const stepInterpreter = (run: string | undefined): string | undefined => /^(\S+) -m pip install --user sortedcontainers && /.exec(run ?? '')?.[1];
+	/**
+	 * How a spec on the package names an interpreter, as the spec of the coupling reads it: a name in quotes, the same on every system, or one by
+	 * system — `process.platform === 'win32' ? '<on Windows>' : '<elsewhere>'`, as `src/runExamples.ts` and INFRA-185 name `python` on Windows. Three
+	 * groups: the name, the Windows one, the other one. A name given another way is read as none, and the spec of the coupling is red on it.
+	 */
+	const NAMED = String.raw`(?:'([^']+)'|process\.platform === 'win32' \? '([^']+)' : '([^']+)')`;
+	/** `text` with every character a regular expression reads as more than itself escaped: an interpreter's name, `python3.12`, as written. */
+	const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+	/** The interpreter of `match`, read by `NAMED` from its group `at` on, on `system`. */
+	const namedOn = (match: RegExpMatchArray, at: number, system: 'win32' | 'linux'): string =>
+		match[at] ?? (system === 'win32' ? match[at + 1] : match[at + 2]);
 
 	// A skipped spec fails nothing. Each reader that starts is to reach its body, or to be skipped for a job that was missing: a skip
 	// of any other kind would leave the gate green on a spec that never ran — save the bash spec's own, below, which is pending by design
@@ -557,6 +571,18 @@ describe('CI workflow (.github/workflows/ci.yml)', () => {
 		const missing = absent([...declared]);
 		expect(missing, `${noJob(missing)}; the file names ${Object.keys(workflow.jobs ?? {}).join(', ')}`).toEqual([]);
 	});
+
+	// A job's `continue-on-error: true` leaves the run's status green with the job red — the gate, the suite or the probe red and the run
+	// green —, and a job's `if` may keep it from running at all, which measures nothing: GitHub's documentation, as remembered, not run on
+	// GitHub (BACKLOG INFRA-203). The matrix job `ci` was asked neither until then, of some of its steps alone. A spec per job, so that one
+	// job renamed skips the ask of that job alone.
+	for (const name of ['ci', 'floor', 'windows'] as const) {
+		reads(name)(`lets the job ${name} fail the run and always run: no continue-on-error and no if of its own`, (jobs) => {
+			const job: AnyJob = jobs[name];
+			expect(job, `the job "${name}" carries a continue-on-error of its own`).not.toHaveProperty('continue-on-error');
+			expect(job, `the job "${name}" carries an if of its own`).not.toHaveProperty('if');
+		});
+	}
 
 	reads('ci')('installs from the lockfile on a Linux runner, on every supported Node version', ({ ci: job }) => {
 		// @vscode/test-electron 3.x needs Node >= 22; 24 is the current LTS line.
@@ -638,7 +664,10 @@ describe('CI workflow (.github/workflows/ci.yml)', () => {
 				// One step that installs the package — a second, for another interpreter or in another form, is read by nothing else —, and it is this command.
 				expect(installing, `${name}: the steps that install sortedcontainers`).toHaveLength(1);
 				const step = installing[0];
-				expect(step.run, `${name}: the step that installs sortedcontainers`).toBe(SORTEDCONTAINERS);
+				// Its form: the interpreter it names is the next spec's to ask, by the job's system (INFRA-201).
+				const interpreter = stepInterpreter(step.run);
+				expect(interpreter, `${name}: the interpreter of the step that installs sortedcontainers, in ${step.run}`).toBeDefined();
+				expect(step.run, `${name}: the step that installs sortedcontainers`).toBe(sortedcontainersStep(interpreter ?? ''));
 				const at = job.steps.indexOf(step);
 				const runs = job.steps.map((candidate) => candidate.run);
 				const firstSpec = runs.findIndex((run) => run !== undefined && SPEC_COMMANDS.includes(run));
@@ -653,22 +682,19 @@ describe('CI workflow (.github/workflows/ci.yml)', () => {
 		},
 	);
 
-	reads('ci')(
-		'installs it for the interpreter the specs on the package ask of, and proves it by the import they ask',
-		({ ci }) => {
+	// A spec per job, so that one job renamed skips the reading of that job alone.
+	for (const name of ['ci', 'floor', 'windows'] as const) reads(name)(
+		`installs it in the job ${name} for the interpreter the specs on the package start on that job's system, and proves it by the import they ask`,
+		(jobs) => {
+			const job: AnyJob & { 'runs-on': string; steps: Step[] } = jobs[name];
 			// Each spec on the package decides its half by whether `spawnSync('<interpreter>', ['-c', 'import sortedcontainers'])` ends with 0, and each starts
 			// a solution running on an interpreter of its own: the unit spec's by `spawnSync`, the suite's through Run Examples with the interpreter its
-			// `real` deps name. The step is held to what they say, each file as text with its comment lines left out: a spec that comes to start another
-			// interpreter — `python` on Windows (BACKLOG INFRA-185) — turns this red until the workflow follows it (INFRA-201). Left alone, the step
-			// would install for an interpreter the specs no longer ask, and they would take the half that needs no package: the suite's spec red on CI
-			// alone, the unit's nowhere. The step is the same in the three jobs, as the spec before asks.
-			const run = ci.steps.find((candidate) => candidate.run?.includes('pip install --user sortedcontainers'))?.run ?? '';
-			const [install, proof, ...rest] = run.split(' && ');
-			const interpreter = /^(\S+) -m pip install --user sortedcontainers$/.exec(install)?.[1];
-			expect(interpreter, `the step that installs sortedcontainers: ${run}`).toBeDefined();
-			expect(rest, 'the commands of the step after the install and the proof').toEqual([]);
-			expect(proof, 'the proof of the step: a second command, after ` && `').toBeTypeOf('string');
-			expect(proof, 'the proof of the step').toMatch(new RegExp(`^${interpreter} -c "import sortedcontainers; .+\\S"$`));
+			// `real` deps name. Each job's step is held to what they say on the system of that job's runner — Linux for `ci` and `floor`, Windows for
+			// `windows` —, each file as text with its comment lines left out: a spec that comes to start another interpreter, on every system or on one —
+			// `python` on Windows (BACKLOG INFRA-185) —, turns this red, naming the job, until that job's step follows it: one step for the three jobs while
+			// the specs name one interpreter, a step by system once they name one by system (BACKLOG INFRA-201). Left alone, a step would install for an
+			// interpreter the specs no longer ask on its system, and they would take the half that needs no package: the suite's spec red on CI alone, the
+			// unit's nowhere.
 			// The files are found in the tree, not listed alone: every spec file under `src/test` whose code holds the probe is read from the day it is
 			// written, whatever interpreter it names. The two of P2-111 are among them, so a probe rewritten in a form this cannot read is red here, never
 			// green on no file. This file alone is left out: its own code names the probe, to find it by.
@@ -679,20 +705,34 @@ describe('CI workflow (.github/workflows/ci.yml)', () => {
 			expect(specs.map(({ file }) => file), 'the spec files on the package, found in the tree: the two of P2-111 among them').toEqual(
 				expect.arrayContaining(SPECS_ON_THE_PACKAGE),
 			);
-			for (const { file, code } of specs) {
-				// The probe of the package, every time it is written: `spawnSync('<interpreter>', ['-c', 'import sortedcontainers'], …)`.
-				const probes = [...new Set([...code.matchAll(/spawnSync\('([^']+)', \['-c', 'import sortedcontainers'\]/g)].map((match) => match[1]))];
-				expect(probes, `${file}: the probe of the package`).toEqual([interpreter]);
-				// Every interpreter a spec of the file starts by `spawnSync` on a name in quotes.
-				const started = [...code.matchAll(/spawnSync\('([^']+)', \[/g)].map((match) => match[1]);
-				// And the one the suite's file hands Run Examples for its real runs: the body of `real()` — from its `function` line to the closing brace at
-				// that line's indentation, at whatever depth it is declared —, read for an `interpreter` written as a name in quotes. A `real()` that takes
-				// its interpreter from elsewhere, a spread of another object's, names none, and is red until this reading follows it. The unit's has no `real()`.
-				const body = /^([ \t]*)function real\([^)]*\)[^{]*\{([\s\S]*?)\n\1\}/m.exec(code)?.[2];
-				expect(body !== undefined, `${file}: the function real(), read from its first line to its last`).toBe(file.includes('/suite/'));
-				const handed = [...(body ?? '').matchAll(/interpreter: \(\) => '([^']+)'/g)].map((match) => match[1]);
-				expect(handed, `${file}: the interpreters its real runs hand Run Examples`).toEqual(file.includes('/suite/') ? [interpreter] : []);
-				expect([...new Set([...started, ...handed])], `${file}: the interpreters its specs start`).toEqual([interpreter]);
+			{
+				// The system of the job's runner, as Node names it in `process.platform`: a runner of another kind is red until this reads it.
+				const system = ({ 'ubuntu-latest': 'linux', 'windows-latest': 'win32' } as const)[job['runs-on'] as 'ubuntu-latest' | 'windows-latest'];
+				expect(system, `${name}: the system of its runner, ${job['runs-on']}`).toBeDefined();
+				const run = job.steps.find((candidate) => candidate.run?.includes('pip install --user sortedcontainers'))?.run ?? '';
+				const [install, proof, ...rest] = run.split(' && ');
+				const interpreter = /^(\S+) -m pip install --user sortedcontainers$/.exec(install)?.[1];
+				expect(interpreter, `${name}: the step that installs sortedcontainers: ${run}`).toBeDefined();
+				expect(rest, `${name}: the commands of the step after the install and the proof`).toEqual([]);
+				expect(proof, `${name}: the proof of the step: a second command, after \` && \``).toBeTypeOf('string');
+				expect(proof, `${name}: the proof of the step`).toMatch(new RegExp(`^${escaped(interpreter ?? '')} -c "import sortedcontainers; .+\\S"$`));
+				for (const { file, code } of specs) {
+					const on = `${name}, on ${system}: ${file}`;
+					// The probe of the package, every time it is written: `spawnSync(<interpreter>, ['-c', 'import sortedcontainers'], …)`.
+					const probes = [...new Set([...code.matchAll(new RegExp(String.raw`spawnSync\(${NAMED}, \['-c', 'import sortedcontainers'\]`, 'g'))]
+						.map((match) => namedOn(match, 1, system)))];
+					expect(probes, `${on}: the probe of the package`).toEqual([interpreter]);
+					// Every interpreter a spec of the file starts by `spawnSync` on a name read by `NAMED`.
+					const started = [...code.matchAll(new RegExp(String.raw`spawnSync\(${NAMED}, \[`, 'g'))].map((match) => namedOn(match, 1, system));
+					// And the one the suite's file hands Run Examples for its real runs: the body of `real()` — from its `function` line to the closing brace at
+					// that line's indentation, at whatever depth it is declared —, read for an `interpreter` named as `NAMED` reads it. A `real()` that takes
+					// its interpreter from elsewhere, a spread of another object's, names none, and is red until this reading follows it. The unit's has no `real()`.
+					const body = /^([ \t]*)function real\([^)]*\)[^{]*\{([\s\S]*?)\n\1\}/m.exec(code)?.[2];
+					expect(body !== undefined, `${on}: the function real(), read from its first line to its last`).toBe(file.includes('/suite/'));
+					const handed = [...(body ?? '').matchAll(new RegExp(String.raw`interpreter: \(\) => ${NAMED}`, 'g'))].map((match) => namedOn(match, 1, system));
+					expect(handed, `${on}: the interpreters its real runs hand Run Examples`).toEqual(file.includes('/suite/') ? [interpreter] : []);
+					expect([...new Set([...started, ...handed])], `${on}: the interpreters its specs start`).toEqual([interpreter]);
+				}
 			}
 		},
 	);
@@ -769,7 +809,7 @@ describe('CI workflow (.github/workflows/ci.yml)', () => {
 		const others = windows.steps.flatMap((step, at) => (step.run === undefined || at === check ? [] : [step.run]));
 		expect(others).toEqual([
 			'npm ci',
-			SORTEDCONTAINERS,
+			sortedcontainersStep(stepInterpreter(others[1]) ?? ''),
 			'npm run check',
 			'node out/test/ciVersions.js',
 			'npm run test:ext',

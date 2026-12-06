@@ -44,7 +44,7 @@ A powerful Cursor/VS Code extension that automatically fetches LeetCode problem 
 | 🔄 **List Refreshed on Demand** | `LeetCode: Refresh Problem List` downloads LeetCode's problem list again, so that a problem published since the list was kept is found without waiting a day |
 | 🔗 **A Problem's Link, In Two Commands** | `LeetCode: Open Problem in Browser` opens the page of the problem in the active file on LeetCode, and `LeetCode: Copy Problem Link` puts the page's address on the clipboard. Neither asks LeetCode |
 | 📄 **One File per Problem** | `LeetCode: New Problem File` puts a problem you search for into a file of its own (`1-two-sum.py`, `1-two-sum.java`) and opens it. A file that exists already is opened, never overwritten |
-| 🏃 **A File That Runs** | A setting makes the Python3 starter code run as it is: a typing import above it, `pass` in every empty body under a one-line `def` or `class`, and a main block with a call of the method for each example (see [Settings](#settings)) |
+| 🏃 **A File That Runs** | A setting makes the Python3 or Pandas starter code run as it is: a typing import above it, `pass` in every empty body under a one-line `def` or `class`, and, for a Python3 method, a main block with a call of it for each example (see [Settings](#settings)) |
 | 📌 **Top of the File or at the Cursor** | A problem goes above the first line of the file by default. A setting, `leetcode.insertPosition`, has `LeetCode: Fetch Problem` and `LeetCode: Fetch Daily Problem` put it where the cursor is instead (see [Settings](#settings)) |
 | 🔁 **Fetched Again, Replaced** | Run `LeetCode: Fetch Problem` or `LeetCode: Fetch Daily Problem` again for a problem whose description is at the top of the file, and the description is replaced instead of put in twice. The code under it stays, and the starter code is not written again (see [Quick Start](#quick-start)) |
 | 🌐 **Other Languages** | A setting, `leetcode.language`, has `LeetCode: Fetch Problem`, `LeetCode: Fetch Daily Problem` and `LeetCode: New Problem File` write the description in the comments of another language (Java, C++, Go, Kotlin, Swift, …) above the starter code LeetCode gives for it. By default the language of the file decides (see [Settings](#settings)) |
@@ -260,7 +260,9 @@ written in (`1-two-sum.py`; `1-two-sum.java` when the language is Java) and hold
 picked problem; VS Code then opens it. The language is the one `leetcode.language` names (see [Settings](#settings)); at the
 default, `auto`, it is Python3, because the command reads no file: it needs none to be open, and nothing is inserted into an
 editor. A file that exists already is opened and left as it is, so a solution in it is never overwritten; an empty one is filled
-with the problem — unless it is open with unsaved edits, when it is opened as it is —, and a folder in the file's place is reported, not opened. Languages that share an extension get a file
+with the problem — unless it is open with unsaved edits, when it is opened as it is —, and a folder in the file's place is reported, not opened.
+A file open with unsaved edits is the one shown, edits and all, even where the command reaches it by another path to its folder — through
+a symbolic link, or in another letter case. Languages that share an extension get a file
 each: one made in Pandas or in a SQL dialect other than MySQL says which language it is written in before the extension
 (`1-two-sum.pythondata.py`, `175-combine-two-tables.postgresql.sql`), and a Python3 or MySQL file keeps the extension alone
 (`1-two-sum.py`, `175-combine-two-tables.sql`). The name is by the language the command asks for, so a problem LeetCode offers in
@@ -413,7 +415,7 @@ breakpoints. Nothing is written to `.vscode/launch.json`: the debug configuratio
 |---------|---------|--------|
 | `leetcode.keepExamples` | `false` | By default the Examples section of a problem is left out of the comments a problem is written in — a Python docstring, or the comments of another language. Turn this on to keep it, as plain text, for every command |
 | `leetcode.showHeader` | `true` | The comments a problem is written in — a Python docstring, or the comments of another language — start with the problem's header: its title, its number and difficulty, its topics and its URL on LeetCode. Turn this off to insert the description and the starter code alone |
-| `leetcode.makeRunnable` | `false` | The Python3 starter code runs as it is: `from typing import *` above it, `pass` in every body LeetCode left empty under a one-line `def` or `class`, and an `if __name__ == "__main__":` block with a call of the method for each example of the problem, for every command that fetches a problem. A Pandas starter is made runnable too, and gets the import and `pass` alone: it has no main block, for its `def` stands in no class, so none of its examples becomes a call. By default the starter code is inserted as LeetCode wrote it |
+| `leetcode.makeRunnable` | `false` | The Python3 starter code runs as it is: `from typing import *` above it, `pass` in every body LeetCode left empty under a one-line `def` or `class`, and an `if __name__ == "__main__":` block with a call of the method for each example of the problem, for every command that fetches a problem. A Pandas starter is made runnable too, and gets the import and `pass` alone, with no main block: the `def` of each of the two Pandas starters captured, those of Combine Two Tables and Second Highest Salary, stands in no class, so none of its examples becomes a call, and, besides, a database problem's `Input:` stands alone above a table (see "Not built yet" under [Demo](#-demo)). By default the starter code is inserted as LeetCode wrote it |
 | `leetcode.cacheTtlMinutes` | `5` | For how many minutes a problem fetched once is served again from memory, by every command that fetches a problem, before LeetCode is asked for it again. `0` asks LeetCode every time. A value the setting does not take — a negative number, a string — counts as `5` |
 | `leetcode.requestTimeoutSeconds` | `15` | After how many seconds a request LeetCode has not answered is given up, by every command that asks LeetCode — and reported as `LeetCode did not answer in time` (see "Troubleshooting"). From `1` to `600`. A value the setting does not take — `0`, a negative number, more than `600`, a string — counts as `15` |
 | `leetcode.workspaceFolder` | *(empty)* | The folder `LeetCode: New Problem File` puts a problem's file in. An absolute path, or a path inside the workspace's first folder. Empty: a folder named `leetcode` in the workspace's first folder |
@@ -574,6 +576,9 @@ if __name__ == "__main__":
     print(Solution().twoSum(nums=[2,7,11,15], target=9))
     print(Solution().twoSum(nums=[3,2,4], target=6))
 ```
+
+The Two Sum blocks of this demo show a snapshot of the problem written for the tests, which states two examples — hence the two calls
+above; LeetCode's own page of Two Sum states three, so with `leetcode.makeRunnable` on a file fetched from LeetCode calls the method three times.
 
 Not built yet: a tree or a linked list is passed as LeetCode's list of values, so nothing makes nodes of it; the expected
 output is not written next to a call; and a problem whose examples state no `name = value` input — a design problem, such as

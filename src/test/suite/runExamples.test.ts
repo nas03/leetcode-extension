@@ -697,7 +697,7 @@ suite('runExamples (P1-11e)', () => {
   });
 
   // BACKLOG P2-87: the runner written from a captured answer for a problem of linked lists — the lists are built by their helper, and the return is read back by its own
-  test('a real python3 on a problem of linked lists, Add Two Numbers as LeetCode answered it: the lists are built and the return read back; a solution that passes, and one that fails', async function (this: Mocha.Context) {
+  test('a real python3 on a problem of linked lists, Add Two Numbers as LeetCode answered it: the lists are built and the return read back; a solution that passes, one that fails, and one that returns a list with a cycle fails as a list with a cycle', async function (this: Mocha.Context) {
     if (!hasPython3) {
       this.skip();
     }
@@ -722,6 +722,14 @@ suite('runExamples (P1-11e)', () => {
     assert.deepStrictEqual(output.lines.slice(1), [
       'FAIL example 1: raised AttributeError: \'list\' object has no attribute \'val\'', 'FAIL example 2: raised AttributeError: \'list\' object has no attribute \'val\'',
       'FAIL example 3: raised AttributeError: \'list\' object has no attribute \'val\'', '0/3 examples passed',
+    ]);
+    // BACKLOG P2-425: a list returned whose last node links back to its first — a node is reached twice as the return is read back, and the line names the
+    // list as a list with a cycle, where a walk with no such check would not end; each example runs
+    assert.strictEqual(await run('class Solution:\n    def addTwoNumbers(self, l1, l2):\n        head = ListNode(7, ListNode(0, ListNode(8)))\n'
+      + '        head.next.next.next = head\n        return head\n'), 'failed', output.lines.join('\n'));
+    assert.deepStrictEqual(output.lines.slice(1), [
+      'FAIL example 1: raised ValueError: the linked list has a cycle', 'FAIL example 2: raised ValueError: the linked list has a cycle',
+      'FAIL example 3: raised ValueError: the linked list has a cycle', '0/3 examples passed',
     ]);
     assert.deepStrictEqual(messages, []);
   });

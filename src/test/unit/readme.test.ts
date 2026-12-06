@@ -2397,3 +2397,45 @@ describe('README.md', () => {
   });
 });
 
+
+/**
+ * The `### ` headings of a changelog, each with the `## ` version it is under — `[Unreleased] › Development` —, in the file's order. A
+ * `### ` heading above the first version is under `''`.
+ */
+function changelogHeadings(text: string): string[] {
+  let version = '';
+  const headings: string[] = [];
+  for (const line of lines(text).split('\n')) {
+    if (line.startsWith('## ')) {
+      version = line.slice(3);
+    } else if (line.startsWith('### ')) {
+      headings.push(`${version} › ${line.slice(4)}`);
+    }
+  }
+  return headings;
+}
+
+/** Each heading that comes a second time under one version, once per time it comes again. */
+const repeatedHeadings = (text: string): string[] =>
+  changelogHeadings(text).filter((heading, at, all) => all.indexOf(heading) < at);
+
+// A lane adds its bullet under whichever `### Development` of [Unreleased] comes last, and a reader looking for the section found two, as
+// for `### Fixed` (BACKLOG INFRA-165). The whole file is read: a release moves [Unreleased] under its version, published sections included.
+describe('CHANGELOG.md (BACKLOG INFRA-165)', () => {
+  it('names a heading that comes twice under one version, and not one that comes once under each of two', () => {
+    const text = '# Changelog\n\n## [Unreleased]\n\n### Fixed\n\n- a\n\n### Development\n\n- b\n\n### Fixed  \n\n- c\n\n## 1.0.5\n\n### Fixed\n\n- d\n### Development\r\n### Development\n';
+    expect(changelogHeadings(text)).toEqual(['[Unreleased] › Fixed', '[Unreleased] › Development', '[Unreleased] › Fixed',
+      '1.0.5 › Fixed', '1.0.5 › Development', '1.0.5 › Development']);
+    expect(repeatedHeadings(text)).toEqual(['[Unreleased] › Fixed', '1.0.5 › Development']);
+    expect(repeatedHeadings('## [Unreleased]\n\n### Fixed\n\n## 1.0.5\n\n### Fixed\n')).toEqual([]);
+  });
+
+  it('has each heading once under each version', () => {
+    const changelog = read('CHANGELOG.md');
+    const headings = changelogHeadings(changelog);
+    // Read, not vacuous: [Unreleased] and its sections are among what the reading found.
+    expect(headings).toContain('[Unreleased] › Development');
+    expect(headings).toContain('[Unreleased] › Fixed');
+    expect(repeatedHeadings(changelog)).toEqual([]);
+  });
+});

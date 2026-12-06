@@ -7,7 +7,7 @@
  * the probe's own cache, `.vscode-test`, to it. A change here is the probe's with no port.
  */
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync } from 'fs';
-import { constants, tmpdir } from 'os';
+import { tmpdir } from 'os';
 import { basename, isAbsolute, join, relative, sep } from 'path';
 import type { ProgressReportStage, ProgressReporter } from '@vscode/test-electron';
 
@@ -81,16 +81,13 @@ export interface SignalSource {
 }
 
 /**
- * Ends the process as `signal` would have: the signal sent again, which no listener holds once `downloadVSCode`'s are off.
- * Where it cannot be sent — on Windows libuv sends SIGINT and SIGTERM alone [read, not run], and SIGHUP comes when a console
- * is closed — the process exits with 128 + the signal's number, the status a shell reports for it.
+ * Ends the process as an interrupt of the launcher ends it: status 1, whichever of `endingSignals` came (INFRA-161, a human's decision of
+ * 2026-12-04). In a launch the same signals end it with 1 — SIGINT through the library's handler, SIGTERM and SIGHUP through
+ * `interruptWhenSignalled` (INFRA-10, INFRA-152) —, so a shell reading `$?` sees one status for an interrupt, in the download as in a
+ * launch. Until INFRA-161 the signal was sent again once the listeners were off, and the status was the signal's own (130, 143, 129).
  */
-export function endAsSignalled(signal: NodeJS.Signals): void {
-    try {
-        process.kill(process.pid, signal);
-    } catch {
-        process.exit(128 + constants.signals[signal]);
-    }
+export function endAsInterrupted(): void {
+    process.exit(1);
 }
 
 /**
@@ -108,8 +105,8 @@ export function endAsSignalled(signal: NodeJS.Signals): void {
  * none it is removed empty (INFRA-38): the message says so for each of the library's ways. The folders of `unmarked` go with it then. A
  * removal that fails is named, and the download's error is thrown all the same. Once the call is over, `TMPDIR` is what it was.
  *
- * A signal of `endingSignals` while the call runs (INFRA-21) removes the same, and then `end`s the process as the signal would have:
- * by default its listeners are taken off and the signal is sent again, which no listener then holds. The library's own cleanup does
+ * A signal of `endingSignals` while the call runs (INFRA-21) removes the same, takes its listeners off, and then `end`s the process: by
+ * default with status 1, as an interrupt of the launcher ends it (`endAsInterrupted`, INFRA-161). The library's own cleanup does
  * not run when the process ends so, and `runTests` installs its handlers for the test run alone. Once the call is over the listeners are
  * gone, finished or failed.
  *
@@ -127,7 +124,7 @@ export async function underDeadline(
         tmp = tmpdir(),
         deadline = downloadDeadlineMs,
         signals = process,
-        end = endAsSignalled,
+        end = endAsInterrupted,
         unmarked = [],
     }: DeadlineOptions = {},
 ): Promise<string> {
