@@ -9911,7 +9911,7 @@ as captured, so a capture of another Pandas problem is red until the row says so
 the features row back to "Python3 starter" alone; the row's pointer cut; one title cut from the row. `npm run check` 4259 unit tests;
 `npx vsce ls` the six files. Filed: P2-467 (2026-12-07)
 
-### [ ] P2-467 · README's in-page links to headings that begin with an emoji `S`
+### [x] P2-467 · README's in-page links to headings that begin with an emoji `S`
 **Why:** Found by the review of P2-421. README's top navigation links `#features`, `#usage`, `#demo` and `#development`, while the headings
 begin with an emoji (`## 📸 Demo`), which GitHub's slug keeps as a leading hyphen (`#-demo`, the link P2-421's Settings row uses) [read,
 not run: GitHub's slugging as remembered; the Marketplace's not read]. No spec reads an in-page link against the headings, so either form
@@ -9921,6 +9921,11 @@ and a spec of `readme.test.ts` holds each `(#…)` link of README to a heading b
 **Decision (human, 2026-12-07 — the user asked the integrator to decide for them):** keep the emoji in the headings and write each in-page link in
 GitHub's form (`#-demo`): README is read on GitHub first. The spec of `readme.test.ts` holds each `(#…)` link to a heading by that rule. Where the
 Marketplace lands is left a known limit, for a human to read after the next release, not a blocker of this item.
+**Done:** this commit — README's four top links are `#-features`, `#-usage`, `#-demo`, `#%EF%B8%8F-development` (`🛠️` ends in U+FE0F, a
+mark the slug keeps); a describe of `readme.test.ts` holds every `(#…)` and `href="#…"` link, decoded, to a heading's slug — lowercased,
+all but letters, marks, digits, connectors, spaces and hyphens dropped, spaces to hyphens, a repeat numbered, fenced lines skipped —, red on
+the four before, and on `](#demo)` put back in Settings. Known limits: the rule is GitHub's slugger as remembered, not run on GitHub; the
+Marketplace not read (2026-12-07)
 
 ### [x] P2-75 · The README shows no file in a language other than Python3 `S`
 **Why:** Filed by P1-1d. Since it, `Fetch LeetCode Problem` writes a problem in the comments of another language, and the README says so in words

@@ -5,6 +5,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ## [Unreleased]
 
 ### Fixed
+- **README's links at its top went nowhere on GitHub**: the links to Features, Usage, Demo and Development named the headings without
+  the emoji they begin with, where GitHub's anchor of `## 📸 Demo` is `#-demo`. Each link of README to a heading now takes GitHub's
+  form (BACKLOG P2-467).
 - **`LeetCode: New Problem File` no longer opens a second copy of a problem file that is open with unsaved edits when its folder is spelled
   another way**: a file that held the problem already and was open in VS Code with unsaved edits was opened a second time — clean, in front
   of the one with the edits — when the command's path spelled its folder through a symbolic link to it or in another letter case on a disk

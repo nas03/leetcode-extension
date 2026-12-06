@@ -16,10 +16,10 @@
     </a>
   </p>
   <p align="center">
-    <a href="#features">Features</a> •
-    <a href="#usage">Usage</a> •
-    <a href="#demo">Demo</a> •
-    <a href="#development">Development</a>
+    <a href="#-features">Features</a> •
+    <a href="#-usage">Usage</a> •
+    <a href="#-demo">Demo</a> •
+    <a href="#%EF%B8%8F-development">Development</a>
   </p>
 </p>
 

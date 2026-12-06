@@ -1371,6 +1371,58 @@ describe('README.md', () => {
     expect(readme.slice(start, end)).toContain('](BACKLOG.md)');
   });
 
+  describe('links within the page to a heading by GitHub\'s slug of it (BACKLOG P2-467)', () => {
+    // GitHub's slug of a heading, as remembered of its slugger and not run on GitHub: the text lowercased, every character that is no
+    // letter, mark, digit, connector, space or hyphen dropped — an emoji among them, though not the variation selector after one,
+    // which is a mark —, each space a hyphen; a slug met before gets `-1`, `-2`, … So `## 📸 Demo` is `#-demo`. Where the
+    // Marketplace lands is not read (the item's decision: a known limit).
+    const slugOf = (heading: string): string =>
+      heading.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, '').replace(/ /g, '-');
+    const headingSlugs = (text: string): Set<string> => {
+      const seen = new Map<string, number>();
+      const slugs = new Set<string>();
+      let fenced = false;
+      for (const line of text.split('\n')) {
+        if (line.startsWith('```')) fenced = !fenced;
+        const heading = fenced ? null : /^#{1,6} (.+)$/.exec(line);
+        if (!heading) continue;
+        const slug = slugOf(heading[1].trim());
+        const count = seen.get(slug) ?? 0;
+        seen.set(slug, count + 1);
+        slugs.add(count === 0 ? slug : `${slug}-${count}`);
+      }
+      return slugs;
+    };
+    // Every in-page link: a Markdown link's `(#…)` and an HTML anchor's `href="#…"`, its fragment decoded as a browser does.
+    const pageLinks = (text: string): string[] =>
+      [...text.matchAll(/\]\(#([^)\s]*)\)|href="#([^"]*)"/g)].map((match) => decodeURIComponent(match[1] ?? match[2]));
+
+    it.each([
+      ['📸 Demo', '-demo'],
+      ['✨ Features', '-features'],
+      ['⚙️ How It Works', `${String.fromCharCode(0xfe0f)}-how-it-works`],
+      ['❓ Troubleshooting', '-troubleshooting'],
+      ['Show Hints', 'show-hints'],
+      ['✨ Key Features Shown:', '-key-features-shown'],
+      ['Before (Manual Process)', 'before-manual-process'],
+    ])('slugs %j as %j', (heading, slug) => {
+      expect(slugOf(heading)).toBe(slug);
+    });
+
+    it('numbers a slug met again, skips the lines of a fenced block, and reads both forms of a link', () => {
+      const text = '## A\n```\n# Not a heading\n```\n## A\n[x](#a-1) <a href="#%EF%B8%8F-b">';
+      expect([...headingSlugs(text)]).toEqual(['a', 'a-1']);
+      expect(pageLinks(text)).toEqual(['a-1', `${String.fromCharCode(0xfe0f)}-b`]);
+    });
+
+    it('points every link within README.md at one of its headings', () => {
+      const slugs = headingSlugs(readme);
+      const links = pageLinks(readme);
+      expect(links.length).toBeGreaterThan(0);
+      expect(links.filter((link) => !slugs.has(link)), `headings: ${[...slugs].join(' ')}`).toEqual([]);
+    });
+  });
+
   it('lists under src/ in its project structure every file outside the folders of specs, those folders, and nothing else', () => {
     // Up to 1.0.4 the tree named two source files, and every module added since went unlisted: nothing noticed.
     // An entry is read with the path the tree gives it under `src/`: `extension.ts`, `search/query.ts`.
