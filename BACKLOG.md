@@ -10157,7 +10157,7 @@ holds, are in INFRA-121's record.
 **Attempts:** 0 — nothing to build.
 **Read (integrator, 2026-12-03; the reading the Done when asked of a human, at the user's request):** read by the integrator from run 47051737807's Node 22 job: without the extension the states are six — the suggest widget, the find widget, snippet mode, a Python file, a notebook in command mode, a notebook in edit mode —, each with nine `PASS`, one per chord's first key, 54 in all; none missing, none failed. INFRA-121's record said "the five states": six is right, and a line under that record says so. README's "Keyboard Shortcut" and CLAUDE.md's probe row are written from that record by INFRA-121's build, six with it. Closed.
 
-### [ ] INFRA-198 · A spec file the suite's entry lists is held to no count of its own: at least one spec ran from it — a human's call `S`
+### [x] INFRA-198 · A spec file the suite's entry lists is held to no count of its own: at least one spec ran from it — a human's call `S`
 **Why:** INFRA-118's Done when left it to a human, and none stood when that item was built (2026-12-03): a spec file that
 `src/test/suite/index.ts` names whose `suite` blocks were lost runs no spec while the others ran, and nothing is red — that item's second
 case, read and not executed. INFRA-118 holds the entry to the folder each way; that a file named holds a spec at all is not held, and
@@ -10174,6 +10174,19 @@ no spec by design — the count is per launch, or over the two.
 `src/test/suite/index.ts` names to at least one spec that ran, counted over both launches (so `workspaceFolder.test.js` is not flagged in the
 first), through the runner's file of each test in `suiteRun.test.ts`; seen red on a file whose specs were removed; the decision written under
 INFRA-118 too.
+**Record (2026-12-06, a subagent of the integrator's):** `runMocha` (`src/test/suite/index.ts`) binds the runner's `test end` and keeps the
+`file` of each test that ended — mocha's interface sets it as it loads the file (`tdd.js`, `bdd.js`, line 88) —, and rejects a run in which a
+file it added ran none: `No extension test ran from <file>, which the suite's entry names.` (`silentFilesMessage`), after the failures' message
+where there are both. Counted per launch over the files that launch added: the two launches add disjoint sets today — `workspaceFolder.test.js`
+alone in the second —, so that is the decision's count over both, the file held in the second launch and not flagged in the first. Five specs
+of `suiteRun.test.ts` hand it real files of their own, under mocha's `bdd` interface, which binds none of the suite's `tdd` globals: a file with
+no test beside one that passed (red, that file named), two that ran (green), one whose test is pending (counted), a failure and a silent file
+(both said), and the message. [executed 2026-12-06, macOS arm64] `npm run check` exit 0 (4257 unit tests); `npm run test:ext` on 1.149.0
+`381 passing, 3 pending`, then `1 passing`, exit 0; `npm run test:ext:floor` on 1.74.0 (v16.14.2) `381 passing`, then `1 passing`, exit 0.
+Mutants: `errorCause.test.ts`'s `suite` block made a function never called — `npm run test:ext` `381 passing`, then red with the message for
+`errorCause.test.js`, exit 1 (the decision's "seen red"); the check made `silent.length > 99` — the two specs that expect a silent file red.
+Not held, by the review: a spec file that registers its tests through a helper keeping the global `test` of another file's load would have them
+counted under that file; none does. A `.only` left in one file makes every other file silent, and the run names them all (the docstring says so).
 
 ### [ ] INFRA-199 · The entry's reading cannot tell three listings from a loaded file, and names a spec file in a subfolder only as not named `S`
 **Why:** The review of INFRA-118, read and not run. `src/test/unit/suiteListing.test.ts` reads every call of `addFile` as a file named, whatever
@@ -12705,6 +12718,9 @@ message — 5 red, the five `refuses …` rows.
 the floor, the probe, Windows and Linux (CI's `windows` job runs the spec; its reading is INFRA-185's), CI.
 Size: 307 raw lines for an `S` — `suiteListing.test.ts` 227, BACKLOG.md 64 (63 added, 1 removed: the record, INFRA-198, INFRA-199),
 CHANGELOG.md 4, CLAUDE.md 12 (9 added, 3 removed).
+**Decision (human, 2026-12-04 — the user asked the integrator to decide for them; written here by INFRA-198, as its decision asks):** yes — a
+spec holds each file `src/test/suite/index.ts` names to at least one spec that ran, counted over both launches (so `workspaceFolder.test.js`
+is not flagged in the first), through the runner's file of each test in `suiteRun.test.ts`. Built by INFRA-198 (its record).
 
 ### [x] INFRA-120 · Nothing holds the two download rows of CLAUDE.md's Commands to the messages they restate — the rows of `npm run test:ext` and of the keybinding probe `S`
 **Why:** The review of INFRA-38b. The two rows say, since INFRA-38a and INFRA-38b, what the deadline messages of `src/test/vscodeDownload.ts`
