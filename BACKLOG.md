@@ -14169,7 +14169,7 @@ the time — were `interruptRun` bound as a listener of a signal, a timer asked 
 its mutant; INFRA-162 got a note on reading what is left without `ps`, and INFRA-181 the sockets of a killed instance. No second pass:
 the fixes are the session's own, with the mutants above run again on the final spec.
 
-### [ ] INFRA-181 · Each VS Code the extension tests start leaves a folder `vscode-ah-*` in the temporary folder `S`
+### [!] INFRA-181 · Each VS Code the extension tests start leaves a folder `vscode-ah-*` in the temporary folder `S`
 **Why:** Found doing INFRA-159: [executed 2026-12-03, macOS arm64, VS Code 1.149.0, the throwaway of its record, the temporary folder listed
 before and after] three starts of VS Code, two killed and one closed by itself, left three folders `vscode-ah-<12 hex>`; 1066 stood before.
 None of the launcher's names (`vscode-test-*`, `vscode-ws-*`, `leetcode-ws-*`): the agent host's, by its name, which the log of each
@@ -14179,6 +14179,59 @@ leaves them as well. Of a killed instance alone VS Code left sockets too, `vscod
 argument, or a setting of the profile it hands VS Code —; if so, it does, with a spec; if not, the item is closed as VS Code's own, with a
 line for a human on the folders standing.
 **Notes:** Filed beside INFRA-159 by the tooling lane, which has no inbox; the integrator routes it.
+**Read (2026-12-07, macOS arm64, VS Code 1.149.0 — the floor, 1.74.0, in the third bullet alone —; by throwaway specs of the suite since removed,
+a throwaway in the launcher, and the logs of the launches' profiles: eight first launches, two second ones, one run of the floor. Times of day are
+local, UTC+7; those ending in Z are UTC):**
+- **What asks for it: the window itself, by VS Code's own code.** `window1/renderer.log` holds `[AgentHost:renderer] Acquiring MessagePort to agent
+host...` among its first lines, and `main.log` `[info] AgentHostProcessManager: agent host started` 3 to 97 ms later (three runs); in the one run
+read whole the renderer started the extension host 61 ms after that line and the suite's first line came 409 ms later still. No extension of the
+test host has a hand in it: of its 96 none has `agent` or `copilot` in its id, and in their manifests the description of `git.defaultCloneDirectory`
+alone names `chat.agentHost.defaultCloneDirectory`. At the end of a first launch main logs `AgentHostStarter: cannot create
+window connection: Agent Host process manager is shutting down.`
+- **What it does, with nobody asking:** `agenthost.log` — `Agent Host process started successfully`, `Registering agent provider: copilotcli`,
+`[Copilot] Starting CopilotClient...` and `Using bundled runtime path: …/node_modules.asar...`, `[CopilotDiscovery] Scan 1 started: …
+candidates=2033`, `[warm] Started pre-warmed session`; with nobody signed in (`[AgentHost] No signed-in session resolved for resource:
+https://api.github.com`). The `[AgentHost…]` lines an ext run prints are this process's by their tag — `[main <time>] [AgentHost:stderr]
+(node:<pid>)`, main's logger naming a child's stderr —, not by a match to `agenthost.log`; its `[ChatModelSelection] … agent-host-copilotcli`
+lines stand in `window1/renderer.log`: the workbench's, about a session keyed by that provider.
+- **The folder is the agent host's socket folder, one per profile.** `[WebSocketProtocol] Server listening on socket
+<tmp>/vscode-ah-46e90b1a4fff/2LHUQNOZcV8_NyCSD5_zew.sock`. The first launch's profile, shared by the runs, has had the one folder since
+2026-12-04T16:23:44Z: eight launches read it — two by `agenthost.log`, six by the launcher's snapshots —, a new socket at each start, removed at a
+close, the folder left empty. A fresh profile gets one of its own and leaves it empty: each of this launcher's second launches that was read
+(`vscode-ah-f4e258adad40`, `vscode-ah-020628e7714a`) had its socket in it while it ran and none after. So the count rises by one per
+`npm run test:ext` run that reaches its second launch — of every lane's, the temporary folder being shared: 122 at 02:25, the oldest born
+2026-12-04T00:56:58Z; 142 at 02:51. The floor (1.74.0) starts none: 142 before its run and 142 after, its logs naming no agent host.
+- **A setting of the profile: none that was read.** The completions of the profile's own `settings.json` answer 2051 items — 80 of them
+language names, not keys, and that no registered key is missing from them was not measured —: 86 name the agent host in key or description,
+and none says it stops the process; three descriptions match `disabl`, `prevent`, `not start`, `opt out` or `turn off` —
+`chat.copilot.exploreAgent.enabled`, `chat.editor.workingSet.enabled`, `sessions.keepAwakeWhileWorking`, each a feature. Executed: the
+shared profile was written — `chat.disableAIFeatures: true` ("Disable and hide built-in AI features provided by GitHub Copilot"), and `false`
+for `chat.remoteAgentHostsEnabled`, `chat.editor.preferCopilotHarness`, `chat.defaultToCopilotHarness`, `chat.editor.workingSet.enabled`,
+`chat.agentsWindowBanner.enabled`, `chat.canvases.enabled` — and the next first launch logged `agent host started` and the renderer's three
+`AgentHost:renderer` lines as before, its socket standing in the folder; the same throwaway then restored the profile to `{\n}`.
+**Blocked:** an argument of VS Code's was not read: the build is under `.vscode-test/`, where the loop's session may not read — Read and Bash
+were both refused on a path under it — unblocked when a human answers two things in this record: what `code --help` names for the agent
+host, and what a search of the app's `out/` for `vscode-ah-` says of what starts the process and of where the folder's name comes from. Then an
+argument that keeps it from starting → the launcher hands it to VS Code, with a spec; none → the item is closed as VS Code's own and
+GOTCHAS.md gets the four bullets above. A session will not come by itself — step 2 skips `[!]`, and on `autonomy` since `69f28c3` the item
+stands on the tooling lane's `#full tooling` line, which comes back once the candidate is pinned: the integrator marks it `[ ]` on a lane's
+line, or hands its id to a session.
+**Attempts:** 1 (nothing is parked)
+**For a human, the folders standing:** 142 `vscode-ah-*` in `$TMPDIR` at 02:51 (121 of 125 empty at 02:33). Three held a socket:
+`vscode-ah-eb22410aa03d` and `vscode-ah-14e854249661`, whose users were not read — another lane's first launch or a VS Code of the human's own
+—, and `vscode-ah-0c4f26a2cbd5`, whose modification time is 2026-12-04T15:03:59Z: a socket that has stood since and was there at every reading
+from 19:38Z; whether its instance was killed, closed or still runs was not read. `rm -rf "$TMPDIR"/vscode-ah-*` with no VS Code running removes
+them (not run), and each run of the suite that reaches its second launch adds one back. Not read: whether the probe's two instances leave two
+per run (as their row of CLAUDE.md says, fresh profiles), and what removed the 1066 of the Why — the oldest survivor was born about three days
+before, which fits macOS's removal of what the temporary folder has held unaccessed for three days, as remembered and not read. For the search,
+VS Code's public source is plainer than the app's `out/`: its CLI options are one table in `src/vs/platform/environment/node/argv.ts`, as
+remembered and not read.
+**Known limit (no defect a user meets, so no item of its own — the freeze of 2026-12-07):** the launcher's second launch leaves one empty
+folder per run, and the probe's two instances leave two as their row of CLAUDE.md says. Whether the launcher and the probe are to remove a
+folder neither made nor named — the one each launch's `agenthost.log` names, once VS Code has closed and the folder is empty — is a human's
+decision, moot if an argument keeps the agent host from starting: filed once the freeze is over, if the answer is yes. The launcher removes by
+the pid in the name (INFRA-20b), and these names carry none; for a builder: the second launch's `agenthost.log` goes with its profile —
+`removeBoth` in the `finally`, `removedOnExit` on the interrupt path —, so the name is read before the profile goes.
 
 ### [ ] INFRA-190 · Two calls of the download helper in one process share the first one's temporary folder, which that one removes at its end `S`
 **Why:** Review of INFRA-20b. `underDeadline` (`src/test/vscodeDownload.ts`) sets `TMPDIR` to a temporary folder of the run's own for
