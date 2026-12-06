@@ -10277,7 +10277,63 @@ says why nothing is changed.
 under whichever comes last, and a reader looking for the section finds two. No spec reads the CHANGELOG's headings.
 **Done when:** one `### Development` heading under `## [Unreleased]`, its bullets in the order they were added; a spec that reads the CHANGELOG
 refuses a second heading of one name under a version — or the record says why none is written.
+**Not to be built by the tooling lane:** built on `autonomy` by a subagent (`ed2ca3a`, 2026-12-06; taken off the lane's list there by
+`9673b8f`). A lane's branch that shows this item `[ ]` is behind `autonomy`: the lane's cut-off build of 2026-12-05 is parked on
+`wip/INFRA-165` (INFRA-229), and INFRA-161 is built there too (`24ec395`).
 **Notes:** every lane adds a bullet there: the integrator folds them at an integration, when no lane has the file open.
+
+### [ ] INFRA-229 · INFRA-165 was built twice: the lane's reading is on `wip/INFRA-165`; Markdown reads six shapes that no reading refuses `S`
+**Why:** On `autonomy` a subagent's build of INFRA-165 stands, `ed2ca3a` (2026-12-06 00:35): a describe of `src/test/unit/readme.test.ts`
+(`changelogHeadings`, `repeatedHeadings`) that knows a heading by its line's text — `startsWith('## ')` names the version,
+`startsWith('### ')` a heading —; `9673b8f` took the item off the tooling lane's list on `autonomy` twelve minutes before. The tooling lane's
+session of 2026-12-05 had built it too — `src/test/unit/changelog.test.ts`, 155 lines, its record saying a review was had — and was cut off
+before its commit. Its tree is parked on the branch `wip/INFRA-165` and on no lane branch: two builds of one item conflict at an integration
+(P2-424's record). Both readings know a heading by its text, so both stay green where Markdown shows a reader a second heading of one name
+[executed 2026-12-07, macOS arm64, vitest 5.1.2: a throwaway `it` of `src/test/unit/readme.test.ts`, since removed, holding each reading's
+functions as its file has them; `[]` from both for six texts — `### Fixed ###` beside `### Fixed`; `### Fix\-ed` beside `### Fix-ed`;
+`### Fix&#101;d` beside `### Fixed`; `###` and a tab before `Fixed`, beside `### Fixed`; a `### Fixed` four spaces from the margin under
+`- item`, beside one at the margin; a second `## [Unreleased]` whose sub-heading the first does not have]. That Markdown reads each as the
+heading it shows is by its rules as remembered — the closing sequence, escapes and entities, a tab after the hashes, a list item's content up
+to three spaces past its marker —; no renderer was run. None is in the file [read 2026-12-07 on `60750d5`: its 20 `### ` lines and 7 `## `
+lines listed by `git grep -n`, and `git grep` finding no indented `###`, no tab after hashes, no fence, no closing hashes, no escape and no
+entity in a heading line; `## [Unreleased]` once]. Three shapes part the two [executed, the same throwaway]: a `### Fixed` indented two
+spaces inside a list item, which `ed2ca3a`'s does not read; one inside a fenced block, which it counts — red where Markdown shows one
+heading —; a repeat after a `## 1.9` inside one, under which its version turns `1.9` — green where Markdown shows two. The parked reading
+reads all three as Markdown does — it refuses the first and the third, and does not count the second —; its record lists mutants for its
+fence rows.
+**Done when:** each of the six shapes is read as Markdown renders it — a row and a mutant of its own, in the reading that stands — or named in
+that spec's comment as a limit, with why; and the record under INFRA-165 says what became of `wip/INFRA-165`: its three shapes carried into
+the standing reading, or the branch dropped.
+**Notes:** The parked tree's gate, run again on that tree — `wip/INFRA-165`: `60750d5` and the four files — [executed 2026-12-07, macOS arm64:
+`npm run check` 64 files, 4235 tests; `npm run test:ext` on 1.149.0 369 passing, 8 pending, then 1 passing, `Exit code: 0` twice]; its
+record's mutants are that session's, not run again. The two builds fold the CHANGELOG alike [executed: `git diff ed2ca3a -- CHANGELOG.md` on
+the parked tree, no fold's line in a hunk], and both records read "in the order they were added" as none moved within its list, to ratify.
+Were the parked tree merged and not dropped [read from that diff]: its Development bullet and `ed2ca3a`'s stand about 380 lines apart, so
+a merge would keep both, and its CLAUDE.md names `changelog.test.ts`, which the standing build has not. The parked BACKLOG.md holds the
+building session's filing of the shapes as INFRA-228, an id the infra lane took meanwhile (`2963989`). Filed beside INFRA-165 in the infra
+inbox for the integrator to route: the tooling lane has no inbox heading.
+
+### [ ] INFRA-230 · A round begun before an item went to a subagent still names it in the lane's `LOOP_ITEMS` — needs human `S`
+**Why:** An item the integrator hands to a subagent is taken off the lane's line of `scripts/lanes.conf` on `autonomy`, and the subagent's commit
+closes it there — the tooling lane's INFRA-165 and INFRA-161, by `9673b8f`, `ed2ca3a` and `24ec395` on 2026-12-06. A lane's `LOOP_ITEMS` is
+read once, at a round's start, from that file of the checkout that runs `scripts/lanes.sh` — the main one, on `autonomy` (its lines 16 to 18,
+68 to 69 and 175); the lane's own copy is read by nothing. So a round begun before the routing commit still names the item, and a lane is
+synced at a round's start alone (`sync_lanes`, lines 99 to 113): for the rest of that round its BACKLOG reads `[ ]` too, and an iteration by
+the skill's step 2 takes the item when its turn comes by file order — INFRA-165 first, INFRA-161 later — and builds it over the subagent's
+commit. Step 8's road is shut: a `[!]` record changes the item's heading line, which the subagent's commit also changes, and adds lines where
+its record does, so the lane's next sync would conflict and `sync_lanes` would die. Found by the review of INFRA-229's filing: the tooling
+lane's session of 2026-12-07, started by hand in such a round, read `git log HEAD..autonomy` before it committed anything and parked its
+cut-off build of INFRA-165 instead.
+**Done when:** needs human — both scripts are guardrails (CLAUDE.md, Autonomy rule 7) and the skill stands under `.claude/`: a rule for the
+integrator, a human's to write, that items go to subagents between rounds alone; or `.claude/skills/iterate/SKILL.md` gets a step before its
+step 2 — an item whose heading reads `[x]` on the integration branch, read by `git log --oneline HEAD..autonomy` and `git show
+autonomy:BACKLOG.md`, is not taken but named in the result —; or `scripts/lanes.sh` or `scripts/loop.sh` syncs a lane before each of its
+iterations. Until one is built, the blocks of INFRA-165 and INFRA-161 on the lane's branch carry a paragraph for its next session.
+**Notes:** [read 2026-12-07, not run: `scripts/lanes.sh` — the list read at 16 to 18 and 168, handed on at 175 as `LOOP_ITEMS`;
+`sync_lanes` at 99 to 113, called at 166 by `cmd_run`, which dies on a lane worktree that is dirty (103) and on a conflicting sync (107)]
+[executed 2026-12-07 in the tooling worktree, whose HEAD `60750d5` is what the sync at its round's start brought: `git log --oneline
+HEAD..autonomy` lists the three commits, and INFRA-165 and INFRA-161 read `[ ]` in its BACKLOG.md] Once that round is over the two paragraphs
+say nothing that the `[x]` on `autonomy` does not: the integrator's to drop at an integration.
 
 ### [ ] INFRA-167 · A key of a notebook's reach that the log does not resolve ends the run, where the suggest widget's is one more try `S`
 **Why:** The review of INFRA-126. `reachFocusedSuggestion` presses ctrl+space through a `resolve` whose rejection is caught — a ctrl+space the
@@ -13973,6 +14029,8 @@ since INFRA-152; in the download `endAsSignalled` keeps the signal's own status 
 failed output (130; INFRA-150). A shell reading `$?` sees 1 for one phase and 143 for the other.
 **Done when:** a human decides — the interrupt's 1 everywhere, as the Done when of INFRA-152 has it ("as SIGINT does"), or the signal's status
 once the cleanup is over — and the decision is written here; if the latter, a spec of `src/test/unit/brokenOutput.test.ts` holds it.
+**Not to be built by the tooling lane:** built on `autonomy` by a subagent (`24ec395`, 2026-12-06; taken off the lane's list there by
+`9673b8f`). INFRA-165, above, was built there the same way.
 **Notes:** Filed beside INFRA-157 by the tooling lane, which has no inbox; the integrator routes it. Needs a human. The recommendation of
 INFRA-152's session: leave it at 1.
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** status 1 everywhere, as INFRA-152's Done when ("as SIGINT
