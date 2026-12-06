@@ -4471,6 +4471,8 @@ a human's reading.
 **Done when:** decided — nothing; `revealRange` of the line after the problem, as little as VS Code scrolls; the problem's first line at the
 top —, and where something is: the seam reveals it on the editor that took the problem, a suite spec reads `editor.visibleRanges` after the
 insert with the view scrolled away beforehand, README's paragraph on `leetcode.insertPosition` says so, and P2-90's record names the change.
+**Decision (human, 2026-12-07 — the user asked the integrator to decide for them):** `revealRange` of the line after the problem, as little as VS
+Code scrolls (`TextEditorRevealType.Default`): the cursor comes into sight and a view that already shows it does not move. A fix for release 1.1.
 
 ### [x] P2-427 · A diff in front of the file's own group, its side the active editor, of no column: the file shown again takes no focus `S`
 **Why:** From the review of P2-191's record, by reading; not run. `editorShowing` (`src/fetchAndInsert.ts`) asks for the focus when VS Code's
