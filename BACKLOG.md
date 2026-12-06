@@ -4422,7 +4422,7 @@ mutant, and the header's Not read names the rest.
 **Done:** this commit — closed unbuilt, a known limit (human, 2026-12-07 — the user's words: "Close them", under the feature freeze for release
 1.1, "focus on completing the project"): what the **Why:** above describes stands as it is, recorded here; nothing was changed for it.
 
-### [ ] INFRA-227 · README's shortcut section and CLAUDE.md's probe row say the palette, edit mode and the Problems view were not run on Windows `S`
+### [x] INFRA-227 · README's shortcut section and CLAUDE.md's probe row say the palette, edit mode and the Problems view were not run on Windows `S`
 **Why:** From the review of INFRA-166 (2026-12-05). README's section says "Edit mode, the palette and the Problems view were measured on macOS
 and, in CI, on Linux; on Windows not yet", and a line on "On Windows it was measured in every place and state but edit mode, the
 palette and the Problems view"; CLAUDE.md's row of the keybinding probe says of its four places "Run on Linux in CI in both passes in run
@@ -4435,6 +4435,10 @@ green; no code changes.
 **Notes:** filed by lane tooling beside INFRA-224 to 226, its lane having no inbox heading — for the integrator to route. [read from the
 record, not from the log] Which PASS lines are those states's was not read: before the places change, a human or the integrator reads the
 run's log for them, and should a state have been skipped there the places stand and this says so.
+**Done:** this commit — README's "Keyboard Shortcut" and CLAUDE.md's probe row say edit mode, the palette and the Problems view were pressed
+on Windows with 1.149.0 and passed (run 47255356477, again in 47691351309); README's other Windows lines say 1.148.0 and 1.149.0, its
+"but edit mode, the palette and the Problems view" kept as 1.148.0's. Not from the log, which no session read: from the records — `all checks
+passed`, 137 PASS, Linux's whole count, and a state not got to is no pass. The CI row's 1.148.0 record is left as it is. No code (2026-12-07)
 
 ### [x] P2-428 · P2-377's skip takes a key that reaches no file after one arrived for the window's: on 1.74.0 no mutant of the focus in a diff's command turns a spec red `S`
 **Why:** From the review of P2-197b, by reading. The specs of the focus (P2-180's, P2-185's and the two of P2-197b, `src/test/suite/fetchAndInsert.test.ts`)

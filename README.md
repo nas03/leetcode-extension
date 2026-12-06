@@ -74,11 +74,11 @@ Each is a chord: press the first pair, release it, then press the second while t
 editor that has the focus, and `LeetCode: Run Examples` and `LeetCode: Debug Examples` run the file in it, so their chords work there alone; the others work wherever the focus is but in a terminal, which
 keeps the first pair for its shell. To change one, open *Preferences: Open Keyboard Shortcuts* and search for `leetcode.`.
 Measured with the keybinding probe of this repository (`scripts/test/keybinding.test.js`), run by hand on macOS and in CI on
-Linux and on Windows, with VS Code 1.148.0 on each and with 1.149.0 on Linux as well: the first pair starts each chord, and the
+Linux and on Windows, with VS Code 1.148.0 on each and with 1.149.0 on Linux and on Windows as well: the first pair starts each chord, and the
 chords of `LeetCode: Fetch Problem`, `LeetCode: Fetch Daily Problem`, `LeetCode: Refresh Problem List`,
 `LeetCode: Open Problem in Browser`, `LeetCode: Copy Problem Link`, `LeetCode: New Problem File` and `LeetCode: Show Hints`
 run their commands; the second keys of `LeetCode: Run Examples` and `LeetCode: Debug Examples` were not pressed. On Windows
-every check of the probe passed, and on Linux every check passed with VS Code 1.149.0: each of the nine chords was started
+every check of the probe passed, with VS Code 1.148.0 and with 1.149.0, and on Linux every check passed with VS Code 1.149.0: each of the nine chords was started
 with the extension installed, and the seven above ran their commands. The runs with 1.148.0 on Linux were earlier ones, with
 fewer states and places in the probe — and, in the two runs of 2026-11-30, fewer chords: seven chords were started with the
 extension installed, and three ran their commands — `LeetCode: Fetch Problem`, `LeetCode: New Problem File` and
@@ -97,13 +97,15 @@ switched off there. Outside an editor, with the file tree of the Explorer or the
 it either, and in a terminal no chord of this extension starts there. In a notebook, in command mode — a cell focused, its
 editor not — and in edit mode — the editor of a cell focused —, VS Code binds it to nothing as well. Nor with the Command Palette open
 on its input, nor in the Problems view with a problem of an opened file listed and its row focused. Edit mode, the palette and the
-Problems view were measured on macOS and, in CI, on Linux; on Windows not yet. All of this was measured on macOS — with
+Problems view were measured on macOS and, in CI, on Linux and on Windows — there with VS Code 1.149.0, every check passed
+(CI run 47255356477, and again in run 47691351309). All of this was measured on macOS — with
 the probe, run by hand,
 and with VS Code 1.74.0 as well. With the extension installed, the keybinding probe measured that the first pair starts a chord
 with the file tree of the Explorer, with the Output panel focused, with the Command Palette open and in the Problems view, and is
 pressed no further there, as its second key would run a command — on macOS with VS Code 1.148.0, 1.149.0 and 1.74.0, the Problems
-view on the last two, and in CI on Linux with 1.149.0. `Ctrl+Alt+J` is its Windows/Linux counterpart. On Windows it was measured
-in every place and state but edit mode, the palette and the Problems view, with the same result on every count. On Linux it was
+view on the last two, and in CI on Linux and on Windows with 1.149.0. `Ctrl+Alt+J` is its Windows/Linux counterpart. On Windows it was measured
+in every one of them, in CI with 1.149.0 — with 1.148.0 in every place and state but edit mode, the palette and the Problems view —,
+with the same result on every count. On Linux it was
 measured in every one of them, in CI with 1.149.0: without the extension, `Ctrl+Alt+J` is bound to nothing in each of those, a
 terminal included — there the key is read from the soft dispatch the terminal asks of VS Code's keybinding service —; with the
 extension installed it starts a chord in an editor, in each of the six states, a notebook's edit mode included, and in the four places
