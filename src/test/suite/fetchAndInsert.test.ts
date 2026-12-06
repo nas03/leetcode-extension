@@ -12,7 +12,7 @@ import { FetchAndInsertDeps, fetchAndInsert, outputPanelMessage, ProblemSelectio
 import { LeetCodeError } from '../../leetcodeApi';
 import { LeetCodeProblem } from '../../leetcodeCrawler';
 import { formatProblemContent } from '../../text/python';
-import { asVSCodeWritesIt, removeFolder } from './everyOS';
+import { asVSCodeWritesIt, inLineEndingsOf, removeFolder } from './everyOS';
 import { withOutputChannel } from './outputPanel';
 import { openUntitled } from './untitled';
 
@@ -358,7 +358,7 @@ suite('fetchAndInsert', () => {
             assert.deepStrictEqual(shown.progress, []);
             assert.deepStrictEqual(shown.errors, [outputPanelMessage]);
             assert.deepStrictEqual(shown.information, []);
-            assert.strictEqual(output.editor.document.getText(), 'output line 1\n');
+            assert.strictEqual(output.editor.document.getText(), inLineEndingsOf(output.editor.document, 'output line 1\n'));
         });
     });
 

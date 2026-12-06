@@ -838,7 +838,8 @@ written before that day — is this list.
   through `asVSCodeWritesIt` (`src/test/suite/everyOS.ts`, `vscode.Uri.file(p).fsPath`) — a filter `fsPath === file` read `[]` there, and
   a "not shown" check by it is vacuous. A temporary folder whose files VS Code had open answered `EBUSY` to `rm` right after
   `closeAllEditors`: `removeFolder` retries it, up to 5.5 s, and rejects when it never could. An untitled document of one line with no
-  line break takes the platform's CRLF, so a spec's expected text goes through `inLineEndingsOf(document, …)`. Python's text mode writes
+  line break takes the platform's CRLF, so a spec's expected text goes through `inLineEndingsOf(document, …)`. So does an Output channel's text: `appendLine('output line 1')` read back `'output line 1\r\n'` [read from CI run 47677916285,
+  `windows-latest`, VS Code 1.149.0: P2-42's spec of the channel red there alone, 383 passing]. Python's text mode writes
   `\r\n`; Run Examples counts a line break as one character since INFRA-211. The runner names the solution as a Python string, with
   its backslashes doubled on Windows: a spec looks for `pythonLiteral` of the path, not the path.
 - Where VS Code leaves the cursor after an edit of `TextEditor.edit` [executed 2026-12-03, macOS arm64, VS Code 1.149.0; a throwaway spec of
