@@ -33,7 +33,8 @@ import { openUntitled } from './untitled';
 // The captures read here by name, each by its source as CLAUDE.md's "Network" convention asks (BACKLOG P2-299, P2-398); every one a human's,
 // made with a script of .claude/loop/live-capture/, unauthenticated, and what it holds in the record of the item named with it:
 //   live-two-sum.json (2026-11-30, capture.mjs; BACKLOG P2-46, P2-62), live-hints-two-sum.json (2026-11-30, capture2.mjs; BACKLOG P2-73),
-//   live-examples-two-sum.json (2026-11-30, capture2.mjs; BACKLOG P2-87); the pages of the problem list through `capturedList.ts`, whose header names theirs
+//   live-examples-two-sum.json (2026-11-30, capture2.mjs; BACKLOG P2-87), live-binary-tree-inorder-traversal.json (2026-12-01, capture3.mjs;
+//   BACKLOG P2-171); the pages of the problem list through `capturedList.ts`, whose header names theirs
 
 /** The repository, from `out/test/suite`. */
 const root = path.resolve(__dirname, '../../..');
@@ -45,22 +46,32 @@ const covered = [
 ];
 
 const twoSumUrl = 'https://leetcode.com/problems/two-sum/';
+const inorderUrl = 'https://leetcode.com/problems/binary-tree-inorder-traversal/';
 
 /**
- * LeetCode, as far as the commands ask it, for Two Sum: its problem, hints and examples as captured; a problem list of Two Sum alone and a
- * daily challenge that is Two Sum, written in the shape of the captures (`live-list-page-skip100.json`, `live-daily.json`), which hold other
- * problems. Each request's operation is recorded in `asked`; any other query fails the spec.
+ * LeetCode, as far as the commands ask it, for Two Sum: its problem, hints and examples as captured; a problem list of Two Sum and Binary Tree
+ * Inorder Traversal — the tree problem of BACKLOG P2-171, whose problem is captured too — and a daily challenge that is Two Sum, written in the
+ * shape of the captures (`live-list-page-skip100.json`, `live-daily.json`), which hold other problems. Each request's operation is recorded in
+ * `asked`; any other query, and a problem asked for that is neither, fails the spec.
  */
 function leetCode(asked: string[]): Transport {
-  return async (query) => {
+  return async (query, variables) => {
     const operation = /query\s+(\w+)/.exec(query)?.[1] ?? query;
     asked.push(operation);
     switch (operation) {
-      case 'questionContent': return captured('live-two-sum.json');
+      case 'questionContent':
+        switch (variables.titleSlug) {
+          case 'two-sum': return captured('live-two-sum.json');
+          case 'binary-tree-inorder-traversal': return captured('live-binary-tree-inorder-traversal.json');
+          default: throw new Error(`a problem the acceptance pass does not answer: ${String(variables.titleSlug)}`);
+        }
       case 'questionHints': return captured('live-hints-two-sum.json');
       case 'questionExamples': return captured('live-examples-two-sum.json');
       case 'problemsetQuestionList':
-        return { data: { problemsetQuestionList: { total: 1, questions: [{ difficulty: 'Easy', frontendQuestionId: '1', paidOnly: false, title: 'Two Sum', titleSlug: 'two-sum' }] } } };
+        return { data: { problemsetQuestionList: { total: 2, questions: [
+          { difficulty: 'Easy', frontendQuestionId: '1', paidOnly: false, title: 'Two Sum', titleSlug: 'two-sum' },
+          { difficulty: 'Easy', frontendQuestionId: '94', paidOnly: false, title: 'Binary Tree Inorder Traversal', titleSlug: 'binary-tree-inorder-traversal' },
+        ] } } };
       case 'activeDailyCodingChallengeQuestion':
         return { data: { activeDailyCodingChallengeQuestion: { question: { questionId: '1', title: 'Two Sum', titleSlug: 'two-sum' } } } };
       default: throw new Error(`a query the acceptance pass does not answer: ${operation}`);
@@ -184,12 +195,12 @@ suite('acceptance: every command on one crawler and captured LeetCode answers (P
   });
 
   // BACKLOG P2-380. The problem list `leetCode` answers with is written by hand, "in the shape of the captures", which hold other problems:
-  // its one difficulty and its one flag are LeetCode's own, held to the captured page of the problems 1 to 100 as
+  // its difficulties and its flags are LeetCode's own, held to the captured page of the problems 1 to 100 as
   // `src/test/suite/pickProblem.test.ts` holds its pages. The transport is asked for that page as a search asks it: the page is its literal alone
-  test("the problem list of the pass spells LeetCode's own difficulty and flag for Two Sum", async () => {
+  test("the problem list of the pass spells LeetCode's own difficulty and flag for Two Sum and Binary Tree Inorder Traversal", async () => {
     const answer = await leetCode([])('query problemsetQuestionList', {}) as { data: { problemsetQuestionList: { questions: { frontendQuestionId: string; difficulty: string; paidOnly: boolean }[] } } };
     const onTheCapturedPages = answer.data.problemsetQuestionList.questions.filter(question => capturedDifficulties.has(question.frontendQuestionId));
-    assert.deepStrictEqual(onTheCapturedPages.map(question => question.frontendQuestionId), ['1']);
+    assert.deepStrictEqual(onTheCapturedPages.map(question => question.frontendQuestionId), ['1', '94']);
     for (const question of onTheCapturedPages) {
       assert.strictEqual(question.difficulty, capturedDifficulties.get(question.frontendQuestionId), question.frontendQuestionId);
       assert.strictEqual(question.paidOnly, capturedPaidOnly.get(question.frontendQuestionId), question.frontendQuestionId);
@@ -205,6 +216,37 @@ suite('acceptance: every command on one crawler and captured LeetCode answers (P
     assert.ok(text.includes('def twoSum(self, nums'), text);
     // The examples are left out by default
     assert.ok(!text.includes('Example 1'), text);
+    assert.deepStrictEqual(asked, ['problemsetQuestionList', 'questionContent']);
+  });
+
+  // BACKLOG P2-171. A tree problem as LeetCode answers it (captured): its python3 starter defines `TreeNode` in comments above the class, and
+  // the extension writes that definition as code. The lines are the capture's own with each `# ` taken off, written out here — not computed by
+  // `uncommentClassDefinitions` —, so a starter left commented, or uncommented otherwise, is red. A list entry whose number is not one (`LCP …`)
+  // is no part of the pass: LeetCode's list as captured holds none (the item's Decision of 2026-12-01)
+  test('Fetch Problem, a tree problem: its commented TreeNode written as code above the Solution class', async () => {
+    const file = path.join(folder, 'inorder.py');
+    fs.writeFileSync(file, '');
+    const editor = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(file));
+    const list = new TypedList();
+    const run = pickAndFetchProblem(crawler, { ...shown, createQuickPick: () => list, searchDelay: 0, languageSetting: () => 'auto', insertPositionSetting: () => 'top' });
+    await list.typeAndPick('inorder', 'Binary Tree Inorder Traversal');
+    await run;
+    // Whatever line ending the file took (CLAUDE.md, Gotchas)
+    const text = editor.document.getText().replace(/\r\n/g, '\n');
+    assert.deepStrictEqual(errors, []);
+    assert.ok(text.includes(`URL: ${inorderUrl}`), text);
+    const starter = [
+      '# Definition for a binary tree node.',
+      'class TreeNode:',
+      '    def __init__(self, val=0, left=None, right=None):',
+      '        self.val = val',
+      '        self.left = left',
+      '        self.right = right',
+      'class Solution:',
+      '    def inorderTraversal(self, root: TreeNode | None) -> list[int]:',
+    ].join('\n');
+    assert.ok(text.includes(starter), text);
+    assert.ok(!text.includes('# class TreeNode'), text);
     assert.deepStrictEqual(asked, ['problemsetQuestionList', 'questionContent']);
   });
 
@@ -235,7 +277,7 @@ suite('acceptance: every command on one crawler and captured LeetCode answers (P
     await refreshProblemList(crawler, { ...shown, withProgress: (task) => task({ report: () => undefined }, { isCancellationRequested: false, onCancellationRequested: () => ({ dispose: () => undefined }) }) });
     assert.deepStrictEqual(errors, []);
     assert.strictEqual(information.length, 1);
-    assert.match(information[0], /\b1\b/);
+    assert.match(information[0], /\b2\b/);
     assert.deepStrictEqual(asked, ['problemsetQuestionList', 'problemsetQuestionList']);
   });
 
