@@ -560,19 +560,39 @@ describe("the row that says a search waits for LeetCode's problem list (BACKLOG 
     // letters typed matching a label from its first letter went above a favourite whose word began with them — `fe` over `Transaction
     // Fee` with a label `Fetching…` — where a word of the label's that began so stayed under it (`le`, `ca`, `co`). So no word of a
     // captured title begins with them. Where VS Code lists the row under the three words is the suite's reading (src/test/suite/pickProblem.test.ts)
-    it("holds no word a search is likely to type: not `list`, `problem` or `download`, no digit, and no word or word's start of a captured title", () => {
-        const label = downloadingRow.label.toLowerCase();
+    // BACKLOG P2-420: the label is read from the list — from the row the command makes while a search waits for a crawler that keeps no
+    // list — and not from this file's constant `downloadingRow`, which the other specs hold to the row the command makes. So a label
+    // changed in the command alone turns this spec red too: it stands on its own. A failure of it names the titles read — the five
+    // captured pages', 500 of LeetCode's problems, the list the loop has offline (rule 9) — for a word of a title past them is not seen
+    // here; widening them needs a human's capture of the rest of the list.
+    it("holds no word a search is likely to type: not `list`, `problem` or `download`, no digit, and no word or word's start of a captured title — the five captured pages' 500", async () => {
+        const list = ownList();
+        const asked: Asked[] = [];
+        const run = opened(list, crawlerAskedBy(asked, () => false));
+        await typed(list, '8');
+        // The search is asked and has not answered, and no favourite is kept: the row the command makes is the list's one row, its last
+        expect(asked).toHaveLength(1);
+        expect(list.items).toHaveLength(1);
+        const row = list.items.at(-1);
+        list.escape();
+        await run;
+
+        expect(row?.label, 'the row on the list has a label').toBeTypeOf('string');
+        const label = row?.label.toLowerCase() ?? '';
         for (const word of ['list', 'problem', 'download']) {
             expect(label.includes(word), `"${word}" in the label`).toBe(false);
         }
         expect(label, 'the label holds no digit: a number typed does not match it').not.toMatch(/[0-9]/);
 
+        // The titles the label's words are held against — the count held too, for the two checks and this spec's title say it in a failure
+        expect(capturedTitles, "the titles read are the five captured pages' 500").toHaveLength(500);
         const titleWords = new Set(capturedTitles.flatMap((title) => title.toLowerCase().split(/[^a-z0-9']+/)));
+        const read = "the titles read are the five captured pages' 500, and a word of a title past them is not seen";
         for (const word of label.split(' ')) {
-            expect(titleWords.has(word), `"${word}" of the label is a word of a captured title`).toBe(false);
+            expect(titleWords.has(word), `"${word}" of the label is a word of a captured title: ${read}`).toBe(false);
         }
         const start = label.split(' ')[0].slice(0, 2);
-        expect([...titleWords].filter((word) => word.startsWith(start)), `a word of a captured title begins with "${start}"`).toEqual([]);
+        expect([...titleWords].filter((word) => word.startsWith(start)), `a word of a captured title begins with "${start}": ${read}`).toEqual([]);
         // The controls: the reading knows a title's word where there is one, and a word beginning with two letters where there is one —
         // `fetching` for a first word would have found `fee`
         expect(titleWords.has('list')).toBe(true);

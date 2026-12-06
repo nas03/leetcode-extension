@@ -8450,7 +8450,7 @@ comment over its constant names the first case alone); the mutants it read, not 
 the detail, for the row is new since the last release; the doc comment of `downloadingRow` and the comment over the unit spec's three cases
 say the decision. Nothing in README, which quotes the label alone.
 
-### [ ] P2-420 · The label's unit spec reads the spec's constant, not the row the command makes, and knows 500 of LeetCode's titles `S`
+### [x] P2-420 · The label's unit spec reads the spec's constant, not the row the command makes, and knows 500 of LeetCode's titles `S`
 **Why:** Found in the review of P2-368 (loop-reviewer, APPROVE). The spec "holds no word a search is likely to type"
 (`src/test/unit/pickProblem.test.ts`) reads the label of the file's constant `downloadingRow`, which is held to the row the command
 makes by other specs alone — the P2-369 specs' `toEqual(downloadingRow)` and the suite's `pick.items.at(-1)`. And the words it holds
@@ -8463,6 +8463,37 @@ there is one.
 **Notes:** Nothing is unchecked today — the two constants are held to the code by the specs named —; this makes the label's spec stand
 on its own. [read, not run] A label in `downloadingRow` (`src/pickProblem.ts`) changed alone turns the specs named red and the label's
 spec green, for it reads the constant.
+**Done (2026-12-07):** this commit — the label's spec reads the row the command makes and holds that row's label. `pickProblem` on a list of
+the spec's own with a crawler that keeps no list, `8` typed: the search is asked — held — and never answered, and no store of favourites is
+given, so the list's one row — held — is the row, read as `list.items.at(-1)`; the list is closed, then the label's four checks run, as before.
+`downloadingRow` is read nowhere in that spec. A failure of it says what titles were read: the spec's title ends "a captured title — the five
+captured pages' 500", the check of a title's word and the check of a word's start say so in their message, and the count is held first —
+`capturedTitles` has 500 —, read so by this session: that count is red the day the pages read are no longer 500 titles; "five" is said of
+`capturedList.ts`'s `pages`, that module's own, held by nothing here. Nothing is widened: no capture of the rest of the list is in
+`responses/` — the five pages and the page past the end [read by `git grep -l`] —, so no `Captured` line is added.
+No source, README, CHANGELOG or CLAUDE.md line changed: nothing is user-visible. The mutants, the label's spec alone under `-t` and the file
+restored after each [executed 2026-12-07, macOS arm64, vitest 5.1.2]: before the change the command's label `"Awaiting LeetCode's catalogue
+tree"` left the spec green — 1 passed | 46 skipped: the Notes' reading, run; the whole file not run under it —; after it, that label is red by
+`"tree" of the label is a word of a captured title: the titles read are the five captured pages' 500, and a word of a title past them is not
+seen`; `Costing LeetCode's catalogue` by `a word of a captured title begins with "co"` with the same said after it — 33 words of the titles
+begin so —; `Awaiting LeetCode's catalogue 2` by the digit; `Awaiting LeetCode's problem catalogue` by `"problem" in the label`. This file's
+constant alone, its label changed, leaves the spec green (1 passed | 46 skipped) and turns 19 of the file's other specs red (19 failed | 28
+passed, the file whole). A page dropped from `capturedList.ts` is red by `the titles read are the five captured pages' 500: expected [
+Array(400) ] to have a length of 500 but got 400`. Gate before the review: `npm run check` 4230 tests in 63 files; `npm run test:ext` on VS
+Code 1.149.0 369 passing, 8 pending, then 1 passing, exit 0 for both launches — the baseline the same. Not run: the floor, the probe, CI,
+Linux, Windows.
+Review (loop-reviewer, foreground: 7.1 min / 135.4k tokens / 30 tool uses; read-only — `npm run check` run by it, 4230 in 63, and the
+spec's file, 47 passed; no mutant): APPROVE, no must-fix; two should-fix taken — "the wording is red the day it is no longer true" said
+more than is held: the count alone is, "five" being `pages`', that module's own; and both files are staged before the commit, the spec's
+copy in the index having been four comment lines behind. Its follow-ups, none filed: the check of a title's word is by whole word while VS
+Code matches the letters typed wherever they stand (BACKLOG P2-306) — `cat` of `catalogue` —, P2-368's design, whose suite row holds it
+(`cat`: the row under `Cat and Mouse`, its record); and the bodies of P2-47's 43 requests, of which its record names two kept as files,
+would make the widening a human's copy — the Done when's last sentence. It verified the Done when clause by clause; that no wrong label
+passes and no right one fails — an undefined label at the type check, an empty one at the first word's start, every title word beginning
+so; that the five pages hold 500 titles and 33 words begin with `co`, none with `aw`; and that nothing in the tree describes the spec as it
+was (the suite's "held by a unit spec" still true, `src/pickProblem.ts`'s comment unchanged and true). Gate on the final tree: `npm run
+check` 4230 tests in 63 files, the last run after this record's last line; the extension run above is on the final code, this record's
+lines after it. About 61 raw lines in two files for an `S`: the spec's 28, BACKLOG's 33 — the record 32, the checkbox 1.
 
 ### [ ] P2-410 · VS Code lists the rows by its own match score once text is typed: the favourites come neither first nor in the search's order `S`
 **Why:** Found in the measurement of P2-366. [executed 2026-12-03, macOS arm64, VS Code 1.149.0, a QuickPick of VS Code's own with no command,
