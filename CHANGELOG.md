@@ -128,6 +128,36 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   single quotes that mark code and `<SUP>2</SUP>` its `^`, and a `<` that opened no tag inside the bold or the italic passage went with the closing
   tag. `<li><div/>one</li>` left the marker alone on its line, where `<li><p>one</p></li>` did not. LeetCode has not been seen to send any of these
   (BACKLOG P2-254).
+- **The two link commands and `LeetCode: Show Hints` read a file written in another language's comments**: `LeetCode: Open
+  Problem in Browser`, `LeetCode: Copy Problem Link` and `LeetCode: Show Hints` find the problem's `URL:` line under a line
+  comment's prefix or between a block comment's opener and closer, as they do in a Python docstring. Before, such a file gave
+  no address and no problem to them, and they fell back on the problem fetched
+  last — another problem's link, or another problem's hints, when another was fetched since. Their message when nothing is found
+  says "comments" for the same reason. So a Python file of `#` comments alone, with no docstring, gives the three commands the address
+  on a `# URL:` line at its top, where they fell back on the problem fetched last (BACKLOG P2-67, P2-290).
+- A download of the problem list stopped by its cap of 2 minutes or by Cancel aborts the request it was waiting for at once,
+  where that request went on in the background until its own deadline — up to `leetcode.requestTimeoutSeconds` later (BACKLOG P2-320).
+- A download of the problem list stopped by its cap or by Cancel while it waits before asking for a page again — after a 429, or a
+  failure that passes — clears the timer of that wait too, where it ran out on its own up to 30 s later, with nothing sent when it
+  did (BACKLOG P2-365).
+- `LeetCode: Run Examples` and `LeetCode: Debug Examples`: a linked list or a tree that a method changed in place and left with a node
+  reached twice fails its example with `the linked list has a cycle` / `the tree has a cycle`, where the line named a return the method
+  does not make (`the tree returned has a cycle`) (BACKLOG P2-302).
+- `LeetCode: Run Examples` and `LeetCode: Debug Examples`: a method that returns how many first elements count fails its example when it
+  returns no `int` — a float, a bool, nothing —, with `FAIL example 1: returned 2.0, expected the whole number 2`, as LeetCode's typed
+  judge refuses it; a float equal to the number passed where the argument was exactly that long (BACKLOG P2-351).
+- `LeetCode: Run Examples` and `LeetCode: Debug Examples`: a method that returns how many first elements count may return its
+  number as `numpy`'s `int64`, or as any whole number with `__index__`: it counts as that number, where its example failed with
+  `FAIL example 1: returned 2, expected the whole number 2` under numpy 1.x, as if the number were wrong (BACKLOG P2-362).
+- **A `URL:` line written by hand as a contest page's address names its problem**: `https://leetcode.com/contest/<contest>/problems/<slug>/`
+  is read from after the last `problems/` of its path, as `https://leetcode.com/problems/<slug>/` is. `LeetCode: Show Hints` asks for that
+  problem's hints, where it asked for the problem fetched last — another problem's, when another was fetched since —, and `LeetCode: Run
+  Examples` and `LeetCode: Debug Examples` run its examples, where they refused the file. The two link commands are as before: they use the
+  address as it is (BACKLOG P2-83).
+- **A command's message says when a problem came in another language than the one asked for**: `LeetCode: Fetch Problem`,
+  `Fetch Daily Problem` and `New Problem File` write a problem LeetCode offers in Pandas alone, or in one SQL dialect, in that
+  language when asked for Python3 or MySQL, and said nothing of it — the starter alone showed it. Their message now ends
+  `LeetCode has no Python3 starter for it, so it came in Pandas` (BACKLOG P2-301).
 
 ### Changed
 
@@ -172,39 +202,6 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   count, as `Remove Duplicates from Sorted Array` and `Remove Element` do (`Output: 2, nums = [1,2,_]`), where they refused it: the number
   returned and as many first elements of the argument are compared after the call, as LeetCode's judge does — what stands past them, `_`,
   is not —, in order, or sorted where the judge the description shows sorts them (BACKLOG P2-194).
-
-### Fixed
-
-- **The two link commands and `LeetCode: Show Hints` read a file written in another language's comments**: `LeetCode: Open
-  Problem in Browser`, `LeetCode: Copy Problem Link` and `LeetCode: Show Hints` find the problem's `URL:` line under a line
-  comment's prefix or between a block comment's opener and closer, as they do in a Python docstring. Before, such a file gave
-  no address and no problem to them, and they fell back on the problem fetched
-  last — another problem's link, or another problem's hints, when another was fetched since. Their message when nothing is found
-  says "comments" for the same reason. So a Python file of `#` comments alone, with no docstring, gives the three commands the address
-  on a `# URL:` line at its top, where they fell back on the problem fetched last (BACKLOG P2-67, P2-290).
-- A download of the problem list stopped by its cap of 2 minutes or by Cancel aborts the request it was waiting for at once,
-  where that request went on in the background until its own deadline — up to `leetcode.requestTimeoutSeconds` later (BACKLOG P2-320).
-- A download of the problem list stopped by its cap or by Cancel while it waits before asking for a page again — after a 429, or a
-  failure that passes — clears the timer of that wait too, where it ran out on its own up to 30 s later, with nothing sent when it
-  did (BACKLOG P2-365).
-- `LeetCode: Run Examples` and `LeetCode: Debug Examples`: a linked list or a tree that a method changed in place and left with a node
-  reached twice fails its example with `the linked list has a cycle` / `the tree has a cycle`, where the line named a return the method
-  does not make (`the tree returned has a cycle`) (BACKLOG P2-302).
-- `LeetCode: Run Examples` and `LeetCode: Debug Examples`: a method that returns how many first elements count fails its example when it
-  returns no `int` — a float, a bool, nothing —, with `FAIL example 1: returned 2.0, expected the whole number 2`, as LeetCode's typed
-  judge refuses it; a float equal to the number passed where the argument was exactly that long (BACKLOG P2-351).
-- `LeetCode: Run Examples` and `LeetCode: Debug Examples`: a method that returns how many first elements count may return its
-  number as `numpy`'s `int64`, or as any whole number with `__index__`: it counts as that number, where its example failed with
-  `FAIL example 1: returned 2, expected the whole number 2` under numpy 1.x, as if the number were wrong (BACKLOG P2-362).
-- **A `URL:` line written by hand as a contest page's address names its problem**: `https://leetcode.com/contest/<contest>/problems/<slug>/`
-  is read from after the last `problems/` of its path, as `https://leetcode.com/problems/<slug>/` is. `LeetCode: Show Hints` asks for that
-  problem's hints, where it asked for the problem fetched last — another problem's, when another was fetched since —, and `LeetCode: Run
-  Examples` and `LeetCode: Debug Examples` run its examples, where they refused the file. The two link commands are as before: they use the
-  address as it is (BACKLOG P2-83).
-- **A command's message says when a problem came in another language than the one asked for**: `LeetCode: Fetch Problem`,
-  `Fetch Daily Problem` and `New Problem File` write a problem LeetCode offers in Pandas alone, or in one SQL dialect, in that
-  language when asked for Python3 or MySQL, and said nothing of it — the starter alone showed it. Their message now ends
-  `LeetCode has no Python3 starter for it, so it came in Pandas` (BACKLOG P2-301).
 
 ### Development
 
@@ -531,8 +528,6 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   command mode by Enter, a key of VS Code's own, and the probe holds the state to what Escape runs there, `notebook.cell.quitEdit`, as well
   as to that binding's `when` clause. Until now edit mode, the state a notebook is typed in, was nowhere the key was pressed. Measured on
   macOS with VS Code 1.149.0 and 1.74.0. No change to the extension's behaviour (BACKLOG INFRA-126).
-### Development
-
 - `.vscodeignore` keeps every `*.log` out of the package, as `.gitignore` does: vsce reads no `.gitignore`, and to it `*.log` names the
   root's files alone, so `**/*.log` is there too; `manifest.test.ts` pins both lines and lists a folder of its own with vsce (INFRA-14).
 - `.vscodeignore` keeps a file out from below the root as from it: to vsce a line without a slash names the root's files alone,
@@ -540,10 +535,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   the rest. `*.vsix` is the one without, as vsce's own defaults hold `**/*.vsix`. `manifest.test.ts` reads the lines from the file
   and lists a folder of its own with vsce for each, a file at the root and ones one and two folders below it (INFRA-145).
 - Ctrl+C, a kill or a closed terminal during the download of VS Code no longer leaves the archive it staged (up to 372 MB) in the
-  temporary folder: the launcher of `npm run test:ext` removes it and ends as the signal would have, and the keybinding probe
-  removes it beside its instances' profiles (INFRA-21).
+  temporary folder: the launcher of `npm run test:ext` removes it and exits 1, as an interrupt of a launch does (INFRA-161), and the
+  keybinding probe removes it beside its instances' profiles (INFRA-21).
 - The launcher of the extension tests no longer dies of a closed output (`npm run test:ext | head`) and leaves its VS Code holding
-  the profile: a failed write is taken as Ctrl+C, which ends that VS Code, and the run exits 1 (130 during the download) (INFRA-10).
+  the profile: a failed write is taken as Ctrl+C, which ends that VS Code, and the run exits 1, during the download too (INFRA-10,
+  INFRA-161).
 - A closed output during the second launch of `npm run test:ext` no longer leaves that launch's folder and its profile in the
   temporary folder: once that VS Code has closed with status 0 after the interrupt, the test library ends the launcher itself past
   the launch's cleanup; both are removed on the launcher's exit as well (INFRA-146).
@@ -594,6 +590,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   tree of the Explorer and in the Problems view. With a toast up, Escape hides it instead of clearing the list or leaving the cell, and a
   notebook's edit mode took a second or a third attempt in five of eleven runs on macOS; in one run of each of VS Code 1.149.0 and 1.74.0
   since this, no list state did (BACKLOG INFRA-127). No change to the extension's behaviour.
+- This section has one `### Development` heading and one `### Fixed`, where it had each twice: the bullets of the second of each follow
+  those of the first, in their order. A unit test of `readme.test.ts` refuses a heading that comes twice under one version of the file
+  (BACKLOG INFRA-165).
 
 ## 1.0.5
 

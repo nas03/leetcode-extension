@@ -2634,7 +2634,7 @@ describe('the keybinding probe without a VS Code (scripts/test/keybinding.test.j
         expect(await probe.downloadVSCode(async () => 'the executable', { repo, tmp: dir, deadline: 1000, signals })).toBe('the executable');
         expect(helper.calls).toHaveLength(1);
         expect(helper.calls[0]).toEqual({ cache: join(repo, '.vscode-test'), tmp: dir, deadline: 1000, signals, end: expect.any(Function) });
-        // By `end` the helper would end the process its own way, the signal sent again. The probe's own handler ends the run, as it did
+        // By `end` the helper would end the process its own way, with status 1 (INFRA-161). The probe's own handler ends the run, as it did
         // while the probe had a copy of the helper: this one ends nothing.
         const kill = vi.spyOn(process, 'kill').mockImplementation(() => true);
         const exit = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never);

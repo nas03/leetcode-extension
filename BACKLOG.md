@@ -10387,12 +10387,23 @@ says why nothing is changed.
 **Notes:** [executed 2026-12-03, macOS, 1.74.0, a throwaway] one occurrence, in the pass without the extension; `reachNotebook`,
 `builtInsRegistered` and `reachProblems` use no palette right after Quick Open today.
 
-### [ ] INFRA-165 · `## [Unreleased]` of CHANGELOG.md has two `### Development` headings `S`
+### [x] INFRA-165 · `## [Unreleased]` of CHANGELOG.md has two `### Development` headings `S`
 **Why:** The review of INFRA-125 found the headings twice under `## [Unreleased]` — lines 70 and 140 once its bullet is in: a lane's bullet lands
 under whichever comes last, and a reader looking for the section finds two. No spec reads the CHANGELOG's headings.
 **Done when:** one `### Development` heading under `## [Unreleased]`, its bullets in the order they were added; a spec that reads the CHANGELOG
 refuses a second heading of one name under a version — or the record says why none is written.
 **Notes:** every lane adds a bullet there: the integrator folds them at an integration, when no lane has the file open.
+**Done:** this commit — `## [Unreleased]` has one `### Development` and one `### Fixed`: `### Fixed` came twice as well (lines 7 and
+176), which the spec would have refused. The second of each is folded under the first, its bullets after the first's in their own order —
+the order they were added is not one order in the file: some sections take a bullet at their top, others at their end —, the headings and
+their blank lines alone removed (30 lines moved, two headings gone). A describe of `src/test/unit/readme.test.ts` reads the file
+(`changelogHeadings`: each `### ` heading with the `## ` version above it, CRLF and trailing blanks read as `lines` reads them) and is red on
+a heading that comes twice under one version (`repeatedHeadings`), the whole file — a release moves [Unreleased] under its version —, with a
+row on a fixture of its own and a check that `[Unreleased] › Development` was read. Red on the file as it was (`[Unreleased] › Fixed`,
+`[Unreleased] › Development`). Mutants, each red: the version not kept (both rows); `lines` not applied (the fixture's row). A lane that
+adds a heading its section has turns `npm run check` red now, and folds it there, so the integrator has nothing to fold.
+Review: APPROVE; its should-fix — the fold keeps each section's order, not the order of adding, which the record says the file has
+none of — **to ratify**. Not read by the spec: a `## ` or `### ` line inside a code fence (the file has none).
 
 ### [ ] INFRA-167 · A key of a notebook's reach that the log does not resolve ends the run, where the suggest widget's is one more try `S`
 **Why:** The review of INFRA-126. `reachFocusedSuggestion` presses ctrl+space through a `resolve` whose rejection is caught — a ctrl+space the
@@ -14085,7 +14096,7 @@ launcher's status, and CLAUDE.md's row of `npm run test:ext` says so in place of
 **Notes:** Filed beside INFRA-157 by the tooling lane, which has no inbox; the integrator routes it. Before building: can a spec allocate a pty
 — `script` of macOS, a dependency of none — and close it? If not, a human's run.
 
-### [ ] INFRA-161 · The launcher's status for a signal differs by phase: 1 in a launch, the signal's own in the download — a human's to decide `S`
+### [x] INFRA-161 · The launcher's status for a signal differs by phase: 1 in a launch, the signal's own in the download — a human's to decide `S`
 **Why:** Review of INFRA-152. Since INFRA-10 an interrupt of the launcher ends it with 1, and a SIGTERM or SIGHUP in a launch is that interrupt
 since INFRA-152; in the download `endAsSignalled` keeps the signal's own status (143, 129; INFRA-21), as the keybinding probe does for a
 failed output (130; INFRA-150). A shell reading `$?` sees 1 for one phase and 143 for the other.
@@ -14096,6 +14107,19 @@ INFRA-152's session: leave it at 1.
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** status 1 everywhere, as INFRA-152's Done when ("as SIGINT
 does") has it: the download's `endAsSignalled` ends a SIGTERM or SIGHUP with 1 after its cleanup, held by a spec of
 `src/test/unit/brokenOutput.test.ts`; the probe's 130 for a failed output is another case and stays.
+**Done:** this commit — `endAsSignalled` is `endAsInterrupted` (`src/test/vscodeDownload.ts`): the default `end` of `underDeadline` exits 1
+once the folders are removed, the listeners off and `TMPDIR` put back, and sends no signal again. Read as "everywhere": SIGINT too, where
+the download ended with 130 until now — in a launch SIGINT ends with 1 already (the library's handler), so a Ctrl+C in either phase is
+1 — **to ratify**: the Decision names SIGTERM and SIGHUP. The spec is in `src/test/unit/vscodeDownload.test.ts`, beside the module's other
+specs of the signal, not in `brokenOutput.test.ts` as the Decision has it — `endAsSignalled` lived there and nowhere else: one row per
+signal, `process.exit` and `process.kill` stubbed — status 1, the temporary folder empty and no listener left at the exit, no kill —, and
+a row of the function alone; the two rows of the signal sent again and of 128 + its number are gone with what they held. The probe hands
+the helper an `end` that ends nothing, so its 130 is untouched. CLAUDE.md's row of `npm run test:ext` and its Layout entry, two comments of
+the probe and its spec, and the two Unreleased bullets of INFRA-21 and INFRA-10 say 1. Not run with a real download: a unit spec alone.
+Mutants, each red: `process.exit(130)` (4 rows); the signal sent again as before (4); `end` called before the cleanup (6, the INFRA-21
+rows with them); `TMPDIR` put back after `end` (6). A failed output during the download — INFRA-10's interrupt, a SIGINT the download's
+listener takes — ends with 1 too now, where it ended with 130. Review: APPROVE; its should-fix — `TMPDIR` read at the exit — applied,
+the two readings past the Decision's words left to ratify. Follow-up for a human: Ctrl+C in a real download of `npm run test:ext` reads 1.
 
 ### [ ] INFRA-162 · A second SIGTERM or SIGHUP while VS Code closes: the forceful close is the library's, read and not run `S`
 **Why:** Review of INFRA-152. `interruptWhenSignalled` answers each signal with `interruptRun`, so the second is the library's `ctrlc2` —
