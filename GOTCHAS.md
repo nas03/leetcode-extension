@@ -627,7 +627,11 @@ written before that day — is this list.
   green on a good tree; a reader with no spec in the file is red by name, and a spec of the file runs the catch-all again with none of
   their specs run; a number with another unit
   — "10 results", "42 requests" — is read by nothing, and one with none only where a spec knows its place — the
-  diagram's "8" (the spec of the diagram), the Settings table's `15` (against `package.json`), the `120` (`downloadSeconds`). The diagram of "How It
+  diagram's "8" (the spec of the diagram), the Settings table's `15` (against `package.json`), the `120` (`downloadSeconds`). By choice: a
+  number in characters, requests or results — not a rate per second — is read by nothing, `characters` staying out of the list's units (BACKLOG INFRA-188, a human's
+  decision of 2026-12-04) — so the width of a row of a hint is held in the one phrasing "at most 50 characters", by `hintWidth`, which is
+  `unlisted`, and a second phrasing of it ("rows of 50 characters", "50-character rows") is nobody's —, beside INFRA-176's hole: an
+  `unlisted` reader whose spec is emptied leaves nothing red, its number being one the list does not see. The diagram of "How It
   Works" is read box by box (INFRA-42): its four titles in order — `User Input`, `Problem List`, `LeetCode API`, `Format &
   Insert` — and, under each box, the text that starts in its width, in one column and cut from the next box's by more than one
   space; so a box retitled, reordered or moved out from under its text is red until the spec is changed with it. A unit spec imports

@@ -10196,7 +10196,7 @@ not. A red is loud, not a pass: the item is small.
 one number of each reader leaves the spec file green.
 **Notes:** Found by the review of INFRA-40, out of its Done when. No product code.
 
-### [ ] INFRA-188 · A number in a unit the list does not have — `characters`, `requests` — is nobody's outside one phrasing: a human's call `S`
+### [x] INFRA-188 · A number in a unit the list does not have — `characters`, `requests` — is nobody's outside one phrasing: a human's call `S`
 **Why:** The review of INFRA-40. The catch-all of INFRA-41 lists every number the README states with one of `UNITS` — the search's and the
 seconds —, and each must lie in a reader's match or in `NO_CODE`. "At most 50 characters" it does not see, so `hintWidth` is `unlisted`, and a
 second phrasing of the width — "rows of 50 characters", "50-character rows" —, or any number in characters, requests or results anywhere in
@@ -10208,6 +10208,10 @@ unit — "10 results", "42 requests" — is read by nothing".
 needs a reader: the decision is a human's.
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** `characters` stays out of `UNITS`: the README Gotcha says
 numbers in characters, requests and results are read by nothing, by choice, beside INFRA-176's hole.
+**Done:** this commit — doc-only, by the decision: GOTCHAS.md's bullet of the README, after "a number with another unit … is read by
+nothing", says it is so by choice, `characters` staying out of `UNITS` (this item), the width of a row of a hint held in the one phrasing
+"at most 50 characters" by `hintWidth`, `unlisted`, a second phrasing of it nobody's, beside INFRA-176's hole (an `unlisted` reader whose
+spec is emptied leaves nothing red). No spec changed: `UNITS` and `hintWidth` stand as they were; `npm run check` exit 0 (2026-12-06).
 
 ### [ ] INFRA-187 · `readBy` takes a word `NUMBER_WORDS` lacks as `NaN`, and a reader of one place passes its one-number check on it `S`
 **Why:** The review of INFRA-40 asked that its record carry what the final spec prints under a mutant. With the README's "ten minutes" made
@@ -16232,7 +16236,7 @@ C:\Users\runneradmin\AppData\Roaming\Python\Python312\site-packages\…`. In eac
 sortedcontainers without importing it passes when the interpreter has the package, …` passed, and the run was 371 passing. The real package's
 three facts held where it was installed.
 
-### [ ] INFRA-201 · A spec on the package that starts another interpreter — INFRA-185's `python` on Windows — leaves CI's step behind: a step by system, and each job's step read `M`
+### [x] INFRA-201 · A spec on the package that starts another interpreter — INFRA-185's `python` on Windows — leaves CI's step behind: a step by system, and each job's step read `M`
 **Why:** Found by the review of P2-200 [2026-12-03]. The step of the package (`.github/workflows/ci.yml`) is one command in the three jobs, and the
 spec of the coupling (`src/test/unit/ciWorkflow.test.ts`) reads the `ci` job's alone against the interpreter the two specs name. By design it goes
 red when INFRA-185 gives the Windows specs `python` by `process.platform`; nothing says then what the workflow is to become, and with a step by
@@ -16240,6 +16244,21 @@ system the `windows` job's own would be read by nothing.
 **Done when:** taken with INFRA-185 or after it: the workflow's step names, in each job, the interpreter that job's specs start — one step, or
 a step by system —; the spec of the coupling reads each job's step against the specs' interpreter for that system, and a mutant of each is red.
 **Notes:** for the integrator to route: a tooling item — the workflow and its spec —, which waits on an infra one, INFRA-185.
+**Decision (the loop's, 2026-12-06 — to ratify by a human):** one step, `python3`, in the three jobs, as it stands: INFRA-185 closed with
+the specs on the package naming `python3` on every system (INFRA-210's record: "the specs on `sortedcontainers` name `python3` of their own"),
+so the interpreter each job's specs start is `python3` everywhere; the spec reads each job by its system, so a step by system follows the
+day the specs name one.
+**Done:** this commit — `src/test/unit/ciWorkflow.test.ts`: the spec of the coupling reads the three jobs, a spec per job (`reads(<job>)`, so
+a job renamed skips its own reading alone — the review's), each by its runner's system
+(`ubuntu-latest` as `linux`, `windows-latest` as `win32`, any other runner red), its step's interpreter against what the specs on the package
+name on that system — a name in quotes, or one by system (`process.platform === 'win32' ? '<a>' : '<b>'`, `NAMED`) in the probe, in every
+`spawnSync` and in what `real()` hands Run Examples —, each failure naming the job, its system and the file. The spec of the step asks its
+form for the interpreter it names (`sortedcontainersStep`), no longer `python3` alone, and the Windows job's commands take its step by the
+same form: which interpreter is the coupling's. Mutants [executed 2026-12-06, macOS arm64, each restored]: `python` in the step of `ci` —
+`ci, on linux: src/test/suite/runExamples.test.ts: the probe of the package`, 1 failed | 61 passed —, of `floor` — `floor, on linux: …` —,
+of `windows` — `windows, on win32: …` —; the probe of `runnerPrelude.test.ts` named by system (`python` on Windows) — `windows, on win32:
+src/test/unit/text/runnerPrelude.test.ts`, `ci` and `floor` green before it —; and every interpreter of the two files by system with the
+Windows step on `python` — green, 62 passed: a step by system is read. The interpreter is escaped in the proof's pattern (the review's). CLAUDE.md's ci.yml row says so. `npm run check` exit 0 (2026-12-06).
 
 ### [ ] INFRA-202 · The suite's spec on the package prints no line of the half it took: CI's log tells it by the step's proof alone `S`
 **Why:** Found by the review of P2-200 [2026-12-03]. `src/test/suite/runExamples.test.ts` has one title for both halves of its spec on
@@ -16249,7 +16268,7 @@ package prints (P2-200), on a machine with the package from nothing.
 names where the run's log shows it.
 **Notes:** the file is the features lane's; for the integrator to route.
 
-### [ ] INFRA-203 · The matrix job `ci` is asked by no spec whether it can fail the run: a `continue-on-error` of the job's own would leave a red gate, a red suite or a red probe green in the run `S`
+### [x] INFRA-203 · The matrix job `ci` is asked by no spec whether it can fail the run: a `continue-on-error` of the job's own would leave a red gate, a red suite or a red probe green in the run `S`
 **Why:** Found by the second review of P2-200 [2026-12-03]. `src/test/unit/ciWorkflow.test.ts` asks of the `floor` job and of the `windows`
 job that they carry no `needs`, no `if` and no `continue-on-error` of their own, and of `ci` none of the three — of some of its steps alone. A
 `continue-on-error: true` on the job `ci` — the two matrix jobs that run the gate, the extension tests and the keybinding probe — would leave
@@ -16258,6 +16277,12 @@ each of them red with the run's own status green, as GitHub's documentation is r
 `ci` is red naming the job.
 **Notes:** for the integrator to route: a tooling item, beside INFRA-201. That a run reads green under a job's `continue-on-error` is GitHub's
 documentation's, as remembered: read from the spec's lines, not run on GitHub.
+**Done:** this commit — a spec per job in `src/test/unit/ciWorkflow.test.ts`, each through `reads(<job>)` so a job renamed skips its own
+ask alone (the review's): each of `ci`, `floor` and `windows` carries no `continue-on-error` and no `if` of its own, each failure naming its
+job. Mutants [executed 2026-12-06, macOS arm64]: `continue-on-error: true` on the job `ci` — `the job "ci" carries a continue-on-error of its
+own`, 1 failed | 59 passed —; `if: github.event_name == 'push'` on it — `the job "ci" carries an if of its own`, the same counts; restored,
+green. The floor's and the
+Windows job's own lines of the same asks stay where they were. `npm run check` exit 0 (2026-12-06).
 
 ### [x] P2-196 · A FAIL line cannot be written when what came back or what was expected holds a lone surrogate: the runner's thread raises, and the examples after it do not run `S`
 **Why:** Found while P2-87 was built [executed 2026-12-01, python3 3.10.20, macOS; a throwaway spec, not kept]. `as_text` in the runner's script (`src/text/runnerScript.ts`) writes a value with
