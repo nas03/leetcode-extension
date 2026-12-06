@@ -1,5 +1,5 @@
-import { readFileSync } from 'fs';
-import { resolve } from 'path';
+import { readdirSync, readFileSync } from 'fs';
+import { resolve, sep } from 'path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
@@ -9,23 +9,55 @@ import { describe, expect, it } from 'vitest';
 // suite's own on VS Code 1.149.0 [2026-12-03], with after-each hooks — what the `tdd` `teardown` is — and with after-all ones: the next
 // suite ran, and its test found the dirty untitled document the one before had typed into (after an after-each failure, the tests of the
 // suite's own after the failed one do not run); and a hook registered before another that closes the editors, failing, kept that one from
-// running. The editors are closed first now. A run that passes shows nothing of the order of a teardown's statements, so the file is read
-// here as TypeScript. A teardown that both closes the editors and checks a setting is judged: no statement ahead of the closing may write
-// a setting or check one; and in a suite of the table no hook writes a setting or checks without closing, for a second hook may be
-// registered before the one that closes. A close made inside a function written in the hook, or under a condition, a loop or a `try`,
-// reads as none: it may not be made; a write or a check made under a condition counts all the same. Not judged: a teardown that closes no
-// editor or checks nothing. Not seen: a hook whose function is written elsewhere and handed over by name; whether a statement awaits its
+// running. The editors are closed first now. A run that passes shows nothing of the order of a teardown's statements, so the files are
+// read here as TypeScript — since BACKLOG P2-405 every spec file of `src/test/suite`, at any depth: its suite of `leetcode.workspaceFolder`
+// in `newFile.test.ts` checked its setting before it closed the editors, where the reading of `extension.test.ts` alone did not look. A
+// teardown that both closes the editors and checks a setting is judged: no statement ahead of the closing may write a setting or check one;
+// and in a suite of the table no hook writes a setting or checks without closing, for a second hook may be registered before the one that
+// closes. A close made inside a function written in the hook, or under a condition, a loop or a `try`, reads as none: it may not be made;
+// a write or a check made under a condition counts all the same. Not judged: a teardown that closes no editor or checks nothing — the two
+// suites that close the editors and write a setting and check none are left so by a human's decision (P2-405). Not seen: a hook whose function is written elsewhere and handed over by name; whether a statement awaits its
 // call; a check that does not go through `assert`; a setting written with a key that is no string literal; a command run through an
 // element access; a `return` or a `throw` ahead of the close in the same block, past which the close reads as made (BACKLOG P2-406).
 
 // __dirname = <repo>/src/test/unit when vitest runs the TypeScript sources.
-const FILE = 'src/test/suite/extension.test.ts';
+const SUITE = resolve(__dirname, '..', 'suite');
+
+/** Every spec file of the suite's folder, at any depth — a `*.test.ts` —, by its path under `src/test/suite` with `/` between folders, sorted. */
+const FILES = readdirSync(SUITE, { recursive: true, encoding: 'utf8' })
+    .map((file) => file.split(sep).join('/'))
+    .filter((file) => file.endsWith('.test.ts'))
+    .sort();
 
 /**
- * The suites of `FILE` whose teardown closes the editors, writes a setting back and checks it — the Why of P2-65 names the first as the one
- * that closed first already —, in the file's order.
+ * The suites of the suite's folder whose teardown closes the editors, writes a setting back and checks it, by file and title: the files in
+ * the order of `FILES`, a file's suites in its order. The Why of P2-65 names the first of `extension.test.ts` as the one that closed first
+ * already; P2-405 the one of `newFile.test.ts` named for `leetcode.workspaceFolder`, which did not.
  */
-const CHECKED = ['the setting leetcode.makeRunnable', 'the setting leetcode.showHeader'];
+const CHECKED: [file: string, suite: string][] = [
+    ['daily.test.ts', 'the setting leetcode.language, as Fetch Daily Problem reads it'],
+    // Its teardown puts VS Code's own functions back and checks them, and writes no setting: the reading takes every check through `assert`
+    // for one (`WRITES_NONE`)
+    ['defaultMessages.test.ts', "the commands' default messages"],
+    ['extension.test.ts', 'the setting leetcode.makeRunnable'],
+    ['extension.test.ts', 'the setting leetcode.showHeader'],
+    ['fetchAndInsert.test.ts', 'the setting leetcode.insertPosition, from VS Code'],
+    ['newFile.test.ts', 'the setting leetcode.workspaceFolder'],
+    ['newFile.test.ts', 'LeetCode: New Problem File'],
+    ['pickProblem.test.ts', 'the setting leetcode.language, as LeetCode: Fetch Problem reads it'],
+];
+
+/** The suites of the table whose teardown closes the editors and checks, and writes no setting. */
+const WRITES_NONE = ["defaultMessages.test.ts, the commands' default messages"];
+
+/**
+ * The suites whose teardown removes its folder in a `finally`, so that a failed check leaves no folder of `mkdtemp` behind: P2-405's, and
+ * the one of `defaultMessages.test.ts` its review named.
+ */
+const REMOVES_IN_FINALLY: [file: string, suite: string][] = [
+    ['defaultMessages.test.ts', "the commands' default messages"],
+    ['newFile.test.ts', 'the setting leetcode.workspaceFolder'],
+];
 
 /**
  * The command of VS Code that closes every editor, and the hooks of mocha's `tdd` interface that run after tests: `teardown` after each
@@ -51,9 +83,9 @@ function parse(file: string, text: string): ts.SourceFile {
     return source;
 }
 
-/** `FILE` parsed. */
-function source(): ts.SourceFile {
-    return parse(FILE, readFileSync(resolve(__dirname, '..', 'suite', 'extension.test.ts'), 'utf8'));
+/** `file` of `FILES` parsed, named by its path under `src/test/suite`. */
+function source(file: string): ts.SourceFile {
+    return parse(file, readFileSync(resolve(SUITE, file), 'utf8'));
 }
 
 /** `expression` with what only wraps another taken off: parentheses, `as`, a type assertion, `!`, `satisfies`. */
@@ -233,29 +265,74 @@ function carelessIn(text: string): number {
     return hooks(parse('probe.ts', text)).filter(careless).length;
 }
 
-describe("the teardowns of src/test/suite/extension.test.ts, read from its source as TypeScript (BACKLOG P2-65)", () => {
-    // The table names the suites whose teardown closes the editors and checks a setting: all of them, and no other. A suite that comes to
-    // have one is red here until it is added, where the spec after holds its teardown to stay of the kind
+/**
+ * Per call of `removeFolder` in the hook's function — not in a function written inside it —, in the order of the text: whether it is
+ * written in the `finally` block of a `try` of that function, which runs though the statements before it throw.
+ */
+function removals(hook: ts.CallExpression): boolean[] {
+    const [body] = hook.arguments;
+    if (body === undefined) {
+        return [];
+    }
+    return callsIn(body.kind === ts.SyntaxKind.ArrowFunction || body.kind === ts.SyntaxKind.FunctionExpression ? (body as ts.ArrowFunction).body : body)
+        .filter(({ call }) => called(call) === 'removeFolder')
+        .map(({ call }) => {
+            for (let above: ts.Node = call; above !== body; above = above.parent) {
+                if (ts.isTryStatement(above.parent) && above.parent.finallyBlock === above) {
+                    return true;
+                }
+            }
+            return false;
+        });
+}
+
+describe("the teardowns of every spec file of src/test/suite, read from their sources as TypeScript (BACKLOG P2-65, P2-405)", () => {
+    // Not "nothing read": the folder's spec files are found, the two that hold the suites P2-65 and P2-405 named among them
+    it('the spec files of the folder are read, extension.test.ts and newFile.test.ts among them', () => {
+        expect(FILES).toEqual(expect.arrayContaining(['extension.test.ts', 'newFile.test.ts']));
+    });
+
+    // The table names the suites whose teardown closes the editors and checks a setting: all of them, in every spec file, and no other. A
+    // suite that comes to have one is red here until it is added, where the spec after holds its teardown to stay of the kind
     it('the table names every suite whose teardown closes the editors and checks a setting, and no other', () => {
-        expect(hooks(source()).filter(judged).map((hook) => hook.suite)).toEqual(CHECKED);
+        expect(FILES.flatMap((file) => hooks(source(file)).filter(judged).map((hook) => [file, hook.suite]))).toEqual(CHECKED);
     });
 
     // Not "nothing found": each suite of the table still has a teardown that closes the editors, writes a setting back and checks it. One
     // that stopped checking — or closing — is named here: it would else be of no kind, and the spec after would say nothing of its order.
     // Nor may a second hook of the suite write a setting or check without closing: registered before the closing one, it is the hazard again
-    it.each(CHECKED)('%s: a teardown of the suite closes the editors, writes a setting back and checks it; no hook of it writes or checks without closing', (title) => {
-        const own = hooks(source()).filter((hook) => hook.suite === title);
-        expect(own.map(missing), `a teardown of the suite "${title}" in ${FILE}, and what its body does nowhere`).toContainEqual([]);
+    it.each(CHECKED)('%s, %s: a teardown of the suite closes the editors, writes a setting back and checks it; no hook of it writes or checks without closing', (file, title) => {
+        const own = hooks(source(file)).filter((hook) => hook.suite === title);
+        expect(own.map(missing), `a teardown of the suite "${title}" in src/test/suite/${file}, and what its body does nowhere`)
+            .toContainEqual(WRITES_NONE.includes(`${file}, ${title}`) ? ['writes no setting'] : []);
         expect(own.filter(careless).length, `a hook of the suite "${title}" that writes a setting or checks, and closes the editors nowhere`).toBe(0);
     });
 
     it('each such teardown closes the editors first: no statement ahead of the closing writes a setting or checks one', () => {
-        expect(faults(source())).toEqual([]);
+        expect(FILES.flatMap((file) => faults(source(file)))).toEqual([]);
+    });
+
+    // P2-405's Done when: the folder goes though the check fail. Each teardown of those suites calls `removeFolder` in a `finally` alone
+    it.each(REMOVES_IN_FINALLY)('%s, %s: its teardown removes its folder in a finally, and nowhere else', (file, title) => {
+        const own = hooks(source(file)).filter((hook) => hook.suite === title);
+        expect(own.map((hook) => removals(hook.call)), `the calls of removeFolder in each hook of the suite "${title}": whether each is in a finally`).toEqual([[true]]);
     });
 
     const CLOSE = `await vscode.commands.executeCommand('${CLOSE_EDITORS}');`;
     const WRITE = "await vscode.workspace.getConfiguration('leetcode').update('showHeader', undefined, vscode.ConfigurationTarget.Global);";
     const CHECK = "assert.strictEqual(vscode.workspace.getConfiguration('leetcode').get<unknown>('showHeader'), true, 'back at its default');";
+
+    // The reading of the removal on text of its own
+    it.each([
+        ['removed in a finally after the check', `try { ${CHECK} } finally { await removeFolder(root); }`, [true]],
+        ['removed after the check, in no try', `${CHECK} await removeFolder(root);`, [false]],
+        ['removed in the try block itself', `try { ${CHECK} await removeFolder(root); } finally { /* nothing */ }`, [false]],
+        ['removed in a catch clause', `try { ${CHECK} } catch { await removeFolder(root); }`, [false]],
+        ['removed in a finally of a function written in the hook: its code runs at another time', `const later = async () => { try { ${CHECK} } finally { await removeFolder(root); } };`, []],
+    ])('a hook in which the folder is %s: read as %j', (_where, body, expected) => {
+        const [hook] = hooks(parse('probe.ts', `teardown(async () => { ${body} })`));
+        expect(removals(hook.call)).toEqual(expected);
+    });
 
     // The reading on text of its own: every order of the three, what is of no kind, and the shapes a statement can take
     it.each([

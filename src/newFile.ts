@@ -75,7 +75,7 @@ export async function newProblemFile(crawler: Pick<LeetCodeCrawler, 'fetchProble
 
     // The document `whatIsAt` finds open with unsaved edits, when it finds one: `openFile` shows that one then, by its own URI. VS Code makes a
     // document of each spelling of a file's path, so shown by the command's spelling the file would open a second time — clean, in front of
-    // the one with the edits (BACKLOG P2-331)
+    // the one with the edits (BACKLOG P2-331, P2-423)
     let openWithEdits: vscode.Uri | undefined;
 
     await createProblemFile(problem, {
@@ -88,10 +88,12 @@ export async function newProblemFile(crawler: Pick<LeetCodeCrawler, 'fetchProble
             (vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath))),
         // An empty file open with unsaved edits counts as one with content: filled on disk, it would change under the edits, and a save
         // would meet VS Code's "file is newer" conflict. So it is shown as it is and reported as existing (BACKLOG P2-271, a human's
-        // decision) — the open document found by the file's real path, whatever the spelling of the folder (P2-331)
+        // decision) — the open document found by the file's real path, whatever the spelling of the folder (P2-331). A file with content
+        // open with unsaved edits is looked for the same way and shown by that document (BACKLOG P2-423, a human's decision): up to it the
+        // file was shown by the command's spelling and opened a second time — clean, in front of the document with the edits
         whatIsAt: async path => {
             const found = await whatIsAt(path);
-            if (found === 'empty') {
+            if (found === 'empty' || found === 'file') {
                 openWithEdits = (await dirtyDocumentAt(path))?.uri;
             }
             return openWithEdits === undefined ? found : 'file';

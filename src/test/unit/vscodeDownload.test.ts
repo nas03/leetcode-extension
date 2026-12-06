@@ -6,7 +6,7 @@ import { tmpdir } from 'os';
 import { basename, dirname, join, resolve, sep } from 'path';
 import type { ProgressReport } from '@vscode/test-electron';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { downloadDeadlineMs, downloadVSCode, endAsSignalled, endingSignals, underDeadline } from '../vscodeDownload';
+import { downloadDeadlineMs, downloadVSCode, endAsInterrupted, endingSignals, underDeadline } from '../vscodeDownload';
 import type { DownloadWhere } from '../vscodeDownload';
 
 /**
@@ -173,7 +173,7 @@ describe('the download of VS Code behind npm run test:ext (src/test/vscodeDownlo
   // INFRA-21. A signal that ends the launcher while it downloads: the library's own cleanup does not run, and runTests has no
   // handler yet. The signals are an emitter of the spec's own, and `end` stands in for ending the process.
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
-    it(`removes the archive it staged when ${signal} comes during the download, and then ends as the signal would have`, async () =>
+    it(`removes the archive it staged when ${signal} comes during the download, and then ends`, async () =>
       withTempDir(async (tmp) => {
         writeFileSync(archive(tmp, 'vscode-test-0.zip'), 'an archive a run that was killed left');
         const shared = tmpdir();
@@ -191,7 +191,7 @@ describe('the download of VS Code behind npm run test:ext (src/test/vscodeDownlo
         expect(signals.listenerCount(signal), 'a listener while it downloads').toBe(1);
         signals.emit(signal);
         // Removed before the end — the archive with the temporary folder of the run's own it was staged in (INFRA-20b) —, and only
-        // the archive of this download; its listeners are gone, so the signal sent again is the default's, which ends the process.
+        // the archive of this download; its listeners are gone before it ends — by default with status 1 (INFRA-161).
         expect(ended).toEqual([{ signal, left: ['vscode-test-0.zip'], tmpdir: shared }]);
         for (const each of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
           expect(signals.listenerCount(each), each).toBe(0);
@@ -213,36 +213,45 @@ describe('the download of VS Code behind npm run test:ext (src/test/vscodeDownlo
       expect(end).not.toHaveBeenCalled();
     }));
 
-  it('ends the process by default: the signal sent again to itself once its listeners are gone', async () =>
-    withTempDir(async (tmp) => {
-      const signals = new EventEmitter();
-      const kill = vi.spyOn(process, 'kill').mockImplementation(() => true);
-      try {
-        let staged!: () => void;
-        const arrived = new Promise<void>((resolve) => (staged = resolve));
-        void underDeadline(async () => {
-          writeFileSync(libraryArchive(), 'half the archive');
-          staged();
-          return new Promise<never>(() => {});
-        }, { tmp, signals });
-        await arrived;
-        signals.emit('SIGTERM');
-        expect(kill).toHaveBeenCalledWith(process.pid, 'SIGTERM');
-        expect(readdirSync(tmp)).toEqual([]);
-      } finally {
-        kill.mockRestore();
-      }
-    }));
+  // INFRA-161, a human's decision of 2026-12-04: an interrupt ends the launcher with 1 in a launch — SIGINT through the library's handler,
+  // SIGTERM and SIGHUP through `interruptWhenSignalled` —, and so in the download, once what it staged is removed: one status for a shell.
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
+    it(`ends the process by default with status 1 when ${signal} comes, as an interrupt of a launch ends it, once its folder is gone and its listeners are off (INFRA-161)`, async () =>
+      withTempDir(async (tmp) => {
+        const signals = new EventEmitter();
+        const shared = tmpdir();
+        const seen: { status: unknown; left: string[]; listeners: number; tmpdir: string }[] = [];
+        const kill = vi.spyOn(process, 'kill').mockImplementation(() => true);
+        const exit = vi.spyOn(process, 'exit').mockImplementation(((status?: number) => {
+          seen.push({ status, left: readdirSync(tmp), listeners: endingSignals.reduce((n, each) => n + signals.listenerCount(each), 0), tmpdir: tmpdir() });
+        }) as never);
+        try {
+          let staged!: () => void;
+          const arrived = new Promise<void>((resolve) => (staged = resolve));
+          void underDeadline(async () => {
+            writeFileSync(libraryArchive(), 'half the archive');
+            staged();
+            return new Promise<never>(() => {});
+          }, { tmp, signals });
+          await arrived;
+          signals.emit(signal);
+          expect(seen).toEqual([{ status: 1, left: [], listeners: 0, tmpdir: shared }]);
+          // No signal sent again: its own status (128 + its number) would be a shell's `$?` for the download alone.
+          expect(kill).not.toHaveBeenCalled();
+        } finally {
+          kill.mockRestore();
+          exit.mockRestore();
+        }
+      }));
+  }
 
-  it('exits with 128 + the signal\'s number where the signal cannot be sent again, as SIGHUP on Windows', () => {
-    const kill = vi.spyOn(process, 'kill').mockImplementation(() => {
-      throw Object.assign(new Error('kill ENOSYS'), { code: 'ENOSYS' });
-    });
+  it('ends with status 1 and sends no signal', () => {
+    const kill = vi.spyOn(process, 'kill').mockImplementation(() => true);
     const exit = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
     try {
-      endAsSignalled('SIGHUP');
-      expect(kill).toHaveBeenCalledWith(process.pid, 'SIGHUP');
-      expect(exit).toHaveBeenCalledWith(129);
+      endAsInterrupted();
+      expect(exit.mock.calls).toEqual([[1]]);
+      expect(kill).not.toHaveBeenCalled();
     } finally {
       kill.mockRestore();
       exit.mockRestore();
