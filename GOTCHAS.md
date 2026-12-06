@@ -586,9 +586,32 @@ written before that day — is this list.
   piece's remainder (`has no`), the name of a request (`The examples of`, `LeetCode's answer about the hints of`) and a command's title (read
   from `package.json`) count for none [executed 2026-12-03, macOS: four messages, each holding one such piece and no other, were green under
   the old rule and red under the new]. What no user sees — a plain `Error` raised for another part of the extension to read — and a success
-  message are named in `WITHOUT_ROW` with why: an information message is asked for a row as an error is. Not held: a message handed to a
-  helper of the source's own; a dep's call named otherwise than by `const <name> = deps.showErrorMessage …`, or outside its function
-  (BACKLOG INFRA-213).
+  message are named in `WITHOUT_ROW` with why: an information message is asked for a row as an error is. [INFRA-213, 2026-12-05] The reader
+  reads besides: an error by any name that starts as a class is named and ends in `Error`, constructed or called — `throw Error('x')` and `throw
+  new TypeError('x')` as a plain `Error` is; a default written with `||` as one written with `??`; a destructured name (`const { showErrorMessage:
+  say } = deps`) and an alias of an alias; and a constant declared where it is read — a function's own, where its name shadows the module's: before,
+  the module's was followed [executed, macOS: a source whose function declared a row-less `unsavedMessage` above its use was green by HEAD's
+  spec and red by the tree's]. It reads a call by its shape still, and what it cannot read is no site: `deps['showErrorMessage'](…)`,
+  `(deps.show ?? deps.showErrorMessage)(…)`, `.call` / `.bind`, a callee chosen by a conditional, a default written in a parameter, a class's
+  property, a function handed to a helper, a property's value under another key (`{ show: deps.showErrorMessage }`, called as `handed.show(…)`).
+  So every name of the three a source writes is read for where it stands, and one that no site, no alias's declaration, no property a destructured
+  name is given by, no property's value under one of the three names in an object literal handing the call on and no type accounts for is red
+  naming the line [executed, macOS: `deps['showErrorMessage'](noEditorMessage)` put for the alias's call in `src/daily.ts`:
+  `src/daily.ts:40: deps['showErrorMessage']`; 2026-12-07: `const { showErrorMessage: said } = deps` was red by its property's name, and
+  `{ show: deps.showErrorMessage }` was accounted and so green, until the reader was changed]. A message
+  of a module that serves commands (`COMMANDS_OF`) is held to a row that names one of them or no command, never to another command's alone
+  [executed, macOS: Run Examples' `runs a file on disk` shown in `src/debugExamples.ts`, red by its row naming `LeetCode: Run Examples`]; a module
+  that serves none — named in `SERVES_NONE`: the API, the crawler and the disk — is held to any row; every module that raises or shows a message
+  is in one table or the other [executed 2026-12-06, macOS: `src/problemFileDisk.ts` left out of both, red by its name], so a module new to the
+  tree is red until it is named by one; and a row that names no command — one of the rows of `Error: ` names none — is every command's. A piece of
+  `NAMED_BY_HAND` names a failure, or is `Error:` at a site shown as an error or a plain Error. Not held: a
+  message handed to a helper of the source's own, and a function handed on inside an object literal under one of the three names; an alias's call in
+  an inner block that shadows it — read as the alias's, which asks a row of a message never shown and hides none; a name a `catch` variable or a
+  `for` head declares over a constant, under which the constant is followed still; a subclass of `LeetCodeError` by another name, read as a plain
+  `Error`, its kind for its message — green again once its kind is in `WITHOUT_ROW`, its own message then asked for no row —; a call of an alias
+  written above the alias's declaration, in a closure: no site, while the declaration's name is accounted; a default's right side, trusted to hand
+  its message on unchanged (both INFRA-228: read at INFRA-213's review, not run); how many messages a module shows — a site in a shape the reader
+  cannot read changes no count, so the count would be red only where the row check is red already (BACKLOG INFRA-213).
   The numbers of the search are held to the code each way (INFRA-35): the digits of the pause after a keystroke, of the most
   problems listed, of how long a fetched problem is kept and of how long the problem list is are read from every place the
   README states them — one number, or the spec fails —, and `pickProblem` under fake timers and a crawler under a faked `Date`

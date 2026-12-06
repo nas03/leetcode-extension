@@ -463,10 +463,18 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   A spec states each `LeetCodeError` message and README Troubleshooting lists them, so a changed message updates its
   spec and the README in the same commit. `src/test/unit/readme.test.ts` checks both ways: every piece of a message its
   Troubleshooting table names occurs in the code, and every message the sources raise or show — each `new LeetCodeError(`,
-  each `new Error(`, and what is handed to `showErrorMessage`, `showWarningMessage` or `showInformationMessage` (INFRA-8,
-  INFRA-36) —, read as TypeScript: a string, a template, either branch of a conditional, a constant of the module's top level,
-  carries a piece of the table's first column, so a new message is red until the README has its row. One the spec cannot read
-  (a call, a concatenation, one branch of a conditional) is named with its row in the spec's `NAMED_BY_HAND`; a plain `Error` no
+  each error by another name, constructed or called (`Error(…)`, `new TypeError(…)`; INFRA-213), and what is handed to
+  `showErrorMessage`, `showWarningMessage` or `showInformationMessage` (INFRA-8,
+  INFRA-36) —, read as TypeScript: a string, a template, either branch of a conditional, a constant declared where it is read — a
+  function's own, where its name shadows the module's (INFRA-213) —,
+  carries a piece of the table's first column, so a new message is red until the README has its row. Since INFRA-213 a message of
+  a module that serves commands is held to a row that names one of them or no command (`COMMANDS_OF`), never to another command's
+  alone; every module that raises or shows a message is in that table or among those that serve none (`SERVES_NONE`), so a module new
+  to the tree is red until it is named by one; and every name of the three a source writes where the reader accounts for no call — a site's,
+  an alias's declaration's, the property a destructured name is given by, a property's value under one of the three names handing the call on's, a
+  type's — is red naming the line: a call in a shape the reader cannot read. One the spec
+  cannot read (a call, a concatenation, one branch of a conditional) is named with its row in the spec's `NAMED_BY_HAND`, by a
+  piece that names a failure; a plain `Error` no
   user sees, or a success message, in `WITHOUT_ROW` with why (CLAUDE.md, Gotchas).
 - Every user-visible change → `CHANGELOG.md` `## [Unreleased]`.
 

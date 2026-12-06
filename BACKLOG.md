@@ -9824,6 +9824,19 @@ when that key does not arrive — or the record says why `state.focused` stands;
 
 <!-- New items found by lane infra; the integrator moves them into P0/P1/P2. -->
 
+### [ ] INFRA-228 · A dep's call by an alias that a closure names above its declaration, and a default's right side: two the reader trusts `S`
+**Why:** INFRA-213's review, 2026-12-07 — read on paper, not run. (a) `readSource` (`src/test/unit/readme.test.ts`) knows an alias's call only where
+it is written after the alias's declaration. A closure written above it names the alias first: `function later(deps) { const first = () =>
+say('a message no row names'); const say = deps.showErrorMessage ?? …; return first; }` — the call is no site, `say` is no name of the three, and
+the declaration accounts `deps.showErrorMessage`: nothing is red. (b) The right side of a default is trusted to hand its message on as it came:
+under `deps.showErrorMessage ?? ((message) => vscode.window.showErrorMessage(\`Error: ${message}\`))` the inner call is no site, and no row is
+asked for what it shows. Neither is in the tree; INFRA-36's record says so under its Not held.
+**Done when:** decided for each of (a) and (b) whether the spec is to hold it. For what it is: the spec holds it, the reading's spec has its rows,
+and it was seen red on a source of the tree's changed to use it. For what it is not: INFRA-36's record says so, under Not held.
+**Notes:** For (a) the reviewer's road: the text's order dropped from an alias's call, the scope kept, and a declaration accounted only where a
+site was read by it. A decision for a session of the loop, a human's to ratify, as INFRA-213's was. The files are this lane's.
+**Attempts:** 0
+
 ### [x] INFRA-222 · Two errors of the probe end a run early, and neither says whether the window had the focus and was shown `S`
 **Why:** [executed 2026-12-04, macOS arm64, 1.74.0 with `--floor`, eight runs of INFRA-141's session, the failing lines kept whole] Two ended
 a run early: `Error: the Command Palette lists "File: Revert File" first for the text ">", not "Notifications: Clear All Notifications":
@@ -10004,7 +10017,7 @@ to hold the focus as `until` waits, in place of the pause, or its record says wh
 **Notes:** Inferred and not run: VS Code re-orders the rows past 250 ms under a load; what else the machine ran was not read. Nor which row
 had the focus — the failure's own line was cut to 200 columns by the pipe that read the run, and the next run was green. The files are lane search's.
 
-### [ ] INFRA-213 · What INFRA-36's spec does not hold: which command shows a message, shapes of a call, a module's count `S`
+### [x] INFRA-213 · What INFRA-36's spec does not hold: which command shows a message, shapes of a call, a module's count `S`
 **Why:** Found while doing INFRA-36 and in its review. (a) A message is held to a row of any command's, and one module is one command
 save `src/fetchAndInsert.ts`, `src/pickProblem.ts` (two each) and `src/text/languages.ts`: a new command's
 `showErrorMessage(\`Error: ${causeOf(error)}\`)` passes by the row of `LeetCode: Run Examples`, and nothing is red. (b) `messagesIn` of
@@ -10018,6 +10031,81 @@ alias's call, and a top-level constant is followed under a name a function shado
 **Done when:** decided, for each of (a) and (b), whether the spec is to hold it. For what it is: the spec holds it, the reading's spec has its
 rows, and it was seen red on a source of the tree's changed to use it — for (a), a message whose row does not name its command; for the
 count, a message added to a module and one taken out. For what it is not: INFRA-36's record says so, under Not held.
+**Done:** this commit — each of (a) and (b) decided by a session of the loop, a human's to ratify; what is not held is said under INFRA-36's
+record, in its Not held. `messagesIn` (`src/test/unit/readme.test.ts`) is what `readSource` reads as sites, and `unaccountedIn` what it reads as
+names. Held, (b): an error by any name that starts as a class is named and ends in `Error`, constructed or called — `Error('x')` and
+`new TypeError('x')` are read as a plain `Error` is; a default written with `||` as one written with `??`; a destructured name and an alias of an
+alias are aliases — the names are still gathered in one pass, each alias being declared before the next names it, as a `const` must be: a loop
+to a fixed point was built first, and its mutant, the loop taken out, stayed green —; a constant is followed where it stands, a function's own
+before the module's it shadows (`declaredFor`), and a parameter's name no more; and a piece of `NAMED_BY_HAND` names a failure or is `Error:` at
+a site shown as an error or a plain Error. The count of a module's messages is not held; in its place — the reader reads a call by its shape,
+so every name of the three a source writes is read for where it stands, and one that no site, no alias's declaration, no property's value under
+one of the three names in an object literal handing the call on and no type accounts for is red naming the line (under any key until the
+review). Held, (a): a message of a module that serves commands
+(`COMMANDS_OF`, eleven modules; held to the manifest — each title a command's, each command's with a module) is held to a row that names one of
+the module's commands or no command, never to another command's alone (`commandsOfAnotherRow`); `hasRow` reads through `stands`, and
+`troubleshootingPieces` through `spansOf`. Every module that raises or shows a message is in that table or in `SERVES_NONE` — the API, the
+crawler and the disk, which serve no command of their own —, so a module new to the tree is red until it is named by one; of the table's,
+`src/text/languages.ts` alone raises or shows none today and is the one named (added 2026-12-06 by a second session, cut off before its commit
+as the first was: the table was by hand, and a module left out of it was held to any row, nothing red).
+[executed 2026-12-05, macOS arm64, by the session that built it and was cut off before its commit; each mutant put in by hand and taken out
+after — the sources by `git restore`, the spec from the index; all run again 2026-12-06 by a second session, cut off before its commit too, as
+the next bracket says, and 2026-12-07 by the session that committed the item, as the one after it says] Seen red, on a source of the tree's
+changed to use what is held: `deps['showErrorMessage'](noEditorMessage)` for the alias's
+call in `src/daily.ts` — `src/daily.ts:40: deps['showErrorMessage']`; Run Examples' `runs a file on disk` shown for `unsavedMessage` in
+`src/debugExamples.ts` — red by its rows naming `LeetCode: Run Examples`; `throw TypeError('MUTANT: a type error no row names')` for
+`new Error(NO_SLUG_MESSAGE)` in `src/problemFile.ts` — red in INFRA-36's spec of `WITHOUT_ROW`; a row-less `unsavedMessage` declared in
+`runExamples` above its use in `src/runExamples.ts` — red in INFRA-36's spec of messages shown, and green by HEAD's spec, run: 70 passing.
+The reader's own rows: the accounting of an alias's declaration taken out — the spec's accounted list, row 4; of a property's value — row 6;
+the string literal of an element's access no name — the unread list, row 1; `||` no choice — rows 33, 34 of the reading; an alias's alias read
+by `callName` — row 37; a binding element no alias — row 39; a block's declaration not followed — rows 11, 12, 40; an error read only as
+`new Error` and `new LeetCodeError` — rows 31, 32; `has no` for `Error:` in `NAMED_BY_HAND` — red in its spec; a module that serves no
+command held as the others are — red at its control.
+[run again 2026-12-06, macOS arm64, by a second session, cut off before its commit] Each of the four on the sources red alone by the tree's spec:
+`readme.test.ts` 1 failed and 71 passed. Under HEAD's spec — the spec from `HEAD` in the working tree, the mutant in place — the first, the
+second and the third green, 70 passing in each run: the three that pass by a row, which (a) and the names now hold (the building session had
+read it of the first and the third, not run it). The reader's ten were run in three batches, each mutant's rows read in the diff: the alias's
+declaration and the property's value unaccounted — `4: deps.showErrorMessage`, `6: deps.showInformationMessage`; the element's access no name
+— the unread list without its row 1; `||` no choice, an alias's alias by `callName`, a binding element no alias, `declaredFor` at the module's
+top level alone and an error read only as `new Error` and `new LeetCodeError` — the reading's rows 11, 12, 31, 32, a row 33 come, 34, 37, 39,
+40; `has no` for `Error:` and a module that serves no command held as the others — two failed, NAMED_BY_HAND's spec and the control of the
+commands'. The classification: `src/problemFileDisk.ts` out of `SERVES_NONE` — red by its name; `src/text/languages.ts` out of `COMMANDS_OF`
+— red at the pin.
+Gate, as the two sessions before the review left the tree: `npm run check` exit 0 (63 files, 4232 tests — 4230 before: two specs came);
+`npm run test:ext` on 1.149.0 369 passing, 8 pending, then 1 passing, exit 0; `npx vsce ls` the six files — run by the session that built it
+and run again, the same numbers, by a second session, each cut off before its commit. No CHANGELOG entry: nothing user-visible.
+[run again 2026-12-07, macOS arm64, by the session that committed the item] On the tree as found: `npm run check` exit 0, 63 files, 4232
+tests; `npm run test:ext` exit 0. The four on the sources in one run, each red alone by its row — `src/daily.ts:40:
+deps['showErrorMessage']`; `src/debugExamples.ts:118 … — its rows name LeetCode: Run Examples, none of this module's`;
+`src/runExamples.ts:224 (showErrorMessage): MUTANT: a message no row names`; `MUTANT: a type error no row names` in `WITHOUT_ROW`'s spec.
+The reader's twelve in three runs, each red by the rows the two brackets above name: the alias's declaration and the property's value
+unaccounted (`4`, `6`); the element's access no name (the unread list without its row 1); `||` no choice (a row 33 come, 34 gone); an alias's
+alias by `callName` (37); a binding element no alias (39); `declaredFor` at the module's top level alone (11, 12, 40); an error read only as
+`new Error` and `new LeetCodeError` (31, 32); `has no` for `Error:` in `NAMED_BY_HAND`; a module that serves no command held as the others
+are (the crawler's control); `src/problemFileDisk.ts` out of `SERVES_NONE`; `src/text/languages.ts` out of `COMMANDS_OF` (the pin).
+**Review (loop-reviewer, foreground, 2026-12-07; it ran `npm run check` and the spec's file, read-only, no mutant): CHANGES REQUIRED — one
+must-fix and five should-fix taken.** Must-fix: a name destructured from deps with a rename — `const { showErrorMessage: say } = deps`, which
+GOTCHAS.md names as read — was red by the names: the alias was made and nothing accounted, so the property's name went unaccounted [red
+first, the new rows in and neither fix: `8: showErrorMessage`]. A binding element's property is accounted as a declaration's
+initializer is. Should-fix: (a) a property's value was accounted under any key, so `{ show: deps.showErrorMessage }` with `handed.show(…)`
+passed with no site and no name — accounted under a key that is one of the three alone now, an identifier or a string literal [red first:
+the `unread` list without its row 9; an identifier key alone, the same day: `10: deps.showInformationMessage`]; (b) `COMMANDS_OF` named
+`LeetCode: Fetch Problem` for `src/newFile.ts`, which runs none of its code: `registerFetchProblem` is `src/pickProblem.ts`'s. The entry is
+`LeetCode: New Problem File` alone [executed: `The Output panel cannot hold the problem` shown in `pickAndNewProblemFile` — green under the
+old entry, red under the new, its rows naming `LeetCode: Fetch Problem` and `LeetCode: Fetch Daily Problem`]; (c) GOTCHAS.md's `.call`
+alone, where the spec's list has `.bind` too; (d) INFRA-36's paragraph, nine lines past 150 characters — rewrapped; (e) this record's count
+two short, and "the session that committed the item" said of two sessions cut off before their commit — rewritten. Not taken: the heading's
+`S`, which stays as filed, as INFRA-36's does with 445 raw lines; no split before the commit, the reviewer agreeing. Follow-ups: INFRA-228,
+in this lane's inbox; a subclass of `LeetCodeError` green again by its kind in `WITHOUT_ROW` is said under INFRA-36's Not held. No second
+pass: each fix was run against its finding.
+Gate, on the tree as committed (2026-12-07, the same session): `npm run check` exit 0, 63 files, 4232 tests, the last run after the
+record's last line; `npm run test:ext` on 1.149.0 369 passing, 8 pending, then 1 passing, exit 0 twice — on the final code, the documents'
+last lines written after it; `npx vsce ls` the six files.
+Size: 491 raw lines in four files as the review began — `readme.test.ts` 391 (316 added, 75 removed), this record and INFRA-36's paragraph
+60 among BACKLOG's, GOTCHAS 24, CLAUDE.md 16 — over an `S`'s ~100 by rule 8's count and past its ~400, as INFRA-36's own was: the reader
+returns its names beside its sites. 552 at the commit — `readme.test.ts` 399, BACKLOG 108 (INFRA-228's item among them), GOTCHAS 29,
+CLAUDE.md 16: the review's fixes 8 in the spec, the rest records.
+Not run: Linux, Windows, the floor, the probe.
 
 ### [x] INFRA-197 · INFRA-121's reading says "in the five states" where the count of its checks says six: a human's to read the run `S`
 **Why:** INFRA-121's record of CI run 47051737807 (2026-12-03) says, without the extension, `ctrl+alt+j` "bound to nothing in an
@@ -12882,6 +12970,24 @@ callers' messages are not read); a default written with `||`; a dep's call named
 deps.showErrorMessage ?? …` or outside the function that declares it; a constant of another module (`noEditorMessage`, for `src/daily.ts`
 and `src/pickProblem.ts`); which command shows a message; what `progress.report`, the Output channel and the runner print — the rest is
 INFRA-213.
+**Not held, after INFRA-213 (2026-12-05; rewrapped and three limits added at its review, 2026-12-07):** of the shapes named in INFRA-213's Why, not
+read but red by the names — a call by an element's access, as the right side of a `??` whose left names none of the three, through `.call` or
+`.bind`, with a callee chosen by a conditional, by a default written in a parameter, by a class's property, a function handed to a helper of the
+source's own, a property's value under another key (`{ show: deps.showErrorMessage }`, called as `handed.show(…)`): each is a name that no
+site, alias, property's value or type accounts for, and the spec names its line; to write one is to teach the reader. Read the other way still:
+an alias's call in an inner block that shadows the alias is read as the alias's — stricter only, a message never shown asked for its row, and no
+miss green by it. Not followed: a name a `catch` variable or a `for` head declares over a constant, under which the constant is followed still;
+a subclass of `LeetCodeError` by another name, read as a plain `Error` with its kind for its message — red until it is written as `LeetCodeError`
+is, and green again once its kind stands in `WITHOUT_ROW`, its own message then asked for no row. The count of a module's messages, not held:
+it counts what the reader reads, so a site in a shape the reader cannot read changes no count, and nothing would be red where the row check is
+not red already; in its place every name of the three is accounted for, as INFRA-213's record says. Which command shows a message, held where a
+row names a command — a module that serves commands is held to a row naming one of them or none — and not held where a row names none: such a
+row stands for every module's message, `Error: ` among them, so a new command's `Error: ${cause}` is green by it as INFRA-213's Why says; to
+hold it the table's rows would name their commands, a README's matter; nor which of a module's commands shows a message —
+`src/fetchAndInsert.ts` and `src/pickProblem.ts` serve two each, and a row of either's stands for both. A function handed on inside an object
+literal under one of the three names is accounted for — under another key its name is read as any other's —, though a helper of the source's
+own may be what calls it. Nor held, read at the review and not run (INFRA-228): a call of an alias written above the alias's declaration, in a
+closure — no site, while the declaration's name is accounted —; and a default's right side, trusted to hand its message on as it came.
 **Review (loop-reviewer, foreground; it ran the spec's file and `npm run check`, no mutant): APPROVE, no must-fix; three should-fix
 taken.** (a) A command's title is a piece of the table, and a message naming a command passed by it: it is read from `package.json` and
 stands for none; of (a), that `…` is a piece was not taken — no piece of the table is without a letter [read 2026-12-03 by a throwaway
