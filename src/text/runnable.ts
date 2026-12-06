@@ -26,14 +26,32 @@ function indentation(line: string): string {
   return line.slice(0, line.length - line.trimStart().length);
 }
 
+/** A `class` line: its body is empty only where nothing more indented follows its blank line (BACKLOG P2-403). */
+const CLASS_OPENER = /^\s*class\s/;
+
+/**
+ * Whether the body of the class whose line is `lines[at]` goes on below the blank line after it: the first line past that
+ * one that is neither blank nor a comment — a comment is no body to Python — is more indented than the class line. A design
+ * problem's starter puts an empty line between its class line and its first method (LRU Cache, as captured).
+ */
+function classGoesOn(lines: readonly string[], at: number): boolean {
+  const depth = indentation(lines[at]).length;
+  const next = lines.slice(at + 2).find(line => line.trim() !== '' && !line.trimStart().startsWith('#'));
+  return next !== undefined && indentation(next).length > depth;
+}
+
 /** `code` with `pass` in every body LeetCode left empty: in the place of the blank line after a line that opens a body —
  * `OPENER`, a line of spaces is blank too —, four spaces deeper than that line; and after such a line that is the last of
- * `code`. A blank line after any other line stays. */
+ * `code`. A blank line after any other line stays, and so does one after a `class` line whose body goes on below it
+ * (`classGoesOn`; BACKLOG P2-403). */
 function withPassBodies(code: string): string {
   const lines = code.split('\n');
   const filled = lines.map((line, index) => {
     const opener = lines[index - 1];
-    return opener !== undefined && OPENER.test(opener) && line.trim() === '' ? `${indentation(opener)}${INDENT}pass` : line;
+    if (opener === undefined || !OPENER.test(opener) || line.trim() !== '') {
+      return line;
+    }
+    return CLASS_OPENER.test(opener) && classGoesOn(lines, index - 1) ? line : `${indentation(opener)}${INDENT}pass`;
   });
   const last = lines[lines.length - 1];
   if (last !== undefined && OPENER.test(last)) {

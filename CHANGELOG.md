@@ -67,6 +67,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   the examples were kept in, and the header started, "the docstring", which a Java or a Go file does not have. Both now name the comments a
   problem is written in — a Python docstring, or the comments of another language —, and so does step 5 of README's "How It Works"
   (BACKLOG P2-408).
+- **A design problem's file made runnable no longer has a stray `pass` under its class line**: with `leetcode.makeRunnable` on, the empty
+  line LeetCode writes between a design problem's class line and its first method (LRU Cache, Find Median from Data Stream) was replaced by
+  `pass`, though the class's body goes on below it. That line now stays; `pass` is still written under a `class` whose body is empty
+  (BACKLOG P2-403).
 - **`LeetCode: New Problem File` no longer fills an empty problem file under unsaved edits when its folder is spelled another way**: the file
   open in VS Code with unsaved edits was found by the exact spelling of its path, and was filled as a closed one when its folder was named
   through a symbolic link to it — in the setting `leetcode.workspaceFolder` or by the workspace — or in another letter case on a disk that

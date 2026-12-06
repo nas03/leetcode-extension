@@ -16182,7 +16182,7 @@ and CLAUDE.md say so.
 **Done:** this commit — closed unbuilt, a known limit (human, 2026-12-07 — the user's words: "Close them", under the feature freeze for release
 1.1, "focus on completing the project"): what the **Why:** above describes stands as it is, recorded here; nothing was changed for it.
 
-### [ ] P2-403 · A design problem's class line is followed by an empty line: a file made runnable gets `pass` under the class, above its methods `S`
+### [x] P2-403 · A design problem's class line is followed by an empty line: a file made runnable gets `pass` under the class, above its methods `S`
 **Why:** Found by P2-63. LeetCode's starter for a design problem puts an empty line between the class line and its first method — LRU Cache and
 Find Median from Data Stream as captured (`src/test/unit/responses/live-lru-cache.json`, `live-find-median-from-data-stream.json`). The rule of
 P1-5a (`withPassBodies`, `src/text/runnable.ts`) fills the blank line after a `class` line as it fills the one after a `def`, so with
@@ -16195,6 +16195,10 @@ follows —; that row keeps its empty line and has one `pass` less, a real `pyth
 **Notes:** For lane features (P1-5a's module). README says "`pass` in every body LeetCode left empty under a one-line `def` or `class`" in two
 places and `package.json` in one: still true after it, and no edit of theirs. The written starter of `runnable.test.ts` with a blank line after a
 class line ("a class whose body is the blank line after it") stays as it is: there the body is empty.
+**Done:** this commit — `withPassBodies` leaves the blank line after a `class` line where the first line below it that is neither
+blank nor a comment is more indented (`classGoesOn`); LRU Cache's row keeps its empty line, sixteen `pass` in the twelve, a real `python3`
+takes each; three specs in `runnable.test.ts`, red first for the two of LRU Cache's shape. README and `package.json` read unchanged. Known
+limits: depth by characters, so a tab and spaces count alike; a `def` keeps the old rule (2026-12-07)
 
 ### [x] P2-402 · Nothing holds that no spec file of the suite has a hook at its root, where one would run after the pins of the terminal's buffer `S`
 **Why:** Found by the review of P2-70b. The three pins of the terminal's accessible buffer (`src/test/suite/terminalBuffer.test.ts`) stand on
