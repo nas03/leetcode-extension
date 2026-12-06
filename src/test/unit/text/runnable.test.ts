@@ -66,6 +66,45 @@ describe('runnableCode', () => {
     ]);
   });
 
+  // A design problem's starter, as LeetCode writes LRU Cache's: an empty line between the class line and its first method. The class's
+  // body goes on under that line, so it is no empty body (BACKLOG P2-403)
+  it.each([
+    ['an empty line', ''],
+    ['a line of spaces', '    '],
+  ])('leaves %s after a class line where the class goes on below it, more indented: no pass above its methods', (_name, blank) => {
+    const starter = ['class LRUCache:', blank, '    def __init__(self, capacity: int):', '        ', '', '    def get(self, key: int) -> int:', '        '].join('\n');
+
+    expect(runnableCode(starter, []).split('\n')).toEqual([
+      'from typing import *',
+      '',
+      'class LRUCache:',
+      blank,
+      '    def __init__(self, capacity: int):',
+      '        pass',
+      '',
+      '    def get(self, key: int) -> int:',
+      '        pass',
+    ]);
+  });
+
+  it('fills the blank lines after a class line whose body is empty: no line follows them more indented than the class line — a comment, which is no body to Python, counting for none', () => {
+    const starter = ['class Empty:', '', '', 'class Commented:', '', '    # a comment alone', 'class Solution:', '    def f(self) -> int:', '        '].join('\n');
+
+    expect(runnableCode(starter, []).split('\n')).toEqual([
+      'from typing import *',
+      '',
+      'class Empty:',
+      '    pass',
+      '',
+      'class Commented:',
+      '    pass',
+      '    # a comment alone',
+      'class Solution:',
+      '    def f(self) -> int:',
+      '        pass',
+    ]);
+  });
+
   it('writes pass in every empty body of a starter with several methods', () => {
     const starter = ['class MinStack:', '    def __init__(self):', '        self.stack = []', '    def push(self, val: int) -> None:', '        ', '    def pop(self) -> None:', '        ', '    def top(self) -> int:', '        ', '    def getMin(self) -> int:', '        '].join('\n');
 
