@@ -179,6 +179,26 @@ describe('leetcode.makeRunnable (BACKLOG P1-5c)', () => {
     expect(description).toContain('no main block');
   });
 
+  // BACKLOG P2-421, decided by a human on 2026-12-04: the features row names Pandas beside Python3, and the row of the setting points to
+  // "Not built yet" for the second reason a database problem gets no main block — its `Input:` stands alone above a table. That the row's
+  // first reason names the captured Pandas starters, and every one of them: `capturedStarters.test.ts`
+  it('names Pandas beside Python3 in the features row, and points the row of the setting to "Not built yet" for a database problem\'s input (BACKLOG P2-421)', () => {
+    const readme = read('README.md');
+    const features = readme.split('\n').find((line) => line.startsWith('| 🏃 **A File That Runs**'));
+    const row = readme.split('\n').find((line) => line.startsWith('| `leetcode.makeRunnable`'));
+
+    expect(features).toContain('the Python3 or Pandas starter code run as it is');
+    expect(features).toContain('for a Python3 method, a main block');
+    expect(row).toContain('besides, a database problem\'s `Input:` stands alone above a table (see "Not built yet" under [Demo](#-demo))');
+    // What the row points to: the heading its link names, and the paragraph under it giving the same reason
+    expect(readme).toMatch(/^## 📸 Demo$/m);
+    const demo = readme.slice(readme.indexOf('## 📸 Demo'));
+    expect(demo).toMatch(/^Not built yet: /m);
+    expect(demo).toMatch(/a database problem, such as Combine Two Tables or Second\s+Highest Salary, whose `Input:` stands alone above a table —\s+gives no call, so its file has no main block/);
+    // The description of the setting says what its reason rests on, as the row does
+    expect(setting('leetcode.makeRunnable')?.description).toContain('for the def of each of the two Pandas starters captured stands in no class');
+  });
+
   // That the one crawler `activate` makes reads the setting: the spec of `leetcode.keepExamples` above, whose literal
   // names this reader. That this reader reads VS Code's configuration: src/test/suite/extension.test.ts
 });
