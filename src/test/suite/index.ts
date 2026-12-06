@@ -50,6 +50,7 @@ export function run(): Promise<void> {
     mocha.addFile(path.resolve(__dirname, 'runExamples.test.js'));
     mocha.addFile(path.resolve(__dirname, 'debugExamples.test.js'));
     mocha.addFile(path.resolve(__dirname, 'defaultMessages.test.js'));
+    mocha.addFile(path.resolve(__dirname, 'commands.test.js'));
     mocha.addFile(path.resolve(__dirname, 'acceptance.test.js'));
     mocha.addFile(path.resolve(__dirname, 'suiteRun.test.js'));
     // Last, and to stay so: its specs focus the terminal's accessible buffer, which stays the active editor (BACKLOG P2-70b)

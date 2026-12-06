@@ -35,6 +35,8 @@ const FILES = readdirSync(SUITE, { recursive: true, encoding: 'utf8' })
  * already; P2-405 the one of `newFile.test.ts` named for `leetcode.workspaceFolder`, which did not.
  */
 const CHECKED: [file: string, suite: string][] = [
+    // Its teardown puts VS Code's own functions and the setting leetcode.language back, and checks them (BACKLOG P2-172)
+    ['commands.test.ts', 'every contributed command, run by VS Code'],
     ['daily.test.ts', 'the setting leetcode.language, as Fetch Daily Problem reads it'],
     // Its teardown puts VS Code's own functions back and checks them, and writes no setting: the reading takes every check through `assert`
     // for one (`WRITES_NONE`)
