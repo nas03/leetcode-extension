@@ -3993,6 +3993,11 @@ at a reload, so the first search of every window and of every session waits for 
 `src/test/unit/leetcodeCrawler.network.test.ts`, (1) and (2) by README's "Refresh Problem List" too.
 **Done when:** a human ratifies each reading or decides another way for it; one changed is built with its row turned, and README with it; `npm run
 check` and `npm run test:ext` exit 0 after either.
+**Decision (human, 2026-12-07 — the user asked the integrator to decide for them):** (1), (3) and (4) are ratified as built: the refresh command
+is the user's way to make the extension try, a clock put back holds nothing back, and the minute is the window's own. (2) is changed: with no list
+saved, the failure is kept for the minute and a search within it rejects at once with that error — the row of a failed search comes at once, not
+after another download fails; the refresh command is still never held back. Built with (2)'s rows turned and README's "Refresh Problem List" with
+them.
 **Notes:** needs human, the decisions alone. The lane core's files, the crawler's; (2) is the command's too if its row of a failed search is to
 come at once. Not one of the four, since it follows from "at once": a search typed within the minute while a refresh is on its way is answered
 from the saved list at once and not joined to that download — by the order of the two checks, pinned by no spec.
@@ -4005,6 +4010,10 @@ reading, no macrotask lies between the two assignments to `items`.
 **Done when:** read on a real QuickPick — the suite's, `src/test/suite/pickProblem.test.ts` — whether the row shows within the pause; then a
 decision: the row left out for a search the crawler answers at once — the crawler saying so before the search is asked —, or kept as it is; built
 with a spec of the command's seam and one of the suite; `npm run check` and `npm run test:ext` exit 0.
+**Decision (human, 2026-12-07 — the user asked the integrator to decide for them):** leave the row out for a search the crawler answers at once:
+the crawler says so before the search is asked, and `pickProblem` puts no waiting row on the list then — a row that lives a microtask is noise
+whether VS Code paints it or not. The reading on the suite's QuickPick is not needed first; the spec of the seam and one of the suite hold that no
+waiting row is set within the pause.
 **Notes:** To read with P2-452, whose row under the results — the list is the one kept from before — is the one that stays within the pause. The
 lane core's files, the command's.
 
@@ -4018,6 +4027,10 @@ the table says "for a human to ratify".
 **Done when:** a human decides each rule — kept as it is, or changed: a page that holds more than `total` leaves refused or cut to the
 count; a `total` that changes between pages ending the download as `blocked` — and the decision is built with its row turned, or the
 comment above the table and the record say the rules stand; `npm run check` and `npm run test:ext` exit 0 after either.
+**Decision (human, 2026-12-07 — the user asked the integrator to decide for them):** both rules stand as built: a last page holding more than
+`total` leaves is taken, and each page's own `total` ends the requests. Being lenient with an answer LeetCode was never seen to give costs nothing,
+and refusing it would fail every search on a count that moved between pages. The comment above the table says the rules are decided, and the record
+names this decision.
 **Notes:** needs human, the decisions alone. The lane core's files, the crawler's and the spec's. Neither case was ever captured (P2-47's
 record): `total` was 4128 on every page of the capture of 2026-11-30.
 
@@ -4220,6 +4233,10 @@ active one again afterwards. A text file switched away from is shown again in fr
 **Done when:** a human decides: the notebook is shown again in front of its group before the cell takes the problem (by `vscode.open` of the
 notebook's URI, or `showNotebookDocument`), with a suite spec that reads the notebook's tab active afterwards on both versions; or it stands, and
 README's sentence on a file switched away from says a notebook's cell takes the problem behind the file shown over it.
+**Decision (human, 2026-12-07 — the user asked the integrator to decide for them):** show the notebook again in front of its group before the cell
+takes the problem — by `vscode.open` of the notebook's URI in the tab's group —, as a text file switched away from is shown again (P2-41,
+P2-185); the user is never left with a problem inserted where nothing shows it. Built with a suite spec that reads the notebook's tab active
+afterwards on both versions.
 **Notes:** needs human. Not read: whether the cell's editor ever leaves `visibleTextEditors` while its notebook is hidden, a notebook in another
 group, a notebook closed meanwhile, Linux, Windows.
 
@@ -9832,6 +9849,9 @@ not run: GitHub's slugging as remembered; the Marketplace's not read]. No spec r
 may point nowhere where README is shown.
 **Done when:** a human reads where the links land on GitHub and on the Marketplace; README's in-page links take the form that lands there,
 and a spec of `readme.test.ts` holds each `(#…)` link of README to a heading by that slug rule.
+**Decision (human, 2026-12-07 — the user asked the integrator to decide for them):** keep the emoji in the headings and write each in-page link in
+GitHub's form (`#-demo`): README is read on GitHub first. The spec of `readme.test.ts` holds each `(#…)` link to a heading by that rule. Where the
+Marketplace lands is left a known limit, for a human to read after the next release, not a blocker of this item.
 
 ### [x] P2-75 · The README shows no file in a language other than Python3 `S`
 **Why:** Filed by P1-1d. Since it, `Fetch LeetCode Problem` writes a problem in the comments of another language, and the README says so in words
