@@ -15854,9 +15854,9 @@ VS Code's own functions back through `assert` before it closed: it closes first 
 review's should-fix); its row writes no setting (`WRITES_NONE`). A new reading, `removals()`, holds the two suites' `removeFolder` to a
 `finally`, with five probe rows. `judged()` unchanged. Mutants: `HEAD`'s `newFile.test.ts` — the order spec and the `finally` spec red;
 `HEAD`'s `defaultMessages.test.ts` — the order spec red. Gate: `npm run check` exit 0; `npm run test:ext` exit 0, 379 passing then 1, VS
-Code 1.149.0. Follow-up: P2-467 (2026-12-06).
+Code 1.149.0. Follow-up: P2-468 (2026-12-06).
 
-### [ ] P2-467 · `newFile.test.ts`: the suite `LeetCode: New Problem File` removes its folder after two checks, in no `finally` `S`
+### [ ] P2-468 · `newFile.test.ts`: the suite `LeetCode: New Problem File` removes its folder after two checks, in no `finally` `S`
 **Why:** Found by the review of P2-405. Its teardown closes the editors first, then writes two settings back, checks both, and calls
 `removeFolder(root)` last: a failed check leaves the folder of `mkdtemp` in `os.tmpdir()` — the leak P2-405 closed in the suite above it.
 **Done when:** that teardown removes its folder in a `finally`; its row is added to `REMOVES_IN_FINALLY` of `src/test/unit/suiteTeardown.test.ts`;
