@@ -437,6 +437,101 @@ suite('newProblemFile', () => {
         }
     }
 
+    /** The URIs of the documents of `file` that are open, in the order of `textDocuments`, told as the command tells one: by the real path. */
+    async function documentsOf(file: string): Promise<vscode.TextDocument[]> {
+        const realFile = await realPath(file);
+        const found = await Promise.all(vscode.workspace.textDocuments.map(async document =>
+            document.uri.scheme === 'file' && (await realPath(document.uri.fsPath)) === realFile ? document : null));
+        return found.filter((document): document is vscode.TextDocument => document !== null);
+    }
+
+    /** One folder with two spellings, itself and a link to it beside it — a junction on Windows, which needs no privilege there. */
+    async function twoSpellings(): Promise<Record<'the folder itself' | 'the link to it', string>> {
+        const real = path.join(root, 'real');
+        const link = path.join(root, 'link');
+        await mkdir(path.join(real, 'leetcode'), { recursive: true });
+        await symlink(real, link, 'junction');
+        return { 'the folder itself': path.join(real, 'leetcode', name), 'the link to it': path.join(link, 'leetcode', name) };
+    }
+
+    // BACKLOG P2-464, a human's decision of 2026-12-07: the document open in VS Code is the one shown, whatever the spelling of its folder, clean
+    // or with unsaved edits — a second document of one file is never opened. Up to it a file open with no unsaved edit through one spelling was
+    // opened a second time by the command's other spelling: two clean documents, the command's in front [executed 2026-12-05, macOS arm64, VS
+    // Code 1.149.0; BACKLOG P2-423's record]. With no edit at stake the file is what it is on the disk: one with content is opened, not changed,
+    // and an empty one is filled, as a closed one is (P2-33) — in the document already open
+    for (const [holds, onDisk] of [['an empty file', ''], ['a file with content', content]] as const) {
+        for (const [documentBy, commandBy] of [['the folder itself', 'the link to it'], ['the link to it', 'the folder itself']] as const) {
+            test(`${holds} open with no unsaved edits, its document spelled through ${documentBy} and the command's path through ${commandBy}: that document is shown, no second one opened`, async () => {
+                const spelled = await twoSpellings();
+                const file = spelled[documentBy];
+                const lookedFor = spelled[commandBy];
+                await writeFile(file, onDisk);
+                const editor = await vscode.window.showTextDocument(vscode.Uri.file(file));
+                assert.ok(!editor.document.isDirty, 'the premise: the document has no unsaved edits');
+                assert.notStrictEqual(editor.document.uri.toString(), vscode.Uri.file(lookedFor).toString(), 'the premise: the command looks for another spelling');
+                // Another file in front, so that the command's showing the document is what puts it there
+                const languageId = 'plaintext';
+                await vscode.window.showTextDocument(await openUntitled(languageId, 'other'));
+                const shown = nothingShown();
+                const requests: Request[] = [];
+
+                await newProblemFile(crawlerOn(requests), pick, inFolder(path.dirname(lookedFor), shown));
+
+                const filled = onDisk === '';
+                assert.strictEqual(requests.length, filled ? 1 : 0);
+                assert.strictEqual(await readFile(file, 'utf8'), content);
+                const open = await documentsOf(file);
+                assert.deepStrictEqual(open.map(document => document.uri.toString()), [editor.document.uri.toString()], 'the documents of the file that are open, by their URIs');
+                assert.strictEqual(vscode.window.activeTextEditor?.document.uri.toString(), editor.document.uri.toString(), 'the editor in front is the document already open');
+                // What it shows is what is on the disk: an empty file filled through the other spelling is read again by VS Code, 3 s at most
+                // (BACKLOG P2-464's review: a document left empty, shown with "Filled", would meet the "file is newer" conflict at its save)
+                const deadline = performance.now() + 3000;
+                while (editor.document.getText() !== content && performance.now() < deadline) {
+                    await new Promise(resolve => setTimeout(resolve, 50));
+                }
+                assert.strictEqual(editor.document.getText(), content, 'the document shown holds what is on the disk');
+                assert.ok(!editor.document.isDirty, 'the document shown has no unsaved edits');
+                assert.deepStrictEqual(shown.information, [filled ? `Filled the empty ${name} with Pascal's Triangle (Easy).` : `${name} already exists: it was opened, not changed.`]);
+                assert.deepStrictEqual(shown.errors, []);
+            });
+        }
+    }
+
+    // BACKLOG P2-464: of two documents of the file already open, both clean — one by each spelling —, the first of `textDocuments` is shown, and no
+    // third is opened; of two where one has unsaved edits, that one, whichever comes first
+    for (const edited of [undefined, 'the folder itself', 'the link to it'] as const) {
+        test(`two documents of a file with content open, one by each spelling of its folder, ${edited === undefined ? 'both clean' : `the one through ${edited} with unsaved edits`}: ${edited === undefined ? 'the first of textDocuments' : 'that one'} is shown, no third opened`, async () => {
+            const spelled = await twoSpellings();
+            await writeFile(spelled['the folder itself'], content);
+            const editors = {
+                'the folder itself': await vscode.window.showTextDocument(vscode.Uri.file(spelled['the folder itself'])),
+                'the link to it': await vscode.window.showTextDocument(vscode.Uri.file(spelled['the link to it'])),
+            };
+            if (edited !== undefined) {
+                const editor = await vscode.window.showTextDocument(editors[edited].document);
+                assert.ok(await editor.edit(edit => edit.insert(new vscode.Position(editor.document.lineCount - 1, 0), solution)), 'the unsaved edit');
+            }
+            const before = await documentsOf(spelled['the folder itself']);
+            assert.strictEqual(before.length, 2, 'the premise: two documents of the file are open');
+            const expected = edited === undefined ? before[0] : editors[edited].document;
+            const languageId = 'plaintext';
+            await vscode.window.showTextDocument(await openUntitled(languageId, 'other'));
+            const shown = nothingShown();
+            const requests: Request[] = [];
+
+            // The command's path spelled as the second of the two is: up to P2-464 the command showed that one, by its own spelling, of two clean
+            const second = before[1].uri.toString() === editors['the folder itself'].document.uri.toString() ? 'the folder itself' : 'the link to it';
+            await newProblemFile(crawlerOn(requests), pick, inFolder(path.dirname(spelled[second]), shown));
+
+            assert.deepStrictEqual(requests, []);
+            assert.strictEqual(await readFile(spelled['the folder itself'], 'utf8'), content);
+            assert.deepStrictEqual((await documentsOf(spelled['the folder itself'])).map(document => document.uri.toString()), before.map(document => document.uri.toString()), 'no third document');
+            assert.strictEqual(vscode.window.activeTextEditor?.document.uri.toString(), expected.uri.toString());
+            assert.deepStrictEqual(shown.information, [`${name} already exists: it was opened, not changed.`]);
+            assert.deepStrictEqual(shown.errors, []);
+        });
+    }
+
     test('reports a folder at the path by a message that names it, and opens and asks for nothing', async () => {
         const folder = await emptyFolder();
         const file = path.join(folder, name);

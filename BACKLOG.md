@@ -16080,7 +16080,7 @@ alone; the clean file read one way, not "the same way"; the line endings of a fi
 count and the checkbox, at the commit. Its follow-ups: P2-464, two clean documents — `[!]`, a human's decision, with the corner of two dirty
 ones —; P2-465, a unit spec with `vscode` mocked, for the lane. 178 raw lines in 7 files for an `S`: the source and the spec 99, the documents 79.
 
-### [ ] P2-464 · A file with content open with no unsaved edits through another spelling of its folder: the command opens a second document `S`
+### [x] P2-464 · A file with content open with no unsaved edits through another spelling of its folder: the command opens a second document `S`
 **Needs human:** a decision — whether a document open in VS Code with no unsaved edit is the one shown, whatever the spelling of its folder.
 **Why:** Found by P2-423, whose decision names a file "open with unsaved edits": that document is the one shown since, as for the empty file
 (P2-331). A file with content open with no unsaved edit through the folder itself — the command's path spelled through the link to it — is
@@ -16097,6 +16097,17 @@ spelling of its folder, makes no edit, runs the command through the other and st
 spelling of its folder, clean or with unsaved edits: a second document of one file is never opened. Of two already open, the one with unsaved edits
 is shown, else the first of `textDocuments`. Built with the suite spec the Done when names, red first. Part of release 1.1 (P1-15).
 **Blocked:** a human's decision. Unblocked when a `**Decision (human, …)**` line is recorded here.
+**Done:** this commit — `openDocumentAt` (`src/newFile.ts`, was `dirtyDocumentAt`): the document of the file's real path that is open, the
+one with unsaved edits first, else the first of `textDocuments`; `openFile` shows it by its URI, and `whatIsAt` answers `file` for a dirty
+one alone — a clean empty file is filled in the document open, a clean one with content opened. `src/test/suite/newFile.test.ts`: four rows
+(empty and with content, each way round of the folder and a link to it: one document of the file, the one open, in front, holding what is
+on the disk — the filled one read again within about 0.1 s on both versions — and the message) and three of two open documents, one by
+each spelling (both clean: the first of `textDocuments`, the command spelled as the second; one with edits, either way: that one; no third).
+[executed 2026-12-07, macOS arm64] Red first: the four rows on 1.149.0 before the code; under `return undefined` for the clean document
+the four and the both-clean row red. `npm run check` exit 0 (4287); `npm run test:ext` 388 passing, 3 pending, on 1.149.0, and
+`test:ext:floor` 388 passing, 3 pending, on 1.74.0, both exit 0. Known limits, not run: two documents both with unsaved edits — the first
+of `textDocuments`, by reading —; a file that appears while LeetCode is asked is still shown by the command's spelling, as before; what
+VS Code does with a clean document's twin once saved; Linux and Windows. (2026-12-07)
 
 ### [x] P2-465 · The command's lookup of the document open with unsaved edits (`whatIsAt`, `src/newFile.ts`) is held by the suite alone `S`
 **Why:** Found by the review of P2-423. The wiring — `whatIsAt` answers `file` and keeps the document's URI for `openFile` where the disk

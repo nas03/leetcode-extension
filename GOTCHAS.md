@@ -691,10 +691,11 @@ written before that day — is this list.
   the disk —, `visibleTextEditors` listing the second alone, the active editor [the two documents by their URIs: the suite's specs; what
   each holds and which was in front: a throwaway of a red run, since removed]; one open with no unsaved edit through the folder itself,
   the command's path spelled through the link — one way alone —, was two clean documents, the second visible and the active one [the same
-  throwaway], which the command still opens (BACKLOG P2-464: a human's to decide). So `LeetCode: New Problem File`, which compared the
+  throwaway]. So `LeetCode: New Problem File`, which compared the
   path with the documents' URIs as spelled and filled the file under the edits, finds the document by the file's real path and shows that
-  document by its own URI (`dirtyDocumentAt`, `openWithEdits`, `src/newFile.ts`) — since P2-423 for a file with content as for an empty
-  one. The real path is Node's `fs.promises.realpath`
+  document by its own URI (`openDocumentAt`, `openDocument`, `src/newFile.ts`) — since P2-423 for a file with content as for an empty
+  one, and since P2-464 (a human's decision) a clean document too, each way round: of two open, the one with unsaved edits, else the first
+  of `textDocuments`. The real path is Node's `fs.promises.realpath`
   (`realPath`, `src/problemFileDisk.ts`; a path Node cannot read comes back as spelled) [executed, Node v24.18.0, APFS]: a link on the way is
   followed and the name comes back as the disk keeps it — `…/link/leetcode/mixed.py` gave `…/Real/LeetCode/Mixed.py` —, where
   `fs.realpathSync` followed the link and kept the case as typed, `…/mixed.py`. The system's temporary folder is reached through a link itself
