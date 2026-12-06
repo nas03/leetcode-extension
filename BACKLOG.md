@@ -18131,20 +18131,33 @@ new lines red (`got [7,0,8,7,0,8,…]`), and Reorder List's with them. The floor
 
 <!-- New items found by lane final; the integrator moves them into P0/P1/P2. -->
 
-### [ ] P2-171 · The acceptance pass on a tree problem and on a non-numeric id `S`
+### [x] P2-171 · The acceptance pass on a tree problem and on a non-numeric id `S`
 **Captured (human, 2026-12-01, `.claude/loop/live-capture/capture3.mjs`, the crawler's own queries, unauthenticated):** `src/test/unit/responses/live-binary-tree-inorder-traversal.json`, byte for byte: HTTP 200, a commented `TreeNode` in the python3 snippet, whose signature is now `def inorderTraversal(self, root: TreeNode | None) -> list[int]:` (PEP 604 and builtin generics: the file runs on Python 3.10 or later). The whole problem list, paged as `fetchProblemList` pages it: no `questionFrontendId` that is not a number among its 4128 entries — the `LCP` problems are not in it. **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** the acceptance pass fetches this tree problem (its `TreeNode` uncommented); the non-numeric id is dropped from this item, as the list holds none — the crawler's handling of one stays what its unit specs say. "needs human" is gone.
 **Why:** Carried from P2-4's Notes. The acceptance pass (`src/test/suite/acceptance.test.ts`) runs on Two Sum alone. `handoff/`'s
 `r02-details-btit.json` (Binary Tree Inorder Traversal: a commented `TreeNode`) was not driven through it, and no capture holds a list entry
 with a non-numeric id (`LCP …`) — the loop is offline.
 **Done when:** a human captures such an entry; the acceptance pass fetches a tree problem (its `TreeNode` uncommented) and lists the `LCP`
 entry, or says what it does with it.
+**Done:** this commit — the acceptance pass lists Binary Tree Inorder Traversal (94) beside Two Sum, its difficulty and flag held to
+the captured page as Two Sum's are, and answers its problem from `live-binary-tree-inorder-traversal.json`: a spec types `inorder`,
+picks it and reads the starter's `TreeNode` written as code above `class Solution`, the lines spelled out, not computed. The `LCP` entry
+is not listed, by the Decision: the captured list holds none, and the spec's comment says so. Refresh's count is 2 now. Mutant: the
+crawler's `uncommentClassDefinitions` call taken out, the new spec alone red [executed, 1.149.0] (2026-12-07)
 
-### [ ] P2-172 · Nothing checks that each registered command runs the seam the acceptance pass covers `S`
+### [x] P2-172 · Nothing checks that each registered command runs the seam the acceptance pass covers `S`
 **Why:** Review of P2-4. The acceptance pass calls the seams (`pickAndFetchProblem`, `runExamples`, `debugExamples`, …), not the commands VS Code
 runs; whether each `register*` wires its command to that seam with the activation's crawler is checked command by command in the suites, not
 for all of them together.
 **Done when:** one suite spec runs every contributed command with `vscode.commands.executeCommand` on a path that needs no user input (no
 editor, say) and reads that each reaches its seam (the seam's own message), compared with `package.json`'s list.
+**Done:** this commit — `src/test/suite/commands.test.ts`, listed after `defaultMessages.test.js`: the nine contributed commands run
+by id with no editor open, the activation's own crawler, each reading the one message of its path — New Problem File with
+`leetcode.language` set to `python`, Refresh Problem List under a replaced `withProgress` whose first report throws (LeetCode asked
+nothing), Show Hints before the two link commands so that a remembered problem stops the spec before a browser or the clipboard is
+reached —; its table compared with the manifest's list and with the `leetcode.` commands VS Code registered. Mutants: Show Hints
+unregistered and Refresh wired to nothing, each red [executed, 1.149.0]. Known limit: Fetch Problem and Fetch Daily Problem share
+`noEditorMessage`, Open and Copy share the no-link message, so a swap inside either pair stays green here; each pair's own suite tells
+them apart (2026-12-07)
 
 ### [x] P2-170 · TypeScript 6/7: a major move, and 6.1+ needs typescript-eslint's support first `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** stay on TypeScript 5 for now; `.github/dependabot.yml` ignores TypeScript major updates (its spec follows) until typescript-eslint supports 6.1+/7, when this item is taken up again. Fix the stale "move it with the floor (P2-3)" comments in `manifest.test.ts` with it.
