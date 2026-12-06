@@ -7,7 +7,8 @@ import { uncommentClassDefinitions } from '../../../text/python';
 import { runnableCode } from '../../../text/runnable';
 
 // BACKLOG P2-63. The starters of LeetCode's captured answers — their line endings and their empty bodies — on which the rules of P1-5a rest:
-// `withPassBodies` (`src/text/runnable.ts`) writes `pass` under a one-line `def` or `class` where a blank line follows, and `runnableStarter`
+// `withPassBodies` (`src/text/runnable.ts`) writes `pass` under a one-line `def` or `class` where a blank line follows — under a `class` only
+// where its body is empty (BACKLOG P2-403) —, and `runnableStarter`
 // (`src/leetcodeCrawler.ts`) makes a starter's line endings LF where the setting `leetcode.makeRunnable` is on. The starters of the other specs
 // are written; these are LeetCode's. Decided on them in the record of P2-63: the rules of P1-5a are not widened, and a starter is not made LF
 // where the setting is off. A capture of another shape turns a spec here red, and the record says what that reopens.
@@ -157,8 +158,8 @@ function starterOf(file: string, slug: string): string {
   return uncommentClassDefinitions(sentOf(file, slug));
 }
 
-/** The lines the rule of P1-5a fills in a row: the empty body under each of its `def` lines, and the blank line under its `class` line where a design problem leaves one — no empty body, that: the class's body goes on (BACKLOG P2-403). */
-const linesFilledOf = (row: typeof PYTHON_STARTERS[number]): number => [...row[2], row[3]].filter(under => under === 'spaces' || under === 'blank').length;
+/** The lines the rule of P1-5a fills in a row: the empty body under each of its `def` lines. The blank line a design problem leaves under its `class` line stays: no empty body, that — the class's body goes on (BACKLOG P2-403). */
+const linesFilledOf = (row: typeof PYTHON_STARTERS[number]): number => row[2].filter(under => under === 'spaces').length;
 
 /** The `pass` lines of `code`: one for each blank line the rule of P1-5a fills. */
 const passesIn = (code: string): number => code.split('\n').filter(line => /^\s*pass$/.test(line)).length;
@@ -180,15 +181,14 @@ const MADE_RUNNABLE: readonly (readonly [file: string, slug: string, code: reado
       '        pass',
     ],
   ],
-  // The `pass` right under the class line stands where LeetCode wrote an empty line: the rule of P1-5a fills the blank line after a
-  // `class` line, as it does the one after a `def`. Python takes the file (below). Whether the rule should leave that line alone — the
-  // body's first, not its whole — is BACKLOG P2-403's
+  // The empty line LeetCode wrote right under the class line stays: the class's body goes on below it, so the rule of P1-5a leaves it
+  // (BACKLOG P2-403; until then a `pass` stood in its place). Python takes the file (below)
   [
     'live-lru-cache.json',
     'python3',
     [
       'class LRUCache:',
-      '    pass',
+      '',
       '    def __init__(self, capacity: int):',
       '        pass',
       '',
@@ -264,13 +264,13 @@ describe("the starters of LeetCode's captured answers (BACKLOG P2-63)", () => {
     })).toEqual([[0, 0], [1, 0], [1, 0], [0, 0], [1, 0], [1, 0], [0, 0], [0, 0], [0, 0], [0, 0]]);
   });
 
-  it('get a pass where the rule of P1-5a fills a blank line, made runnable: eighteen in the twelve — the empty body under sixteen defs, the blank line under two class lines', () => {
+  it('get a pass where the rule of P1-5a fills a blank line, made runnable: sixteen in the twelve — the empty body under sixteen defs; none under the two class lines a design problem leaves blank (BACKLOG P2-403)', () => {
     // Twenty `def` lines in the twelve starters, so that neither count below is short: under four — the `__init__` of a class definition
     // uncommented — stands code, under the other sixteen a line of spaces
     expect(PYTHON_STARTERS.map(row => row[2].length)).toEqual([1, 2, 2, 1, 2, 2, 3, 3, 1, 1, 1, 1]);
     expect(PYTHON_STARTERS.map(row => row[2].filter(under => under === 'spaces').length)).toEqual([1, 1, 1, 1, 1, 1, 3, 3, 1, 1, 1, 1]);
     expect(PYTHON_STARTERS.map(row => passesIn(runnableCode(starterOf(row[0], row[1]), [])))).toEqual(PYTHON_STARTERS.map(row => linesFilledOf(row)));
-    expect(PYTHON_STARTERS.reduce((sum, row) => sum + linesFilledOf(row), 0)).toBe(18);
+    expect(PYTHON_STARTERS.reduce((sum, row) => sum + linesFilledOf(row), 0)).toBe(16);
   });
 
   it.each(MADE_RUNNABLE)('%s in %s made runnable, line by line', (file, slug, code) => {
@@ -303,7 +303,7 @@ sys.stdout.buffer.write(json.dumps(readings).encode("ascii"))
       return readings as { accepted: boolean; passes?: number; error?: string }[];
     }
 
-    it('accepts each of the twelve, with a pass in each empty body and under the class line a design problem leaves blank', () => {
+    it('accepts each of the twelve, with a pass in each empty body and none under the class line a design problem leaves blank (BACKLOG P2-403)', () => {
       expect(read(PYTHON_STARTERS.map(([file, slug]) => runnableCode(starterOf(file, slug), [])))).toEqual(PYTHON_STARTERS.map(row => ({ accepted: true, passes: linesFilledOf(row) })));
     });
 
