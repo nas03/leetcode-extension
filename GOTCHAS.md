@@ -303,7 +303,12 @@ written before that day — is this list.
   `parseDiagnostics`, which a `SourceFile` has at run time and its public type does not say, read through one cast in
   `parseDiagnosticsOf`, which throws naming the property were a file to lack it. The two rows pin the wording of TypeScript's messages, so
   a `typescript` minor that rewords one turns them red. Not refused: a source that parses but the checker refuses for a grammar error
-  alone — `await` outside an `async` function, a modifier misplaced —, a semantic diagnostic and `tsc`'s to report (BACKLOG P2-401).
+  alone — `await` outside an `async` function, a modifier misplaced —, a semantic diagnostic and `tsc`'s to report, `npm run check`'s
+  compile failing on it before the spec runs: kept so, a known limit by a human's decision of 2026-12-04 (BACKLOG P2-401). [executed
+  2026-12-06, TypeScript 5.9.3, a throwaway in the spec since removed] Two seams in little with `async` taken off their function — one with
+  nothing between the calls, one with `await pause(25)` there — had no parse diagnostic, and the reading read each as it reads the `async`
+  one, `{ awaited: [] }` and that `await` counted; a program of each gave one TS1308 per `await` — `'await' expressions are only allowed
+  within async functions…` —, from `getSemanticDiagnostics` alone, `getSyntacticDiagnostics` none.
   A spec cannot wrap a `TextEditor`'s `edit` [1.148.0]: `Object.defineProperty` on the
   instance answers `TypeError: Cannot redefine property: edit`. A closed
   editor makes it reject with `Error: TextEditor#edit not possible on closed editors`, and so does one hidden by another file shown in
@@ -426,7 +431,11 @@ written before that day — is this list.
   that always asks, on 1.149.0 the diff's side is the active editor — the second spec red by that answer —, and on 1.74.0 `activeTextEditor` stayed the other group's
   file while the key typed after the problem went into the diff's side (a throwaway line, since removed): there the API does not tell either. And on 1.74.0 the key
   typed after a re-show that kept the focus reached no file, the one typed before it having reached the other file. So under each mutant a key missed the file it was
-  to go into, and P2-377's skip left the specs pending, not red — red only in a window with the focus (BACKLOG P2-197c, a human's run; the skip's cause, P2-428).
+  to go into, and P2-377's skip left the specs pending, not red — red only in a window with the focus (BACKLOG P2-197c, a human's run).
+  P2-377's skip stays as it is, by a human's decision of 2026-12-04 (BACKLOG P2-428): it does not ask whether the first key arrived, so the
+  four specs of the focus skip where the key after the problem reaches no file and the window reads `state.focused` `false`, and no mutant
+  of the focus in a diff's command is red on 1.74.0 by the loop's run — a known limit; a window with the desktop's focus is the road to
+  those readings (P2-197c). Why P2-180's spec is pending on the floor in such a window was not read.
   A side's `viewColumn` handed on to `showTextDocument` is VS Code's active column [executed 2026-12-03, macOS arm64, 1.74.0 and 1.149.0; a
   throwaway spec, since removed: the command run in the diff's side, the diff closed meanwhile, the file's text tab hidden behind another file]: a tab
   of the file in another group got a second one in the active group, and in one group the file came in front asking no focus, a key typed after it
@@ -905,3 +914,12 @@ written before that day — is this list.
   shown: the first row `probe.txt, recently opened`) and in one of four runs on macOS (INFRA-222). Whether VS Code asks its search for a path
   was not read, nor what Windows lists for one: the probe types the folder as `fs.realpathSync.native` names it — links followed, and an 8.3 short name written out on Windows, inferred
   and not read — where the window opened the folder as spelled (on macOS `/var` against `/private/var`, and the reaches passed so).
+- A notebook cell's editor stays among `visibleTextEditors` with its notebook hidden [executed 2026-12-06, macOS arm64, VS Code 1.149.0 and 1.74.0;
+  BACKLOG P2-434; a throwaway spec of the suite since removed]: a notebook of one code cell opened by `vscode.open` of its `.ipynb` on disk has
+  its cell's editor the active one — of no `viewColumn`, its document of the scheme `vscode-notebook-cell`, the group's tab the notebook's —;
+  with an untitled file shown over it in its group, that editor was still listed right after the show and for the 5 s polled after it, with
+  no visible notebook editor and `activeTextEditor` the untitled file. So the seam, which asks first whether the editor the command read is
+  visible, put the problem into the hidden cell, with the success message; afterwards the notebook's tab was inactive on 1.149.0 and the active
+  one again on 1.74.0. The seam's report of a closed file for a cell's editor — no text tab, no diff holds its document — is reached only by an
+  editor VS Code no longer lists, which no run showed; a unit row pins it as a KNOWN QUIRK (`src/test/unit/fetchAndInsert.test.ts`), and whether
+  the notebook is shown again first is BACKLOG P2-469, a human's. Not read: Linux, Windows, a notebook in another group or closed meanwhile.
