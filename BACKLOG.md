@@ -3998,7 +3998,7 @@ the heading said `S`.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
-### [ ] P2-461 · P2-450's pause is built on four readings of its decision that nobody has ratified `S`
+### [x] P2-461 · P2-450's pause is built on four readings of its decision that nobody has ratified `S`
 **Why:** The review of P2-450, by reading; not run. The decision — "no download starts within a minute of the last failed refresh, and in that
 minute the saved list answers at once" — did not say four things, and the loop read it so: (1) `refreshProblemList()` is never held back — the
 command asks LeetCode whenever it is run, being the user's way to make the extension try —, and its failure starts the minute for the searches
@@ -4009,14 +4009,14 @@ at a reload, so the first search of every window and of every session waits for 
 `src/test/unit/leetcodeCrawler.network.test.ts`, (1) and (2) by README's "Refresh Problem List" too.
 **Done when:** a human ratifies each reading or decides another way for it; one changed is built with its row turned, and README with it; `npm run
 check` and `npm run test:ext` exit 0 after either.
-**Decision (human, 2026-12-07 — the user asked the integrator to decide for them):** (1), (3) and (4) are ratified as built: the refresh command
-is the user's way to make the extension try, a clock put back holds nothing back, and the minute is the window's own. (2) is changed: with no list
-saved, the failure is kept for the minute and a search within it rejects at once with that error — the row of a failed search comes at once, not
-after another download fails; the refresh command is still never held back. Built with (2)'s rows turned and README's "Refresh Problem List" with
-them.
+**Decision (human, 2026-12-07 — the user asked the integrator to decide for them; revised the same day under the user's feature freeze, "stop
+doing new features"):** all four readings are ratified as built — (2) too: no new behaviour before 1.1. A first-time user offline still waits for
+each search's download to fail; that is a known limit, said in README's "Refresh Problem List" as it stands.
 **Notes:** needs human, the decisions alone. The lane core's files, the crawler's; (2) is the command's too if its row of a failed search is to
 come at once. Not one of the four, since it follows from "at once": a search typed within the minute while a refresh is on its way is answered
 from the saved list at once and not joined to that download — by the order of the two checks, pinned by no spec.
+**Done:** this commit — the four readings ratified by the decision above; each is pinned already, so nothing is built and the specs stand as they
+are (2026-12-07).
 
 ### [ ] P2-462 · Within P2-450's pause the row `Awaiting LeetCode's catalogue` is made and replaced a microtask later, at every keystroke `S`
 **Why:** The review of P2-450, by reading; not run. Within the minute after a failed download a search is answered from the saved list at once,
@@ -4032,6 +4032,8 @@ whether VS Code paints it or not. The reading on the suite's QuickPick is not ne
 waiting row is set within the pause.
 **Notes:** To read with P2-452, whose row under the results — the list is the one kept from before — is the one that stays within the pause. The
 lane core's files, the command's.
+**Deferred (human, 2026-12-07 — the user's words: "stop doing new features, focus on completing the project"):** new behaviour, not a defect a
+user is hurt by: left out of release 1.1 (P1-15) and off the lanes until it is out.
 
 ### [ ] P2-456 · P2-47's two rules of the download are pinned by its table, and no item asks for the ratification its comment names `S`
 **Why:** The review of P2-446, by reading; not run. P2-47's record pinned "to ratify" two rules the crawler has kept since P0-10c's second
@@ -4154,6 +4156,8 @@ have to say that the list it answered with was the saved one — `searchProblems
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** one row under the results says the list is the one kept from
 before, LeetCode not reached: `searchProblems` reports that it answered from the saved list; a spec through the command's seam and one README
 sentence. Built after P2-450, in the same lane.
+**Deferred (human, 2026-12-07 — the user's words: "stop doing new features, focus on completing the project"):** new behaviour, not a defect a
+user is hurt by: left out of release 1.1 (P1-15) and off the lanes until it is out.
 
 ### [ ] P2-454 · The terminal's accessible buffer or a notebook cell as the active editor — the Debug Console too: does it hold the problem? `S`
 **Why:** Found while finishing P2-42, by reading; not run. P2-42 reports an Output channel as the active editor before anything is fetched, told
@@ -8592,6 +8596,8 @@ order set gone —]. Not a rule read: six cases on one platform.
 while nothing is typed, and under typed text VS Code's own match score orders the rows. `sortByLabel` is not set: it is a proposed API
 (`quickPickSortByLabel`) a published extension cannot declare [read in both versions' bundles by the integrator's subagent, 2026-12-04]. A spec
 holds the new sentence.
+**Deferred (human, 2026-12-07 — the user's words: "stop doing new features, focus on completing the project"):** new behaviour, not a defect a
+user is hurt by: left out of release 1.1 (P1-15) and off the lanes until it is out.
 
 ### [x] P2-47 · No live run shows that LeetCode's pages come back full to the last `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** 43 requests in a row (`limit: 100`, `skip` 0…4200), all HTTP 200, none refused, the slowest 3.7 s, 2.1 MB in all. `total` was 4128 on every page; 4128 entries fetched, 4128 distinct `frontendQuestionId`s; every page held 100 but `skip: 4100` (28, what `total` leaves) and `skip: 4200` (0: `{"data":{"problemsetQuestionList":{"total":4128,"questions":[]}}}`, captured as `live-list-page-past-end.json`; a full page as `live-list-page-skip100.json`). So no page is short in the middle and P0-10c's decision (1) stands. Left: a spec on the two captured pages; the second review's questions (a page longer than `total` leaves, a `total` that changes between pages) were not seen live.
@@ -9288,6 +9294,8 @@ passes one to every `withProgress` task. Harmless while the progress is `cancell
 (P1-9 and P2-4 reuse the seam) would have to change the seam's signature first.
 **Done when:** whoever adds cancellation changes both types in that change and a spec drives a cancel through the seam. Until then: no code change.
 **Decision (human, 2026-12-02 — the user asked the integrator to take its recommendation):** the progress "Fetching LeetCode problem..." gets a Cancel button. Cancel aborts the request through the signal P2-320 gave `sendWithTimeout`, inserts nothing, and shows no error message. The token reaches the fetch through the seam, with a spec of a Cancel before LeetCode answers and one after.
+**Deferred (human, 2026-12-07 — the user's words: "stop doing new features, focus on completing the project"):** new behaviour, not a defect a
+user is hurt by: left out of release 1.1 (P1-15) and off the lanes until it is out.
 
 ### [x] P2-13 · Parse the inserted docstring with Python itself `M`
 **Why:** Found while doing P0-6. Its specs assert the exact text of the docstring and re-implement one rule of a Python string
@@ -9540,6 +9548,8 @@ flattened: the cells of the outer row after it land on lines of their own (`in`,
 item is not indented to the level of the item (`• item`, then `    x`).
 **Done when:** a human decides per point — follow a browser, pick a plain-text form, or leave it — and a row in
 `src/test/unit/text/html.test.ts` states each decision.
+**Deferred (human, 2026-12-07 — the user's words: "stop doing new features, focus on completing the project"):** new behaviour, not a defect a
+user is hurt by: left out of release 1.1 (P1-15) and off the lanes until it is out.
 
 ### [x] P2-19 · Block-level tags other than paragraphs do not end a line `S`
 **Why:** Found while doing P0-7b, whose list items now always start a line. [executed] through a throwaway spec:

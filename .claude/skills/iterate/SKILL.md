@@ -88,11 +88,15 @@ full text of new files). Ask it to try to break the change. Then:
 - fix every confirmed **must-fix** finding and re-run the gate (step 5);
 - a disagreement you can justify with evidence → note it in the commit body;
 - valid but out-of-scope findings → new backlog items, not more code now.
+- **Feature freeze (the user, 2026-12-07: "stop doing new features, focus on completing the project"; lasts while
+  `P1-15` is open):** build no new behaviour — fix what the item names, nothing more. A finding that is no defect a user
+  meets (a test's reading, a corner not measured, a wording) is written into this item's own record as a known limit,
+  never filed as a new item; only a defect a user meets is filed, and it says so in its **Why:**.
 
 ## 7. Bookkeeping (same commit)
 
 - `BACKLOG.md`: item → `[x]` and append `**Done:** <short-sha-of-this-commit-or "this commit"> — <summary> (YYYY-MM-DD)`.
-  Discoveries → new items in the right priority section with Why / Done when — in lane mode instead
+  Discoveries → new items (under the feature freeze of step 6: user-visible defects alone) in the right priority section with Why / Done when — in lane mode instead
   directly under the `## Inbox — lane <LOOP_LANE>` heading (avoids merge conflicts between lanes;
   the integrator files them).
   More than 10 `[x]` items → delete the oldest Done items until 5 remain (**not in lane mode** —
