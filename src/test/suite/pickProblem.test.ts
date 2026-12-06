@@ -1923,6 +1923,69 @@ suite("LeetCode: Fetch Problem, on VS Code's own QuickPick", () => {
             await run;
         });
     }
+
+    // BACKLOG P2-410, a human's decision of 2026-12-04. Under text typed the list is in VS Code's order, not the command's. The command sets its rows —
+    // before anything is typed the favourites as kept; a search's with the favourites first and each part lowest number first — and asks VS Code for no
+    // order of its own: `sortByLabel` is a proposed API, which a published extension cannot declare. Under text typed, in a search without a
+    // difficulty prefix, VS Code lists the rows that match by its own match score, which is not always another order than the one set. [executed
+    // 2026-12-03, macOS arm64, VS Code 1.149.0 and 1.74.0, the same on both: forty rows of the captured page of the problems 1 to 100 set in
+    // reverse order, and `0` typed — in every line, so none is hidden —, were listed 0015, 0018, 0001, 0016, 0036, 0037, 0038, 0027 first; of three
+    // rows, 0015, 0018 and the longest line of the page, VS Code's first was not the longest] [executed 2026-12-07, macOS arm64, VS Code 1.149.0, by
+    // a throwaway since removed, on a list of VS Code's own: those three, set with the longest first, were listed 0015, 0018 and it under `0`, and
+    // as set under `s` and `u`; the search's ten rows for 8, as set under `8`; its seven for sum, as set under `sum`] So README says what VS Code
+    // lists: its sentences and the command's order are src/test/unit/readme.test.ts's, and VS Code's order is read here, on VS Code's own list.
+    // Three problems of the captured page whose numbers hold `0` — in every line, so none is hidden —, in the search's order, lowest number
+    // first, and kept in another. The control reads VS Code's order first, on a list of VS Code's own with no command: with nothing typed the
+    // first row as set has the focus, and under `0` typed another row has it. Then the command's list, the three kept as favourites: nothing
+    // typed, `0` typed, and the search answered in its own order. The focus is VS Code's first listed row, put there whenever rows are set and
+    // at every value change (CLAUDE.md, Gotchas), and each reading waits for it. Under a difficulty prefix typed no line matches the text and
+    // VS Code lists the rows in the order set — the search's first row focused, read once on both versions by a third reading since removed —,
+    // of which README says nothing: the decision's letter is the favourites first only while nothing is typed (the item's record names the rest)
+    test("under text typed VS Code lists the rows in an order of its own — the favourites not as kept, a search's rows not as the search listed them", async () => {
+        const ofTheSearch = [ofThePage('longest-substring-without-repeating-characters'), ofThePage('3sum'), ofThePage('4sum')];
+        // A fixture is a claim too: the search lists them lowest number first, by a text of their titles
+        assert.deepStrictEqual(searchProblemList(ofTheSearch, 's', 10), ofTheSearch, 'the search lists them lowest number first');
+        const searchLines = ofTheSearch.map(line);
+        assert.deepStrictEqual(searchLines, ['0003. Longest Substring Without Repeating Characters', '0015. 3Sum', '0018. 4Sum']);
+        // Kept in another order, whose first is neither the search's first nor the row VS Code lists first under `0` below
+        const asKept = [ofTheSearch[2], ofTheSearch[0], ofTheSearch[1]];
+        const keptLines = asKept.map(line);
+        assert.deepStrictEqual(keptLines, ['0018. 4Sum', '0003. Longest Substring Without Repeating Characters', '0015. 3Sum']);
+
+        // VS Code's order, on a list of its own with no command, the rows set in the search's order
+        const control = ownQuickPick();
+        control.matchOnDescription = false;
+        control.matchOnDetail = false;
+        control.items = searchLines.map((label) => ({ label }));
+        control.show();
+        await until(() => focusedLabel(control) === searchLines[0], "with nothing typed, a list of VS Code's own with no command lists the rows as set");
+        control.value = '0';
+        await until(() => focusedLabel(control) !== undefined && focusedLabel(control) !== searchLines[0], "with `0` typed, VS Code's own list takes the focus off the first row as set: its order is not the search's");
+        const ofVSCode = focusedLabel(control);
+        control.hide();
+        control.dispose();
+        assert.notStrictEqual(ofVSCode, keptLines[0], "the row VS Code lists first is not the first favourite kept");
+
+        // The command, the three kept as favourites in another order than the search's
+        const pick = ownQuickPick();
+        const asked: Asked[] = [];
+        const run = pickAndFetchProblem(crawlerAskedBy(asked), { ...onList(pick, []), favourites: storeOf(asKept.map(kept)) });
+        // With nothing typed, the favourites as kept: the first kept is VS Code's first row
+        await until(() => focusedLabel(pick) === keptLines[0], 'with nothing typed, the first favourite as kept has the focus');
+        pick.value = '0';
+        await until(() => asked.length === 1, 'the search is asked');
+        // The rows stay until the search answers, and VS Code lists them meanwhile in its own order
+        await until(() => focusedLabel(pick) === ofVSCode, "typed on: the first row VS Code lists is its own — neither the first favourite kept nor the search's first");
+        // The focus is moved off VS Code's first row, so that the answer's rows are seen to put it back there
+        assert.notStrictEqual(await moveFocus(pick, 'the focus moves on'), ofVSCode);
+        asked[0].resolve(ofTheSearch);
+        await until(() => !pick.busy && pick.items.length === 3, 'the search is answered');
+        assert.deepStrictEqual(pick.items.map((row) => row.label), searchLines, "the command set the search's rows in the search's order");
+        await until(() => focusedLabel(pick) === ofVSCode, "answered: the first row VS Code lists is its own again, not the search's first");
+
+        pick.hide();
+        await run;
+    });
 });
 
 // BACKLOG P1-1d. The setting `leetcode.language`, from VS Code's own configuration to the fetch: the command's own reader

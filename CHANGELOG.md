@@ -5,6 +5,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ## [Unreleased]
 
 ### Fixed
+- **README promised the favourites first and lowest number first under text you typed, and the list is then in VS Code's order**: once you type, in
+  a search without `e:`, `m:` or `h:` at its start, VS Code shows only the rows whose line matches what you typed and lists them by its match
+  score — so the favourites need not come first, and lowest number first is the search's order, not the list's. The search still lists its rows
+  that way, and the favourites lead the list while nothing is typed. The extension sorts nothing itself — `sortByLabel` is an API VS Code has
+  not finalized. README says so now, in its features row, in "Search Examples" and in "Favourites" (BACKLOG P2-410).
 - **`LeetCode: New Problem File` no longer opens a second copy of a problem file that is open with unsaved edits when its folder is spelled
   another way**: a file that held the problem already and was open in VS Code with unsaved edits was opened a second time — clean, in front
   of the one with the edits — when the command's path spelled its folder through a symbolic link to it or in another letter case on a disk

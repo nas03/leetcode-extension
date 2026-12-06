@@ -8552,7 +8552,7 @@ was (the suite's "held by a unit spec" still true, `src/pickProblem.ts`'s commen
 check` 4230 tests in 63 files, the last run after this record's last line; the extension run above is on the final code, this record's
 lines after it. About 61 raw lines in two files for an `S`: the spec's 28, BACKLOG's 33 — the record 32, the checkbox 1.
 
-### [ ] P2-410 · VS Code lists the rows by its own match score once text is typed: the favourites come neither first nor in the search's order `S`
+### [x] P2-410 · VS Code lists the rows by its own match score once text is typed: the favourites come neither first nor in the search's order `S`
 **Why:** Found in the measurement of P2-366. [executed 2026-12-03, macOS arm64, VS Code 1.149.0, a QuickPick of VS Code's own with no command,
 forty rows of the captured page of the problems 1 to 100 set in reverse order, read by one walk round] With nothing typed VS Code lists the rows
 as they are set. With `0` typed — the first character of every line, so none is hidden — it listed 0015, 0018, 0001, 0016, 0036, 0037, 0038,
@@ -8575,6 +8575,57 @@ order set gone —]. Not a rule read: six cases on one platform.
 while nothing is typed, and under typed text VS Code's own match score orders the rows. `sortByLabel` is not set: it is a proposed API
 (`quickPickSortByLabel`) a published extension cannot declare [read in both versions' bundles by the integrator's subagent, 2026-12-04]. A spec
 holds the new sentence.
+**Done:** this commit (2026-12-07, lane search) — README says what VS Code lists, by the decision's letter; no code changed. Three places say
+it: the features row's "Favourites" cell, the paragraph of "Search Examples" that tells of VS Code's filter — "lowest number first: that is
+the search's order" —, and the "In a search" bullet of "Favourites". In a search without a difficulty prefix, under text typed, VS Code shows
+only the rows that match and lists them in an order of its own, by its match score, so the favourites need not come first; they lead the list
+while nothing is typed. Of the order under a difficulty prefix — as set, the score telling nothing apart — README says nothing, as the decision
+does: P2-474, for a human. A unit spec holds each sentence whole (`src/test/unit/readme.test.ts`) and what they say of the command to its
+code: the rows before anything is typed are the favourites as starred; a search's rows are the search's, the favourites first; and no property
+that orders the rows is set on the list — read at run time, through a list of the spec's own that keeps the name of each property set on it,
+whatever the typings allow, the rows shown to have gone to that list by name. One spec of the suite reads VS Code's order on its own list
+(`src/test/suite/pickProblem.test.ts`), on three problems of the captured page of the problems 1 to 100, `0` in every number. The control, a
+list of VS Code's own with no command, lists under `0` another row first than the one set first. In the command's list: with nothing typed the
+first favourite as kept has the focus; under `0` the row of VS Code's first has it — neither the first kept nor the search's first —, and again
+once the answer has set the search's order. Each reading waits for its row by `until`; none rests on a fixed pause. [executed 2026-12-07, macOS
+arm64] On the tree as committed: `npm run check` 4285 unit tests in 63 files; `npm run test:ext` on 1.149.0 385 passing, none pending, in a
+window with the desktop's focus — 383 passing and 2 pending in one without, the two the specs that need it —, then 1 passing, exit 0. The
+floor, `npm run test:ext:floor` on 1.74.0 (v16.14.2), before the last edits, which touched BACKLOG, CHANGELOG and GOTCHAS.md alone: 383
+passing, 2 pending, then 1 passing, exit 0. Tests first: the unit spec red on the unfixed README, at "Search Examples", then at
+"Favourites". Mutants,
+each restored from the index: the features row back to "first among the problems a search finds" (red at the features row); `sortByLabel =
+false` set through a cast in `pickProblem` (the unit spec red, `[ 'sortByLabel' ]`; the suite's spec red, "typed on: the first row VS Code
+lists is its own" — so 1.149.0 honours the property for an extension that declares no proposal: the Done when's first road works there, and
+the decision stands, the API being proposed; not run on 1.74.0); `favouritesFirst` left out (red at a search's rows). [executed 2026-12-07,
+1.149.0, by throwaways since removed] On a list of VS Code's own: VS Code's order under text typed is often the order set — as set under `s`,
+`u`, `8` and `sum` —, so the title's "neither first nor in the search's order" holds where the score tells the rows apart, and README says
+"need not come first"; rows marked `alwaysShow` were listed as set under a difficulty prefix, a title holding the prefix's letter inside a
+word before a colon among them. And by a third reading of the suite's spec since removed, on both versions: the command's list under `m: 0`
+had the search's first row focused.
+**Review:** loop-reviewer, foreground (9.8 min / 198.7k tokens / 52 tool uses; it ran `npm run check` itself, 4285 in 63; no mutant,
+read-only): APPROVE, no must-fix. Seven should-fix, all taken: the features row's clause scoped to a search without a prefix, as the other two
+places are; the prefixed reading, which rested on a fixed pause, gone with README's promise of the prefixed order (P2-474); the record widens
+the decision no more; GOTCHAS's two slips of provenance righted; the unit spec reads that the rows went to its list by name; the `describe` of
+README restores the clock after each spec. Of its follow-ups: the corner of a colon in a title measured (above); "by its match score" is the
+decision's word for "how well each line matches"; the "8" examples of INFRA-7 are P2-474's. CHANGELOG `[Unreleased]`, and the bullet on the page
+of the workbench in GOTCHAS.md. Not run: the probe, CI, Linux, Windows — the control pins VS Code's scorer under `0`, and is red by name where
+another platform's differs.
+
+### [ ] P2-474 · The order of the list under a difficulty prefix, and README's "8" examples: two sentences of order for a human to weigh `S`
+**Why:** Found in the build of P2-410 and by its review. P2-410's decision says "the favourites first only while nothing is typed". (1) With
+`e:`, `m:` or `h:` typed the rows stay listed whatever is typed, and VS Code lists them in the order set — the favourites first and lowest
+number first, the order the extension sets [executed 2026-12-07, macOS arm64, VS Code 1.149.0 and 1.74.0, one run each: with `m: 0` typed and
+three rows answered in the search's order, the command's list had the search's first row focused, by a reading of P2-410's suite spec since
+removed; on a list of VS Code's own, three rows marked `alwaysShow` as set under `e:`, `m:`, `h:`, `e: e` and `e: heap`, one with a colon in
+its title (1.149.0)]. So under a prefix the list keeps the order README promised everywhere until P2-410, and README does not say so. Not
+measured: a title whose word begins with the prefix's letter and is followed by a colon — VS Code's filter is fuzzy, and such a line may
+score —; none is known to LeetCode's list. (2) README's features row and Quick Start show "8" → 8, 80, 81, 82 as the list's [executed
+2026-12-07, 1.149.0, by a throwaway since removed: the search's ten rows for 8, listed as set under `8`; under `0` three rows were listed
+shortest first]. INFRA-7 holds the numbers to the search's; under other digits, and on other systems, the list may be in VS Code's order.
+**Done when:** a human decides whether README says that a search typed with a difficulty prefix keeps the search's order — the corner of a
+colon measured first where the human wants it —, and whether the "8" examples are qualified; what is decided is built, each sentence held by
+a spec on VS Code's own list.
+**Notes:** needs human. The files are lane search's; the lane has no inbox, so this is filed beside P2-410.
 
 ### [x] P2-47 · No live run shows that LeetCode's pages come back full to the last `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** 43 requests in a row (`limit: 100`, `skip` 0…4200), all HTTP 200, none refused, the slowest 3.7 s, 2.1 MB in all. `total` was 4128 on every page; 4128 entries fetched, 4128 distinct `frontendQuestionId`s; every page held 100 but `skip: 4100` (28, what `total` leaves) and `skip: 4200` (0: `{"data":{"problemsetQuestionList":{"total":4128,"questions":[]}}}`, captured as `live-list-page-past-end.json`; a full page as `live-list-page-skip100.json`). So no page is short in the middle and P0-10c's decision (1) stands. Left: a spec on the two captured pages; the second review's questions (a page longer than `total` leaves, a `total` that changes between pages) were not seen live.

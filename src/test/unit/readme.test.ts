@@ -7,6 +7,7 @@ import ts from 'typescript';
 import type { RunnerTask, RunnerTestCase, TestContext } from 'vitest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BACKOFF_BASE_MS, LeetCodeError, MAX_RETRY_AFTER_MS, retryDelayMs, Transport, transportError } from '../../leetcodeApi';
+import { FAVOURITES_STORE_KEY } from '../../favourites';
 import { LeetCodeCrawler, ProblemListStore } from '../../leetcodeCrawler';
 import { PickCrawler, pickProblem, ProblemList } from '../../pickProblem';
 import { TIME_LIMIT_MS } from '../../runExamples';
@@ -22,8 +23,19 @@ import { noWait, tooManyRequests, treeSnippet, twoSumQuestion } from './fixtures
 import twoSumCapture from './responses/live-two-sum.json';
 
 // `pickProblem` takes `vscode` for the list it opens when a command is given none, and to register the command. Neither runs
-// here: the specs below give it a list of their own.
-vi.mock('vscode', () => ({ window: {}, commands: {} }));
+// here: the specs below give it a list of their own. And for the star of a row, where the favourites are given (BACKLOG P2-410's
+// spec): a `ThemeIcon`, mocked as a class that keeps the id it is given, as src/test/unit/pickProblem.test.ts mocks it
+vi.mock('vscode', () => ({
+  window: {},
+  commands: {},
+  ThemeIcon: class {
+    id: string;
+
+    constructor(id: string) {
+      this.id = id;
+    }
+  },
+}));
 
 // `README.md` (P0-12b). The README ships in the VSIX, and nothing else notices when it falls behind the code:
 // up to 1.0.4 it showed the 1.0.1 shortcut, an insert "at cursor position" where the code inserts at the top
@@ -1161,6 +1173,12 @@ function gotchasSources(markdown: string): string[] {
 }
 
 describe('README.md', () => {
+  // The specs that drive `pickProblem` here fake the clock, and restore it in a `finally`; a spec that times out past it would leave the clock
+  // faked for the specs after it (BACKLOG P2-410's spec is the first to fake it outside the describe of INFRA-35, which restores it in its own)
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('only calls npm scripts that exist in package.json', () => {
     // `npm test` runs the script `test`; `npm ci` is a command of npm's own, not a script.
     const called = [...readme.matchAll(/npm (?:run )?([\w:-]+)/g)]
@@ -1623,6 +1641,104 @@ describe('README.md', () => {
     expect(listedAs('two  sum').length, '`two  sum`: the search finds problems').toBeGreaterThan(0);
     expect(searchProblemList(catalogue, 'n queens', SEARCH_LIMIT).map((problem) => problem.title), '`n queens`: what the search lists').toEqual(['N-Queens']);
     expect(sentence, '`n queens`: the sentence names what it finds').toContain('`n queens` (N-Queens)');
+  });
+
+  // BACKLOG P2-410 (a human's decision of 2026-12-04). Once text is typed, in a search without a difficulty prefix, VS Code lists the rows that match
+  // in an order of its own — by its match score, which is not always another order than the one set —, and the rows the command sets, with the
+  // favourites first and each part lowest number first, are not what the list shows then [executed 2026-12-03, macOS arm64, VS Code 1.149.0 and
+  // 1.74.0; one spec reads it on VS Code's own list: src/test/suite/pickProblem.test.ts]. `sortByLabel` is a proposed API a published extension
+  // cannot declare, so the command leaves the order under text typed to VS Code, and README says so: in "Search Examples", of every search; in
+  // "Favourites", of the favourites; in the features row. The decision's letter is "the favourites first only while nothing is typed", and README
+  // says no more: of the order under a difficulty prefix — as set where no line matches, read once on both versions — it says nothing yet (the
+  // item P2-410's record names). The sentences are held here to their text, and what they say of the command to its code — the search's order is
+  // the rows the command sets, with the favourites first; before anything is typed they are the favourites, in the order they were starred; and
+  // the command asks VS Code for no order of its own, for under one asked for and kept, the sentences would be false
+  it('says that under text typed, in a search without a difficulty prefix, VS Code lists the rows that match in an order of its own — lowest number first and the favourites first being what the search lists, not what the list shows (BACKLOG P2-410)', async () => {
+    // What README says of it, where: each sentence whole, so that the order is not promised without its condition
+    const sentences = {
+      everySearch: [
+        "The list shows at most 10 problems, lowest number first: that is the search's order.",
+        'Of those, VS Code shows only the lines that match what you typed, and lists them in an order of its own, by its match score:',
+      ],
+      favourites: [
+        '**In a search**, the favourites among the problems found come first, each part lowest number first — that is the order the extension sets its rows in.',
+        'In a search without `e:`, `m:` or `h:` at its start, under text you have typed, the order is VS Code\'s own (see "Search Examples"): the favourites are among the rows that match, and need not come first.',
+        'They lead the list while nothing is typed.',
+      ],
+      feature: 'the favourites are listed before you type, and come first among the problems a search finds — though under text you have typed, in a search without `e:`, `m:` or `h:`, the order of the list is VS Code\'s own',
+    };
+    // Read as a reader sees it: a line break inside a paragraph, and the indent of a wrapped line, are one space
+    const flat = readme.replace(/\s+/g, ' ');
+    const from = flat.indexOf('### Search Examples');
+    const to = flat.indexOf('### Favourites');
+    const end = flat.indexOf('### Daily Challenge');
+    expect(from, '"Search Examples", then "Favourites", then "Daily Challenge" in README.md').toBeGreaterThan(-1);
+    expect(to).toBeGreaterThan(from);
+    expect(end).toBeGreaterThan(to);
+    for (const sentence of sentences.everySearch) {
+      expect(flat.slice(from, to), '"Search Examples": the order under text typed').toContain(sentence);
+    }
+    for (const sentence of sentences.favourites) {
+      expect(flat.slice(to, end), '"Favourites": the order under text typed').toContain(sentence);
+    }
+    expect(table('| Feature | Description |').find((line) => line.includes('**Favourites**')) ?? '', 'the features row "Favourites"').toContain(sentences.feature);
+
+    // What the sentences say of the command is the code's. A list of the spec's own that keeps the name of each property the command sets on it
+    const set: string[] = [];
+    const list = new Proxy(specList(), {
+      set(target, property, value) {
+        set.push(String(property));
+        return Reflect.set(target, property, value);
+      },
+    });
+    const label = (problem: ListedProblem): string => `${problem.questionId.padStart(4, '0')}. ${problem.title}`;
+    const of = (slug: string): ListedProblem => {
+      const problem = catalogue.find((entry) => entry.titleSlug === slug);
+      expect(problem, `the catalogue holds the problem ${slug}`).toBeDefined();
+      return problem as ListedProblem;
+    };
+    // Starred with the higher number first: an order the search does not list them in, as is read below
+    const starred = [of('18-4sum'), of('1-two-sum')];
+    const slugs = new Set(starred.map((problem) => problem.titleSlug));
+    const store = {
+      kept: starred as unknown,
+      get<T>(key: string): T | undefined {
+        return key === FAVOURITES_STORE_KEY ? store.kept as T : undefined;
+      },
+      async update(): Promise<void> {
+        throw new Error('no star is clicked here');
+      },
+    };
+    const crawler: PickCrawler = {
+      searchProblems: (query, limit) => Promise.resolve(searchProblemList(catalogue, query, limit ?? 0)),
+      fetchProblem: async () => { throw new Error('a problem was picked: none is picked here'); },
+    };
+    vi.useFakeTimers();
+    try {
+      const run = pickProblem(crawler, { createQuickPick: () => list, favourites: store });
+      // "Before you type ... the list shows your favourites, in the order you starred them"
+      expect(list.items.map((row) => row.label), 'before anything is typed').toEqual(starred.map(label));
+      // A search: "that is the search's order" — the search's rows, lowest number first, "the favourites among the problems found come first, each part
+      // lowest number first"
+      list.type('sum');
+      await vi.advanceTimersByTimeAsync(1000);
+      const found = searchProblemList(catalogue, 'sum', SEARCH_LIMIT);
+      const place = (problem: ListedProblem): number => found.findIndex((entry) => entry.titleSlug === problem.titleSlug);
+      expect(found.length, 'the search finds more than the favourites').toBeGreaterThan(starred.length);
+      expect(place(starred[1]), 'the search lists the problem starred second first: not the order starred').toBeLessThan(place(starred[0]));
+      expect(list.items.map((row) => row.label), "a search's rows").toEqual([
+        ...found.filter((problem) => slugs.has(problem.titleSlug)),
+        ...found.filter((problem) => !slugs.has(problem.titleSlug)),
+      ].map(label));
+      // And the command asked VS Code for no order of its own — `sortByLabel` is one, and others may come. That the names are the command's, read
+      // on this list: the rows went to it by name
+      expect(set, 'the properties the command sets on the list').toContain('items');
+      expect(set.filter((name) => /sort/i.test(name)), 'the properties set on the list that order its rows').toEqual([]);
+      list.escape();
+      await run;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   // BACKLOG INFRA-35. A number is read from the README, and the code is held to it: another number in the README alone is red, and so is
