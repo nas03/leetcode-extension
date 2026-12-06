@@ -1,6 +1,7 @@
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { describe, expect, it } from 'vitest';
+import * as ts from 'typescript';
 import { htmlToText } from '../../../text/html';
 import { Literal, parseLiteral, pythonLiteral } from '../../../text/literal';
 
@@ -263,5 +264,105 @@ describe('pythonLiteral', () => {
     // Read, and written as what they stand for: the escape of the slash, and an escape by a character's code
     expect(python('"a\\/b"')).toBe('"a/b"');
     expect(python(`"${escaped('u0041')}bc"`)).toBe('"Abc"');
+  });
+});
+
+// A pattern with `g` or `y` keeps a cursor, its `lastIndex`. Kept at a module's level it is state of the module's copy — the bundle holds a copy of
+// every module (CLAUDE.md, Gotchas) —, written through at every use. So every pattern that keeps a cursor is made where it is read: in
+// `src/text/examples.ts` since P2-383 and in this module since P2-395: its three stood at the module's level, their cursor set through the
+// parameter of `matched`. The reading here holds the two modules to it, and no other: seven more patterns with a cursor stand at their modules'
+// levels in `src/text` [executed 2026-12-05: this reading over the 32 sources of `src/` outside `src/test`, by a throwaway since removed] —
+// `TOKEN` of `src/text/runnable.ts` (`gy`), read through `matchAll`, which reads a pattern it makes from `TOKEN`'s cursor, and `ANY_ITEM` of
+// `src/text/exampleCases.ts` (`g`) and five of `src/text/html.ts` (`DROPPED_CONTROLS`, `INVISIBLE`, `SPACE_LIKE`, `LINE_SEPARATOR`, `CODE_TAG`),
+// each read through `replace` alone [read: `git grep -n lastIndex -- src` names no write of theirs; what the two built-ins do to a cursor was read
+// from ECMAScript's `RegExp.prototype[@@matchAll]` and `[@@replace]`, as remembered, not run]. Whether they follow the rule is BACKLOG P2-460's.
+describe('the module of the literal (BACKLOG P2-395)', () => {
+  /** What the reading says of a pattern constructed where its flags are not written out: it may keep a cursor. */
+  const UNREAD = 'unread';
+
+  /** Whether `node` makes a regular expression: a literal, or a `RegExp` it constructs by that name, by `new` or without it; one constructed under another name, behind a property access or a parenthesis is not read. */
+  function makesPattern(node: ts.Node): node is ts.RegularExpressionLiteral | ts.NewExpression | ts.CallExpression {
+    return ts.isRegularExpressionLiteral(node)
+      || ((ts.isNewExpression(node) || ts.isCallExpression(node)) && ts.isIdentifier(node.expression) && node.expression.text === 'RegExp');
+  }
+
+  /** The flags a constructed pattern is given: as its second argument writes them out; none where a string is its only argument; `UNREAD` elsewhere. */
+  function flagsWritten(given: ts.NodeArray<ts.Expression> | undefined): string {
+    const [source, flags] = given ?? [];
+    if (flags !== undefined) {
+      return ts.isStringLiteralLike(flags) ? flags.text : UNREAD;
+    }
+    return source !== undefined && (ts.isStringLiteralLike(source) || ts.isTemplateExpression(source)) ? '' : UNREAD;
+  }
+
+  /**
+   * The flags of every pattern `text` makes at its module's level that keeps a cursor or may: of a regular expression literal, its flags where `g` or
+   * `y` is among them; of a `RegExp` constructed there, as `flagsWritten` reads them, where `g` or `y` is among them and where they are `UNREAD`.
+   * A pattern made inside a function — a declaration, an expression, an arrow function, a method or a constructor — is made where that function
+   * is called, a new one each time, and is not at the module's level; whatever else stands there, a static block of a class among it, is read as
+   * at it. Not read: a pattern that a function called at the module's level makes once — one a closure keeps, or one handed to a top-level
+   * `const` —, and a `RegExp` constructed under another name, behind a property access or a parenthesis.
+   */
+  function cursorsAtModuleLevel(text: string): string[] {
+    const kept: string[] = [];
+    const visit = (node: ts.Node): void => {
+      if (makesPattern(node)) {
+        const flags = ts.isRegularExpressionLiteral(node) ? node.text.slice(node.text.lastIndexOf('/') + 1) : flagsWritten(node.arguments);
+        if (flags.includes('g') || flags.includes('y') || flags === UNREAD) {
+          kept.push(flags);
+        }
+      }
+      if (!ts.isFunctionLike(node)) {
+        ts.forEachChild(node, visit);
+      }
+    };
+    visit(ts.createSourceFile('module.ts', text, ts.ScriptTarget.Latest, true));
+    return kept;
+  }
+
+  // What the reading reads, on text of its own
+  it.each([
+    // A literal at the module's level: by each flag that keeps a cursor, beside another, and with a flag that keeps none
+    ['const TAGS = /<p>/g;', ['g']],
+    ['const HERE = /x(?=y)/y;', ['y']],
+    ['const TAGS = /<p>/igy;', ['igy']],
+    ['const HEADING = /^examples?\\s*\\d*/i;', []],
+    // Under a declaration at the module's level, in braces, in brackets, in a block, and in the field of a class
+    ['const PATTERNS = { tags: /<p>/g, here: /x/y };', ['g', 'y']],
+    ['const PATTERNS = [/<p>/g, /^x$/im];', ['g']],
+    ['{ const TAGS = /<p>/g; }', ['g']],
+    ['class Reader { static tags = /<p>/g; }', ['g']],
+    // In a function, a function expression, an arrow function or a method: made where it is read. In the static block of a class: at the module's level
+    ['function list(html) { const tags = /<p>/g; return tags.exec(html); }', []],
+    ['const make = function () { return /<p>/g; };', []],
+    ['export const make = (): RegExp => /<p>/g;', []],
+    ['class Reader { read(html) { return /<p>/g.exec(html); } }', []],
+    ['class Reader { static tags: RegExp; static { Reader.tags = /<p>/g; } }', ['g']],
+    // Not read: a pattern that a function called at the module's level makes once — one a closure keeps, or one handed to a top-level const —;
+    // and a `RegExp` under another name, behind a property access or a parenthesis
+    ['const read = (() => { const tags = /<p>/g; return (html) => tags.exec(html); })();', []],
+    ['const number = (): RegExp => /[0-9]+/y; const NUMBER = number();', []],
+    ['const R = RegExp; const TAGS = new R("<p>", "g");', []],
+    ['const TAGS = globalThis.RegExp("<p>", "g");', []],
+    ['const TAGS = new (RegExp)("<p>", "g");', []],
+    // Constructed, by `new` and without it: with its flags written out, with a flag that keeps none, with a string for its only argument
+    ["const TAGS = new RegExp('<p>', 'g');", ['g']],
+    ['const TAGS = RegExp(source, "gi");', ['gi']],
+    ["const TAGS = new RegExp(String.raw`<p>`, 'i');", []],
+    ['const LINE = new RegExp(`^${mark}\\d+$`);', []],
+    // Constructed where its flags are not written out, and where none is given and the source is no string
+    ['const TAGS = new RegExp(source, flags);', [UNREAD]],
+    ["const TAGS = new RegExp(source, 'g' + more);", [UNREAD]],
+    ['const COPY = RegExp(other);', [UNREAD]],
+  ])("%s keeps at its module's level %j", (text, kept) => {
+    expect(cursorsAtModuleLevel(text)).toEqual(kept);
+  });
+
+  it.each([
+    ['src/text/literal.ts'],
+    ['src/text/examples.ts'],
+  ])("makes every pattern of %s that keeps a cursor where it is read: none is at the module's level", (file) => {
+    const kept = cursorsAtModuleLevel(readFileSync(resolve(__dirname, '..', '..', '..', '..', file), 'utf8'));
+    expect(kept, `${file}: ${kept.join(', ')} at its module's level`).toEqual([]);
   });
 });

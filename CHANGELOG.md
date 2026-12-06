@@ -11,6 +11,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   holds them had just answered a search. From the first search or refresh that LeetCode fails to answer, in that window and until
   LeetCode answers again, the favourites are shown by the list kept from before too: each with the title and the difficulty that list
   holds, and "(Premium)" where it says so (BACKLOG P2-451).
+- **`LeetCode: New Problem File` no longer opens a second copy of a problem file that is open with unsaved edits when its folder is spelled
+  another way**: a file that held the problem already and was open in VS Code with unsaved edits was opened a second time — clean, in front
+  of the one with the edits — when the command's path spelled its folder through a symbolic link to it or in another letter case on a disk
+  that ignores case. The file open in VS Code is found by its real path and is shown with its edits, as an empty one is (BACKLOG P2-423).
 - **Offline the day after, every search waited for LeetCode to fail before the saved list answered**: a search typed once the kept
   problem list is a day old asks LeetCode for a new one, and while LeetCode cannot be reached each one waited for that download to fail —
   seconds where the connection is refused, the best part of a minute where LeetCode never answers — before it ran over the list saved
@@ -130,53 +134,6 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   single quotes that mark code and `<SUP>2</SUP>` its `^`, and a `<` that opened no tag inside the bold or the italic passage went with the closing
   tag. `<li><div/>one</li>` left the marker alone on its line, where `<li><p>one</p></li>` did not. LeetCode has not been seen to send any of these
   (BACKLOG P2-254).
-
-### Changed
-
-- **The cursor stands on the line after a problem that went in**: `LeetCode: Fetch Problem` and `LeetCode: Fetch Daily Problem` left it
-  where it was — with `leetcode.insertPosition` set to `cursor`, on the line above the problem when the problem went below that line, and
-  a selection was stretched across the problem. Once the problem is in, the cursor is on the line after it, at its start: one cursor,
-  wherever it was before. The editor does not scroll to it. When the description of the same problem is replaced instead, the extension
-  moves no cursor (BACKLOG P2-90).
-- **"number. title" lists only the problems whose number starts with the number typed**: `841. Keys` lists 0841, Keys and Rooms, and
-  `41. Keys` — which showed that row until now, its text being in the line `0841. Keys and Rooms` — finds nothing, as `7. Keys` and `4. Keys`
-  do. Until now, when no problem with that number had the title, the search fell back on every problem whose title contains "Keys", whatever
-  its number — rows that VS Code then hid unless their lines matched what was typed, so `7. Keys` showed nothing all the same. To find those
-  problems, type the title alone (`Keys`). A maintainer's decision (BACKLOG INFRA-34b).
-- **Enter on the row of a failed search shows the whole cause**: the row's second line is cut off with `…` past about 90 characters,
-  and a long cause — LeetCode's own message among them — could not be read to its end. The row is now labelled
-  `Search error — press Enter to show the whole cause`, in place of `Search error`, and Enter on it shows the cause in an error
-  notification, which stays in VS Code's notification centre once the list is closed. Nothing pops up while you type, as before
-  (BACKLOG P2-424).
-- **The list searches sooner after you stop typing**: a search starts 50 ms after the last keystroke, where it waited 300 ms — from when
-  every search asked LeetCode. A search now runs over the problem list the extension keeps, in memory; only the first search of a day, and
-  any typed while that list is still downloading, wait for LeetCode (BACKLOG P2-54).
-- **The README says "the comments" of the header and of the examples in every language**: its features row "Topics and Link" and the
-  rows of `leetcode.keepExamples` and `leetcode.showHeader` said "the docstring" of them, which a `.java` file carries in a block comment
-  and a `.go` file in line comments. The three say "a Python docstring, or the comments of another language" now, as "Problem Link"
-  does (P2-308).
-- **The README says that two spaces between the words, or a space where the title has none, show nothing**: its "Search Examples" said
-  that it does not matter how much space you leave between the words — true of the search, which finds the problems, and not of the
-  list, where VS Code shows only the lines that match what you typed. Without a difficulty prefix, `two  sum` and `n queens` leave the
-  list empty (BACKLOG P2-399).
-- **The README and the setting's description say that `leetcode.makeRunnable` makes a Pandas starter runnable too**: both named the
-  Python3 starter alone. A Pandas starter gets `from typing import *` above it and `pass` in its empty body, as a Python3 one does,
-  and no main block: its `def` stands in no class, so none of its examples becomes a call. What the extension writes does not change —
-  a Pandas starter is made runnable because, left as LeetCode wrote it, its empty body is one Python refuses (BACKLOG P2-72).
-- **Enter on the row of a failed search shows the cause whole**: the row shows the cause on one line, which VS Code ends with an ellipsis where
-  the cause is longer than the row is wide, and nothing of the failure was left once the list was closed. The row's label names Enter now,
-  `Search error — press Enter to show the whole cause`; Enter on the row closes the list, fetches nothing, and shows the cause as an error
-  notification, which stays in the notification centre (BACKLOG P2-424).
-
-### Added
-
-- `LeetCode: Run Examples` and `LeetCode: Debug Examples` run a problem whose method returns how many first elements of an argument
-  count, as `Remove Duplicates from Sorted Array` and `Remove Element` do (`Output: 2, nums = [1,2,_]`), where they refused it: the number
-  returned and as many first elements of the argument are compared after the call, as LeetCode's judge does — what stands past them, `_`,
-  is not —, in order, or sorted where the judge the description shows sorts them (BACKLOG P2-194).
-
-### Fixed
-
 - **The two link commands and `LeetCode: Show Hints` read a file written in another language's comments**: `LeetCode: Open
   Problem in Browser`, `LeetCode: Copy Problem Link` and `LeetCode: Show Hints` find the problem's `URL:` line under a line
   comment's prefix or between a block comment's opener and closer, as they do in a Python docstring. Before, such a file gave
@@ -208,8 +165,65 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   language when asked for Python3 or MySQL, and said nothing of it — the starter alone showed it. Their message now ends
   `LeetCode has no Python3 starter for it, so it came in Pandas` (BACKLOG P2-301).
 
+### Changed
+
+- **README's demo says its Two Sum is a written snapshot**: the docstring and the runnable file of the demo are built from a Two Sum
+  written for the tests, which states two examples, so the runnable file shows two calls. LeetCode's own page of Two Sum states three,
+  and the file the extension writes for it with `leetcode.makeRunnable` on calls the method three times; README now says so by those
+  blocks (BACKLOG P2-409).
+- **The cursor stands on the line after a problem that went in**: `LeetCode: Fetch Problem` and `LeetCode: Fetch Daily Problem` left it
+  where it was — with `leetcode.insertPosition` set to `cursor`, on the line above the problem when the problem went below that line, and
+  a selection was stretched across the problem. Once the problem is in, the cursor is on the line after it, at its start: one cursor,
+  wherever it was before. The editor does not scroll to it. When the description of the same problem is replaced instead, the extension
+  moves no cursor (BACKLOG P2-90).
+- **"number. title" lists only the problems whose number starts with the number typed**: `841. Keys` lists 0841, Keys and Rooms, and
+  `41. Keys` — which showed that row until now, its text being in the line `0841. Keys and Rooms` — finds nothing, as `7. Keys` and `4. Keys`
+  do. Until now, when no problem with that number had the title, the search fell back on every problem whose title contains "Keys", whatever
+  its number — rows that VS Code then hid unless their lines matched what was typed, so `7. Keys` showed nothing all the same. To find those
+  problems, type the title alone (`Keys`). A maintainer's decision (BACKLOG INFRA-34b).
+- **Enter on the row of a failed search shows the whole cause**: the row's second line is cut off with `…` past about 90 characters,
+  and a long cause — LeetCode's own message among them — could not be read to its end. The row is now labelled
+  `Search error — press Enter to show the whole cause`, in place of `Search error`, and Enter on it shows the cause in an error
+  notification, which stays in VS Code's notification centre once the list is closed. Nothing pops up while you type, as before
+  (BACKLOG P2-424).
+- **The list searches sooner after you stop typing**: a search starts 50 ms after the last keystroke, where it waited 300 ms — from when
+  every search asked LeetCode. A search now runs over the problem list the extension keeps, in memory; only the first search of a day, and
+  any typed while that list is still downloading, wait for LeetCode (BACKLOG P2-54).
+- **The README says "the comments" of the header and of the examples in every language**: its features row "Topics and Link" and the
+  rows of `leetcode.keepExamples` and `leetcode.showHeader` said "the docstring" of them, which a `.java` file carries in a block comment
+  and a `.go` file in line comments. The three say "a Python docstring, or the comments of another language" now, as "Problem Link"
+  does (P2-308).
+- **The README says that two spaces between the words, or a space where the title has none, show nothing**: its "Search Examples" said
+  that it does not matter how much space you leave between the words — true of the search, which finds the problems, and not of the
+  list, where VS Code shows only the lines that match what you typed. Without a difficulty prefix, `two  sum` and `n queens` leave the
+  list empty (BACKLOG P2-399).
+- **The README and the setting's description say that `leetcode.makeRunnable` makes a Pandas starter runnable too**: both named the
+  Python3 starter alone. A Pandas starter gets `from typing import *` above it and `pass` in its empty body, as a Python3 one does,
+  and no main block: its `def` stands in no class, so none of its examples becomes a call. What the extension writes does not change —
+  a Pandas starter is made runnable because, left as LeetCode wrote it, its empty body is one Python refuses (BACKLOG P2-72).
+- **The README names Pandas beside Python3 among the features, and says what its reason for a Pandas file's missing main block rests on**:
+  the row "A File That Runs" named the Python3 starter alone. The row of `leetcode.makeRunnable`, and the setting's description, now say
+  that the `def` standing in no class is true of the two Pandas starters captured — Combine Two Tables' and Second Highest Salary's —, and
+  the row points to "Not built yet" under Demo for the other reason a database problem gets no call: its `Input:` stands alone above a
+  table (BACKLOG P2-421).
+- **Enter on the row of a failed search shows the cause whole**: the row shows the cause on one line, which VS Code ends with an ellipsis where
+  the cause is longer than the row is wide, and nothing of the failure was left once the list was closed. The row's label names Enter now,
+  `Search error — press Enter to show the whole cause`; Enter on the row closes the list, fetches nothing, and shows the cause as an error
+  notification, which stays in the notification centre (BACKLOG P2-424).
+
+### Added
+
+- `LeetCode: Run Examples` and `LeetCode: Debug Examples` run a problem whose method returns how many first elements of an argument
+  count, as `Remove Duplicates from Sorted Array` and `Remove Element` do (`Output: 2, nums = [1,2,_]`), where they refused it: the number
+  returned and as many first elements of the argument are compared after the call, as LeetCode's judge does — what stands past them, `_`,
+  is not —, in order, or sorted where the judge the description shows sorts them (BACKLOG P2-194).
+
 ### Development
 
+- The three regular expressions of `src/text/literal.ts` that read a literal — its whitespace, a number and a string — kept their cursor at the
+  module's level, set through a parameter before each read: no copy's cursor was ever stale. Each is made where it is read, as every pattern of
+  `src/text/examples.ts` that keeps a cursor has been since BACKLOG P2-383, and a unit spec holds the two modules to the rule: no pattern at
+  their module's level keeps a cursor. No change to the extension's behaviour (BACKLOG P2-395).
 - A unit spec that puts a listener on `process` for `unhandledRejection` or `uncaughtException` takes it off by name — `process.off` or
   `process.removeListener` — in the `finally` of a `try` and in an `afterEach`: `src/test/unit/unitListeners.test.ts` reads every TypeScript file of
   `src/test/unit/` and is red unless the file does both, and for a listener bound without a name. Left on, such a listener keeps vitest from naming
@@ -529,8 +543,6 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   command mode by Enter, a key of VS Code's own, and the probe holds the state to what Escape runs there, `notebook.cell.quitEdit`, as well
   as to that binding's `when` clause. Until now edit mode, the state a notebook is typed in, was nowhere the key was pressed. Measured on
   macOS with VS Code 1.149.0 and 1.74.0. No change to the extension's behaviour (BACKLOG INFRA-126).
-### Development
-
 - `.vscodeignore` keeps every `*.log` out of the package, as `.gitignore` does: vsce reads no `.gitignore`, and to it `*.log` names the
   root's files alone, so `**/*.log` is there too; `manifest.test.ts` pins both lines and lists a folder of its own with vsce (INFRA-14).
 - `.vscodeignore` keeps a file out from below the root as from it: to vsce a line without a slash names the root's files alone,
@@ -538,10 +550,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   the rest. `*.vsix` is the one without, as vsce's own defaults hold `**/*.vsix`. `manifest.test.ts` reads the lines from the file
   and lists a folder of its own with vsce for each, a file at the root and ones one and two folders below it (INFRA-145).
 - Ctrl+C, a kill or a closed terminal during the download of VS Code no longer leaves the archive it staged (up to 372 MB) in the
-  temporary folder: the launcher of `npm run test:ext` removes it and ends as the signal would have, and the keybinding probe
-  removes it beside its instances' profiles (INFRA-21).
+  temporary folder: the launcher of `npm run test:ext` removes it and exits 1, as an interrupt of a launch does (INFRA-161), and the
+  keybinding probe removes it beside its instances' profiles (INFRA-21).
 - The launcher of the extension tests no longer dies of a closed output (`npm run test:ext | head`) and leaves its VS Code holding
-  the profile: a failed write is taken as Ctrl+C, which ends that VS Code, and the run exits 1 (130 during the download) (INFRA-10).
+  the profile: a failed write is taken as Ctrl+C, which ends that VS Code, and the run exits 1, during the download too (INFRA-10,
+  INFRA-161).
 - A closed output during the second launch of `npm run test:ext` no longer leaves that launch's folder and its profile in the
   temporary folder: once that VS Code has closed with status 0 after the interrupt, the test library ends the launcher itself past
   the launch's cleanup; both are removed on the launcher's exit as well (INFRA-146).
@@ -592,6 +605,9 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   tree of the Explorer and in the Problems view. With a toast up, Escape hides it instead of clearing the list or leaving the cell, and a
   notebook's edit mode took a second or a third attempt in five of eleven runs on macOS; in one run of each of VS Code 1.149.0 and 1.74.0
   since this, no list state did (BACKLOG INFRA-127). No change to the extension's behaviour.
+- This section has one `### Development` heading and one `### Fixed`, where it had each twice: the bullets of the second of each follow
+  those of the first, in their order. A unit test of `readme.test.ts` refuses a heading that comes twice under one version of the file
+  (BACKLOG INFRA-165).
 
 ## 1.0.5
 

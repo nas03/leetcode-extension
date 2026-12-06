@@ -1500,11 +1500,12 @@ async function removeProfile(dir, delays = [0, 500, 2000]) {
  * what the helper listens on, for the signals of its own list, which is this script's (`ENDING_SIGNALS`).
  *
  * A signal while the call runs removes the same as the deadline does (INFRA-21), and `end` — by which the helper would end the
- * process its own way, the signal sent again — ends nothing here: the probe's handler at the end of the script ends the run then
+ * process its own way, with status 1 since INFRA-161 — ends nothing here: the probe's handler at the end of the script ends the run then
  * and removes its instances' profiles, and the library's cleanup does not run when the process exits so. The handler's exit is owed
  * to a promise (`endRun`), so a signal removes what the download staged before the script ends, whichever of the two it reaches first.
  * [executed 2026-12-03, macOS, a spec of src/test/unit/keybindingProbe.test.ts] SIGINT sent to the script as its download had staged
- * an archive: it ended with 130, the folder of the run's own gone; with the helper's own `end` instead it ended by the signal alone.
+ * an archive: it ended with 130, the folder of the run's own gone; with the helper's own `end` instead — then the signal sent again —
+ * it ended by the signal alone, where since INFRA-161 that `end` exits 1.
  * A failed write of the output ends the run with no signal (INFRA-150): the helper hears nothing of it, and the temporary folder of
  * the run's own stays until a next run removes it by the pid in its name (INFRA-157).
  *

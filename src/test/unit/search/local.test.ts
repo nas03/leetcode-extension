@@ -27,11 +27,18 @@ function problem(questionId: string, title: string, difficulty = 'Easy', paidOnl
 const keysAndRooms = problem('841', 'Keys and Rooms', 'Easy', true);
 
 /**
- * A list that stands for LeetCode's full one: in no order of its own, with two Premium-only problems and with two
- * problems whose id is not a number — LeetCode has such ids, and `parseInt` gives NaN for them. Not a capture: the two
- * titles of those problems are made up. Its difficulties are Easy and its two Premium-only flags are by design, no claim
- * about LeetCode: 841 and 85 are Premium-only here and 800 free, where the captured pages say the opposite of each. The
- * spec of BACKLOG P2-379 reads the flags of the other problems the pages hold, and leaves those three out, named.
+ * A list that stands for LeetCode's full one — in no order of its own, with two Premium-only problems — but in two entries, `LCP 42` and
+ * `LCP 07`, whose id is not a number: they stand for no entry of it and are no capture. LeetCode has such problems (BACKLOG P2-171's
+ * record: "the `LCP` problems are not in it"), but its problem list holds no id that is not a number: a human's capture of 2026-12-01
+ * read all 4128 entries and found none, and the five captured pages hold none (P2-307's record). No capture of such an entry is to be
+ * made while the list holds none, there being none to capture (P2-307's Decision of 2026-12-03: a capture of the whole list that shows
+ * such an id reopens that item). The two entries have an id that is not a number for the order's sake alone — no spec depends on their
+ * standing for an entry of LeetCode's list —, `parseInt` giving NaN for such an id: the spec below, "an id that is not a number comes
+ * after every number, in the order of the ids" (BACKLOG P0-10a). P2-171's Decision of 2026-12-01 keeps the crawler's handling of such
+ * an id what its unit specs say. Not a capture: the two titles of those entries are made up. Its difficulties are Easy and its two
+ * Premium-only flags are by design, no claim about LeetCode: 841 and 85 are Premium-only here and 800 free, where the captured pages
+ * say the opposite of each. The spec of BACKLOG P2-379 reads the flags of the other problems the pages hold, and leaves those three
+ * out, named.
  */
 const list: ListedProblem[] = [
   problem('80', 'Remove Duplicates from Sorted Array II'),

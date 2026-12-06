@@ -35,7 +35,7 @@ interface Snippet {
 
 /** A captured `question` answer: the fields read here. LeetCode's answer for a Premium-only problem holds `codeSnippets: null`. */
 interface Answer {
-  data: { question: { questionId: string; codeSnippets: Snippet[] | null } };
+  data: { question: { questionId: string; title: string; codeSnippets: Snippet[] | null } };
 }
 
 /** The folder of the captures. */
@@ -244,6 +244,18 @@ describe("the starters of LeetCode's captured answers (BACKLOG P2-63)", () => {
 
   it.each(PYTHON_STARTERS)('%s in %s: every def on one line, and under each an empty body — a line of spaces alone — or code; no comment in a body', (file, slug, underDefs, underClass) => {
     expect(shapeOf(starterOf(file, slug))).toEqual({ underDefs, underClass, oneLine: true, indentedComments: 0 });
+  });
+
+  // BACKLOG P2-421, decided by a human on 2026-12-04: README's row of `leetcode.makeRunnable` gives a Pandas starter no main block, for the `def`
+  // of each stands in no class — a reason scoped to the captured Pandas starters, which it names. Every one of them is named there, and each is
+  // a `def` in no class: a capture of another Pandas problem is red here until the row names it — or, once a spec holds every captured one so,
+  // the row says it unscoped
+  it('are named in README\'s row of leetcode.makeRunnable, whose reason for no main block rests on them: the two Pandas starters, each a def in no class (BACKLOG P2-421)', () => {
+    const pandas = PYTHON_STARTERS.filter(([, slug]) => slug === 'pythondata');
+    expect(pandas.map(([, , , underClass]) => underClass)).toEqual(['no class', 'no class']);
+    const [first, second] = pandas.map(([file]) => questionIn(file)?.title);
+    const row = readFileSync(resolve(__dirname, '..', '..', '..', '..', 'README.md'), 'utf8').split('\n').find(line => line.startsWith('| `leetcode.makeRunnable`'));
+    expect(row).toContain(`the \`def\` of each of the two Pandas starters captured, those of ${first} and ${second}, stands in no class`);
   });
 
   it('has its longest def line on one line: Add Two Numbers, then the Pandas starter of Combine Two Tables', () => {

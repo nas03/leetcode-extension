@@ -62,20 +62,44 @@ export function run(): Promise<void> {
 const noTestsMessage = 'No extension test ran: the runner counted no test.';
 
 /**
- * Runs the files added to `mocha`; rejects when the runner counted no test, and when a test failed. The count is read from the runner
- * where a spec of the suite can hand it one that counts none (`src/test/suite/suiteRun.test.ts`): it is `runner.stats.tests`, which
- * mocha raises as each test ends (a pass, a failure or a pending one), and a runner that reports no stats reads as counting none.
- * Exported for that spec alone; VS Code calls `run()` (BACKLOG P2-79).
+ * The message of a run in which a file added to the runner ran no test while others did — its `suite` blocks lost, or each spec in it left
+ * out —: red, for such a file proves nothing (BACKLOG INFRA-198). The files are named by their base names, as the entry names them.
+ */
+export function silentFilesMessage(files: readonly string[]): string {
+    return `No extension test ran from ${files.map((file) => path.basename(file)).join(', ')}, which the suite's entry names.`;
+}
+
+/**
+ * Runs the files added to `mocha`; rejects when the runner counted no test, when a test failed, and when a file added to it ran no test of
+ * its own. The count is read from the runner where a spec of the suite can hand it one that counts none (`src/test/suite/suiteRun.test.ts`):
+ * it is `runner.stats.tests`, which mocha raises as each test ends (a pass, a failure or a pending one), and a runner that reports no stats
+ * reads as counting none. A file's count is the tests that ended whose `file` — which the interface sets as mocha loads the file — is that
+ * file: per launch, over the files that launch added, so `workspaceFolder.test.js`, added in the second launch alone, is held there and not
+ * in the first, and each file the entry names is held over the two launches (BACKLOG INFRA-198). A `.only` left in one file makes every
+ * other file one that ran no test, and the run names them all. Exported for that spec alone; VS Code calls
+ * `run()` (BACKLOG P2-79).
  */
 export function runMocha(mocha: Mocha): Promise<void> {
     return new Promise<void>((resolve, reject) => {
+        const ranFrom = new Set<string>();
         const runner = mocha.run((failures) => {
+            const silent = mocha.files.map((file) => path.resolve(file)).filter((file) => !ranFrom.has(file));
+            const problems = [
+                ...(failures > 0 ? [`${failures} extension test(s) failed.`] : []),
+                ...(silent.length > 0 ? [silentFilesMessage(silent)] : []),
+            ];
             if ((runner.stats?.tests ?? 0) === 0) {
                 reject(new Error(noTestsMessage));
-            } else if (failures > 0) {
-                reject(new Error(`${failures} extension test(s) failed.`));
+            } else if (problems.length > 0) {
+                reject(new Error(problems.join(' ')));
             } else {
                 resolve();
+            }
+        });
+        // Bound before any test ends: the runner starts its run in a later turn (`Runner.immediately` in mocha 10.8.2's `Runner#run`).
+        runner.on('test end', (test: Mocha.Test) => {
+            if (test.file !== undefined) {
+                ranFrom.add(path.resolve(test.file));
             }
         });
     });
