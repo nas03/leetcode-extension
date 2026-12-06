@@ -76,14 +76,18 @@ suite("the commands' default messages", () => {
         assert.notStrictEqual(vscode.window.showInformationMessage, originals.showInformationMessage, 'vscode.window.showInformationMessage was replaced');
         await vscode.commands.executeCommand('workbench.action.closeAllEditors');
     });
-    // VS Code's own functions back, whatever the spec came to, and checked: the specs after this file show real messages
+    // VS Code's own functions back, whatever the spec came to, and checked: the specs after this file show real messages. The editors are
+    // closed first, so that a failed check leaves none to the next suite (BACKLOG P2-65, P2-405)
     teardown(async () => {
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
         window.showErrorMessage = originals.showErrorMessage;
         window.showInformationMessage = originals.showInformationMessage;
-        assert.strictEqual(vscode.window.showErrorMessage, originals.showErrorMessage);
-        assert.strictEqual(vscode.window.showInformationMessage, originals.showInformationMessage);
-        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
-        await removeFolder(root);
+        try {
+            assert.strictEqual(vscode.window.showErrorMessage, originals.showErrorMessage);
+            assert.strictEqual(vscode.window.showInformationMessage, originals.showInformationMessage);
+        } finally {
+            await removeFolder(root);
+        }
     });
 
     /** An untitled Python document in an editor, for a command that inserts into one. */

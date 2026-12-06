@@ -75,7 +75,7 @@ function lineKind(line: string): Kind | 'blank' | 'other' {
 // A pattern with `g` or `y` keeps a cursor, its `lastIndex`, so each is made where it is read: in `listAt` and `readBlock`, and for
 // each walk of `exampleStart` and `exampleEnd` by `startingTags`. Kept at the module's level, each was written through at every use —
 // which the suite's reading of a module's top-level state counts where the write names the pattern (BACKLOG P2-383). No pattern at
-// the module's level keeps a cursor.
+// the module's level keeps a cursor, here or in `src/text/literal.ts` (P2-395): src/test/unit/text/literal.test.ts holds both to it.
 /** The start of the HTML, or the opening tag of the block that a heading in bold stands in. */
 const BLOCK_START = /(?:^|<(?:p|div|td|th|li|blockquote|h[1-6])\b[^>]*>)\s*$/i;
 

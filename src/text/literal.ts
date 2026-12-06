@@ -15,18 +15,6 @@ export type Literal =
   | { readonly kind: 'string'; readonly value: string }
   | { readonly kind: 'list'; readonly items: readonly Literal[] };
 
-/** The whitespace around the values of a literal: what JSON reads as such — spaces, tabs, line breaks. No other character is one. */
-const WHITESPACE = /[ \t\r\n]+/y;
-
-/**
- * A number as LeetCode writes it and Python reads it: a sign; digits with no leading zero — Python refuses `01`, and `00`, which it takes, is no number LeetCode
- * writes —; a fraction; an exponent. The digits alone are not optional.
- */
-const NUMBER = /[+-]?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
-
-/** A string as LeetCode writes it: in double quotes, any character but the quote and the backslash, and the escapes of JSON. */
-const STRING = /"(?:[^"\\]|\\["\\/bfnrt]|\\u[0-9a-fA-F]{4})*"/y;
-
 /** What the escape of one character stands for, by that character. */
 const ESCAPES: Readonly<Record<string, string>> = { '"': '"', '\\': '\\', '/': '/', b: '\b', f: '\f', n: '\n', r: '\r', t: '\t' };
 
@@ -42,15 +30,19 @@ interface Reading {
   end: number;
 }
 
+// A pattern with `g` or `y` keeps a cursor, its `lastIndex`, so each is made where it is read — in `pastWhitespace` and in `valueAt` —, and `matched`
+// gives the one it is handed its place before it reads. Kept at the module's level, as three were until P2-395, a pattern is written through at
+// every use: state of the module's copy, which the suite's reading counts where the write names the pattern, and not where a parameter of
+// `matched` carries it. No pattern at the module's level keeps a cursor (src/test/unit/text/literal.test.ts holds it).
 /** What `pattern` reads at `at` of `text` — it is sticky, so it reads there and nowhere else —; `undefined` when it reads nothing. */
 function matched(pattern: RegExp, text: string, at: number): string | undefined {
   pattern.lastIndex = at;
   return pattern.exec(text)?.[0];
 }
 
-/** `at`, past the whitespace that stands there. */
+/** `at`, past the whitespace that stands there: what JSON reads as such — spaces, tabs, line breaks. No other character is one. */
 function pastWhitespace(text: string, at: number): number {
-  return at + (matched(WHITESPACE, text, at)?.length ?? 0);
+  return at + (matched(/[ \t\r\n]+/y, text, at)?.length ?? 0);
 }
 
 /** What stands between the quotes of a string as LeetCode writes it: each escape read as JSON reads it. */
@@ -69,11 +61,14 @@ function valueAt(text: string, at: number, depth: number): Reading | undefined {
   if (word !== undefined) {
     return { literal: word[1], end: at + word[0].length };
   }
-  const digits = matched(NUMBER, text, at);
+  // A number as LeetCode writes it and Python reads it: a sign; digits with no leading zero — Python refuses `01`, and `00`, which it takes, is no
+  // number LeetCode writes —; a fraction; an exponent. The digits alone are not optional
+  const digits = matched(/[+-]?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y, text, at);
   if (digits !== undefined) {
     return { literal: { kind: 'number', text: digits }, end: at + digits.length };
   }
-  const quoted = matched(STRING, text, at);
+  // A string as LeetCode writes it: in double quotes, any character but the quote and the backslash, and the escapes of JSON
+  const quoted = matched(/"(?:[^"\\]|\\["\\/bfnrt]|\\u[0-9a-fA-F]{4})*"/y, text, at);
   if (quoted !== undefined) {
     return { literal: { kind: 'string', value: unescaped(quoted) }, end: at + quoted.length };
   }
