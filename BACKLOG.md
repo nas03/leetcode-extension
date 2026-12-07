@@ -15970,7 +15970,7 @@ keystroke between the keys (INFRA-30's throwaway) was not run again. INFRA-24's 
 (1.148.0): its state checks with the extension printed "alt+cmd+u is bound to nothing; Escape then left through …" (three) and "alt+cmd+u is bound
 to nothing — the probe did not get there" (the Python file, INFRA-110) — no word of the status bar.
 
-### [ ] P2-58 · With the terminal's accessible buffer focused, the daily command takes it for the active editor: asks LeetCode, says it succeeded `S`
+### [x] P2-58 · With the terminal's accessible buffer focused, the daily command takes it for the active editor: asks LeetCode, says it succeeded `S`
 **Why:** INFRA-19's throwaway spec [executed 2026-11-30, VS Code 1.148.0]. No file open; `workbench.action.terminal.new`, then
 `workbench.action.terminal.focusAccessibleBuffer`: `vscode.window.activeTextEditor` is `accessible-view:accessible-view-terminal (terminal)`.
 `fetchDailyProblem` asked for the challenge and for the problem — two requests, answered by the spec's own transport — and showed `Successfully
@@ -15985,6 +15985,19 @@ on the floor. Until then a chord without `when` for the daily command (P1-13) as
 Hints asks for the buffer's problem. P2-70 as filed had the buffer give no link and the problem remembered be acted on and asked for;
 whether that or this item's refusal is the road for the three commands is for their taker to say. BACKLOG P2-70b pins what is there, in
 `src/test/suite/terminalBuffer.test.ts`: three KNOWN QUIRK specs, one per command, to flip with this item's fix.
+**Done:** this commit — the road chosen, the smallest consistent: the two insert commands refuse the buffer (scheme `accessible-view`,
+`isTerminalBuffer`, `src/fetchAndInsert.ts`) before LeetCode is asked — the pick command before its list opens, the daily command and the seam
+before any fetch —, with `terminalBufferMessage` and its row in README's Troubleshooting, as P2-42 does for an Output channel; the link commands
+and Show Hints read it as no editor (`editorOfAFile`, their default `activeEditor`) and act on the problem fetched last, as with no file open —
+P2-70's road, which the pinned specs named as the right one; no message of their own, a refusal there would hide the remembered problem. P2-70b's
+three KNOWN QUIRK specs flipped; two suite specs more for the insert commands, three unit specs (scheme, `editorOfAFile`, the seam). [executed
+2026-12-07, macOS arm64] VS Code 1.149.0, the newest stable, for the Done when's 1.148.0: the buffer focused, all five green; under mutants — the
+defaults unfiltered, the pick command's check off — four red, the daily one green by the seam's own check, as P2-42's daily spec. Floor 1.74.0: no
+buffer can be focused, no editor active: `noEditorMessage` for the insert commands, the remembered problem for the other three, all five green.
+Known limits: only `accessible-view` is refused — a notebook cell's editor stays P2-454's —; `New Problem File`, which reads no editor, and
+Run/Debug Examples, which refuse an unsaved non-Python file, were not changed nor run with the buffer; the defaults' `editorOfAFile` is held by the
+suite alone, on a VS Code that can focus a buffer — no unit spec with `vscode` mocked —, and the daily command's own check by none apart from
+the seam's. (2026-12-07)
 
 ---
 
@@ -16092,7 +16105,7 @@ alone; the clean file read one way, not "the same way"; the line endings of a fi
 count and the checkbox, at the commit. Its follow-ups: P2-464, two clean documents — `[!]`, a human's decision, with the corner of two dirty
 ones —; P2-465, a unit spec with `vscode` mocked, for the lane. 178 raw lines in 7 files for an `S`: the source and the spec 99, the documents 79.
 
-### [ ] P2-464 · A file with content open with no unsaved edits through another spelling of its folder: the command opens a second document `S`
+### [x] P2-464 · A file with content open with no unsaved edits through another spelling of its folder: the command opens a second document `S`
 **Needs human:** a decision — whether a document open in VS Code with no unsaved edit is the one shown, whatever the spelling of its folder.
 **Why:** Found by P2-423, whose decision names a file "open with unsaved edits": that document is the one shown since, as for the empty file
 (P2-331). A file with content open with no unsaved edit through the folder itself — the command's path spelled through the link to it — is
@@ -16109,6 +16122,17 @@ spelling of its folder, makes no edit, runs the command through the other and st
 spelling of its folder, clean or with unsaved edits: a second document of one file is never opened. Of two already open, the one with unsaved edits
 is shown, else the first of `textDocuments`. Built with the suite spec the Done when names, red first. Part of release 1.1 (P1-15).
 **Blocked:** a human's decision. Unblocked when a `**Decision (human, …)**` line is recorded here.
+**Done:** this commit — `openDocumentAt` (`src/newFile.ts`, was `dirtyDocumentAt`): the document of the file's real path that is open, the
+one with unsaved edits first, else the first of `textDocuments`; `openFile` shows it by its URI, and `whatIsAt` answers `file` for a dirty
+one alone — a clean empty file is filled in the document open, a clean one with content opened. `src/test/suite/newFile.test.ts`: four rows
+(empty and with content, each way round of the folder and a link to it: one document of the file, the one open, in front, holding what is
+on the disk — the filled one read again within about 0.1 s on both versions — and the message) and three of two open documents, one by
+each spelling (both clean: the first of `textDocuments`, the command spelled as the second; one with edits, either way: that one; no third).
+[executed 2026-12-07, macOS arm64] Red first: the four rows on 1.149.0 before the code; under `return undefined` for the clean document
+the four and the both-clean row red. `npm run check` exit 0 (4287); `npm run test:ext` 388 passing, 3 pending, on 1.149.0, and
+`test:ext:floor` 388 passing, 3 pending, on 1.74.0, both exit 0. Known limits, not run: two documents both with unsaved edits — the first
+of `textDocuments`, by reading —; a file that appears while LeetCode is asked is still shown by the command's spelling, as before; what
+VS Code does with a clean document's twin once saved; Linux and Windows. (2026-12-07)
 
 ### [x] P2-465 · The command's lookup of the document open with unsaved edits (`whatIsAt`, `src/newFile.ts`) is held by the suite alone `S`
 **Why:** Found by the review of P2-423. The wiring — `whatIsAt` answers `file` and keeps the document's URI for `openFile` where the disk
@@ -18132,20 +18156,33 @@ new lines red (`got [7,0,8,7,0,8,…]`), and Reorder List's with them. The floor
 
 <!-- New items found by lane final; the integrator moves them into P0/P1/P2. -->
 
-### [ ] P2-171 · The acceptance pass on a tree problem and on a non-numeric id `S`
+### [x] P2-171 · The acceptance pass on a tree problem and on a non-numeric id `S`
 **Captured (human, 2026-12-01, `.claude/loop/live-capture/capture3.mjs`, the crawler's own queries, unauthenticated):** `src/test/unit/responses/live-binary-tree-inorder-traversal.json`, byte for byte: HTTP 200, a commented `TreeNode` in the python3 snippet, whose signature is now `def inorderTraversal(self, root: TreeNode | None) -> list[int]:` (PEP 604 and builtin generics: the file runs on Python 3.10 or later). The whole problem list, paged as `fetchProblemList` pages it: no `questionFrontendId` that is not a number among its 4128 entries — the `LCP` problems are not in it. **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** the acceptance pass fetches this tree problem (its `TreeNode` uncommented); the non-numeric id is dropped from this item, as the list holds none — the crawler's handling of one stays what its unit specs say. "needs human" is gone.
 **Why:** Carried from P2-4's Notes. The acceptance pass (`src/test/suite/acceptance.test.ts`) runs on Two Sum alone. `handoff/`'s
 `r02-details-btit.json` (Binary Tree Inorder Traversal: a commented `TreeNode`) was not driven through it, and no capture holds a list entry
 with a non-numeric id (`LCP …`) — the loop is offline.
 **Done when:** a human captures such an entry; the acceptance pass fetches a tree problem (its `TreeNode` uncommented) and lists the `LCP`
 entry, or says what it does with it.
+**Done:** this commit — the acceptance pass lists Binary Tree Inorder Traversal (94) beside Two Sum, its difficulty and flag held to
+the captured page as Two Sum's are, and answers its problem from `live-binary-tree-inorder-traversal.json`: a spec types `inorder`,
+picks it and reads the starter's `TreeNode` written as code above `class Solution`, the lines spelled out, not computed. The `LCP` entry
+is not listed, by the Decision: the captured list holds none, and the spec's comment says so. Refresh's count is 2 now. Mutant: the
+crawler's `uncommentClassDefinitions` call taken out, the new spec alone red [executed, 1.149.0] (2026-12-07)
 
-### [ ] P2-172 · Nothing checks that each registered command runs the seam the acceptance pass covers `S`
+### [x] P2-172 · Nothing checks that each registered command runs the seam the acceptance pass covers `S`
 **Why:** Review of P2-4. The acceptance pass calls the seams (`pickAndFetchProblem`, `runExamples`, `debugExamples`, …), not the commands VS Code
 runs; whether each `register*` wires its command to that seam with the activation's crawler is checked command by command in the suites, not
 for all of them together.
 **Done when:** one suite spec runs every contributed command with `vscode.commands.executeCommand` on a path that needs no user input (no
 editor, say) and reads that each reaches its seam (the seam's own message), compared with `package.json`'s list.
+**Done:** this commit — `src/test/suite/commands.test.ts`, listed after `defaultMessages.test.js`: the nine contributed commands run
+by id with no editor open, the activation's own crawler, each reading the one message of its path — New Problem File with
+`leetcode.language` set to `python`, Refresh Problem List under a replaced `withProgress` whose first report throws (LeetCode asked
+nothing), Show Hints before the two link commands so that a remembered problem stops the spec before a browser or the clipboard is
+reached —; its table compared with the manifest's list and with the `leetcode.` commands VS Code registered. Mutants: Show Hints
+unregistered and Refresh wired to nothing, each red [executed, 1.149.0]. Known limit: Fetch Problem and Fetch Daily Problem share
+`noEditorMessage`, Open and Copy share the no-link message, so a swap inside either pair stays green here; each pair's own suite tells
+them apart (2026-12-07)
 
 ### [x] P2-170 · TypeScript 6/7: a major move, and 6.1+ needs typescript-eslint's support first `S`
 **Decision (human, 2026-11-30 — the user asked the integrator to take its recommendation):** stay on TypeScript 5 for now; `.github/dependabot.yml` ignores TypeScript major updates (its spec follows) until typescript-eslint supports 6.1+/7, when this item is taken up again. Fix the stale "move it with the floor (P2-3)" comments in `manifest.test.ts` with it.

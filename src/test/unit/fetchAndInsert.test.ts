@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as vscode from 'vscode';
-import { FetchAndInsertDeps, fetchAndInsert, isOutputChannel, ProblemSelection } from '../../fetchAndInsert';
+import { FetchAndInsertDeps, editorOfAFile, fetchAndInsert, isOutputChannel, isTerminalBuffer, ProblemSelection } from '../../fetchAndInsert';
 import { LeetCodeProblem } from '../../leetcodeCrawler';
 import { formatProblemContent } from '../../text/python';
 
@@ -1076,6 +1076,69 @@ describe('fetchAndInsert, an Output channel as the editor (vscode mocked)', () =
         expect(editor.edits).toBe(1);
         expect(shown.errors).toEqual([]);
         expect(shown.information).toEqual([insertedMessage]);
+    });
+});
+
+// BACKLOG P2-58. The accessible buffer of a terminal, once focused, is VS Code's active editor — a document of the scheme `accessible-view`, holding what the
+// terminal printed — and it is no file of the user's: up to this item the daily command asked LeetCode from it and said the problem was fetched [executed
+// 2026-11-30, VS Code 1.148.0]. The seam reports it before anything is fetched, as an Output channel (P2-42); the link commands and Show Hints read it as no
+// editor (`editorOfAFile`). The suite states both on a real buffer (`src/test/suite/terminalBuffer.test.ts`); here the editor is the spec's to make.
+describe("fetchAndInsert, the terminal's accessible buffer as the editor (vscode mocked)", () => {
+    beforeEach(() => {
+        state.visible = [];
+        state.active = undefined;
+        state.activeGroup = 1;
+        state.documents = [];
+        state.tabbed = [];
+        state.shown = [];
+        state.landing = undefined;
+    });
+
+    /** The buffer's editor as the command reads it: among the visible editors, of no column, its document with the URI of the scheme `accessible-view`. */
+    function bufferEditor(): FakeEditor {
+        const document = new FakeDocument('$ echo hi\nhi\n');
+        Object.assign(document, { uri: { toString: () => 'accessible-view:accessible-view-terminal', scheme: 'accessible-view' } });
+        const editor = new FakeEditor(document, noColumn);
+        state.visible = [editor];
+        state.documents = [document];
+        return editor;
+    }
+
+    it('is told by the scheme of its document: `accessible-view`, and no other', () => {
+        expect(isTerminalBuffer({ uri: { scheme: 'accessible-view' } })).toBe(true);
+        for (const scheme of ['file', 'untitled', 'vscode-remote', 'vscode-notebook-cell', 'output', 'git']) {
+            expect(isTerminalBuffer({ uri: { scheme } })).toBe(false);
+        }
+    });
+
+    it('is no editor to the link commands and Show Hints: `editorOfAFile` gives `undefined` for it, and every other editor as it came', () => {
+        const buffer = { document: { uri: { scheme: 'accessible-view' } } };
+        const file = { document: { uri: { scheme: 'file' } } };
+        const output = { document: { uri: { scheme: 'output' } } };
+        expect([editorOfAFile(buffer), editorOfAFile(file), editorOfAFile(output), editorOfAFile(undefined)]).toEqual([undefined, file, output, undefined]);
+        expect(editorOfAFile(file)).toBe(file);
+    });
+
+    it('shown as the editor the command read, it is reported before anything is fetched: nothing is fetched or inserted, and no success message is shown', async () => {
+        const editor = bufferEditor();
+        let fetched = 0;
+        const shown = { information: [] as string[], errors: [] as string[] };
+
+        await fetchAndInsert(editor as unknown as vscode.TextEditor, selection, {
+            fetchProblem: async () => {
+                fetched += 1;
+                return problem;
+            },
+            withProgress: (task) => task({ report: () => undefined }),
+            showErrorMessage: (message) => { shown.errors.push(message); },
+            showInformationMessage: (message) => { shown.information.push(message); },
+        });
+
+        expect(fetched).toBe(0);
+        expect(editor.edits).toBe(0);
+        expect(editor.document.text).toBe('$ echo hi\nhi\n');
+        expect(shown.errors).toEqual(["The terminal's accessible buffer cannot hold the problem. Click into a file, then run the command again."]);
+        expect(shown.information).toEqual([]);
     });
 });
 

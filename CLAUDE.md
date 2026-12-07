@@ -382,7 +382,8 @@ front of its own group — for a side of a diff closed meanwhile, which has no c
 a view that is no text editor and a notebook too, then (P2-190, P2-191) —, otherwise without taking it (P2-41, P2-180, P2-185); a closed one is reported (P2-41).
 With no editor both show `noEditorMessage` before anything else runs — the pick command before its list opens, the daily command before its
 fetch —, with an Output channel as the active editor, which cannot hold the problem, both show `outputPanelMessage` there (`isOutputChannel`;
-P2-42), and with a setting that names no language both show `unsupportedLanguageMessage` there, the missing file and the Output panel first; LeetCode is asked
+P2-42), with the terminal's accessible buffer as the active editor both show `terminalBufferMessage` there (`isTerminalBuffer`; P2-58 — the link
+commands and Show Hints read that buffer as no editor, `editorOfAFile`), and with a setting that names no language both show `unsupportedLanguageMessage` there, the missing file and the Output panel first; LeetCode is asked
 for nothing.
 `LeetCode: New Problem File` (`src/newFile.ts`): `pickProblem` → `newProblemFile` → `createProblemFile` → the folder of
 `leetcode.workspaceFolder` (`solutionFolderOfSetting`, `src/problemFile.ts`) → `whatIsAt` / `writeNewFile` (an empty file: `fillEmptyFile`; a folder at the path: a message, P2-33) → `showTextDocument`;

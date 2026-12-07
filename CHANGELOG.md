@@ -19,6 +19,16 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 - **README's links at its top went nowhere on GitHub**: the links to Features, Usage, Demo and Development named the headings without
   the emoji they begin with, where GitHub's anchor of `## 📸 Demo` is `#-demo`. Each link of README to a heading now takes GitHub's
   form (BACKLOG P2-467).
+- **With a terminal's accessible buffer focused, `LeetCode: Fetch Daily Problem` asked LeetCode and said the problem was fetched, and nothing
+  was there**: once `Terminal: Focus Accessible Buffer` has run, VS Code calls that buffer the active editor, and it is no file. `LeetCode:
+  Fetch Problem` and `LeetCode: Fetch Daily Problem` now say that the terminal's accessible buffer cannot hold the problem — the first opens
+  no list, and neither asks LeetCode —; click into the file of your solution and run the command again. `LeetCode: Open Problem in Browser`,
+  `LeetCode: Copy Problem Link` and `LeetCode: Show Hints` no longer read a link the terminal printed from it: they act on the problem
+  fetched last, as with no file open (BACKLOG P2-58).
+- **`LeetCode: New Problem File` no longer opens a second copy of a problem file that is open with no unsaved edits when its folder is spelled
+  another way**: a file open in VS Code through a symbolic link to its folder, or in another letter case on a disk that ignores case, was
+  opened a second time by the command's own spelling. The document already open is shown — an empty file is filled in it —, and of two open
+  copies the one with unsaved edits, else the first VS Code lists (BACKLOG P2-464).
 - **`LeetCode: New Problem File` no longer opens a second copy of a problem file that is open with unsaved edits when its folder is spelled
   another way**: a file that held the problem already and was open in VS Code with unsaved edits was opened a second time — clean, in front
   of the one with the edits — when the command's path spelled its folder through a symbolic link to it or in another letter case on a disk

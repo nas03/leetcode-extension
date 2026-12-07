@@ -74,7 +74,8 @@ export const noEditorMessage = 'No active editor found. Please open a file first
  * hold the problem: an edit of it resolves `true` and leaves its text as it was, so a success message would speak of a problem that is not there
  * [executed 2026-12-04, VS Code 1.74.0 and 1.149.0]; so does the channel's document shown as a text editor, by `showTextDocument` of its URI
  * [executed the same day, 1.74.0]. Told by the scheme alone: `Log` is the language of a `.log` file on disk too. Other editors that are
- * no file's — a notebook cell's, the accessible view of a terminal — are left alone: whether they hold the problem was not measured (BACKLOG P2-454).
+ * no file's — a notebook cell's — are left alone: whether they hold the problem was not measured (BACKLOG P2-454); the accessible buffer of a terminal is
+ * `isTerminalBuffer`'s (BACKLOG P2-58).
  */
 export function isOutputChannel(document: { readonly uri: { readonly scheme: string } }): boolean {
     return document.uri.scheme === 'output';
@@ -85,6 +86,31 @@ export function isOutputChannel(document: { readonly uri: { readonly scheme: str
  * before it has anything done, before anything is fetched — as `noEditorMessage` is when there is no editor at all.
  */
 export const outputPanelMessage = 'The Output panel cannot hold the problem. Click into a file, then run the command again.';
+
+/**
+ * Whether `document` is the accessible buffer of a terminal: once `Terminal: Focus Accessible Buffer` has focused it, VS Code calls it the active editor —
+ * a document of the scheme `accessible-view`, in the language `terminal`, holding what the terminal printed — and it stays so after its terminal is
+ * disposed and after every editor is closed [executed 2026-11-30, VS Code 1.148.0; 2026-12-03, 1.149.0; CLAUDE.md, Gotchas]. It is no file of the user's:
+ * the insert commands refuse it before LeetCode is asked, and the link commands and Show Hints read it as no editor (BACKLOG P2-58). Told by the scheme
+ * alone; what else VS Code shows under it was not read. VS Code 1.74.0 has no command that focuses such a buffer.
+ */
+export function isTerminalBuffer(document: { readonly uri: { readonly scheme: string } }): boolean {
+    return document.uri.scheme === 'accessible-view';
+}
+
+/**
+ * The active editor as the link commands and Show Hints read it: `editor`, or `undefined` where its document is the terminal's accessible buffer
+ * (`isTerminalBuffer`) — which those commands then take for no editor, falling back on the problem fetched last as with no file open (BACKLOG P2-58).
+ */
+export function editorOfAFile<TEditor extends { readonly document: { readonly uri: { readonly scheme: string } } }>(editor: TEditor | undefined): TEditor | undefined {
+    return editor !== undefined && isTerminalBuffer(editor.document) ? undefined : editor;
+}
+
+/**
+ * Shown when the editor active as the command ran is the terminal's accessible buffer (BACKLOG P2-58): by `fetchAndInsert` and by each insert command that reads
+ * the editor before it has anything done, before anything is fetched — as `outputPanelMessage` is for an Output channel.
+ */
+export const terminalBufferMessage = "The terminal's accessible buffer cannot hold the problem. Click into a file, then run the command again.";
 
 /**
  * Shown when the editor did not take the problem, although LeetCode gave it — its document was closed meanwhile, or changed before
@@ -289,6 +315,11 @@ export async function fetchAndInsert<TProblem>(
   }
   if (isOutputChannel(editor.document)) {
     showErrorMessage(outputPanelMessage);
+    return;
+  }
+  // The terminal's accessible buffer focused, which is no file of the user's (BACKLOG P2-58)
+  if (isTerminalBuffer(editor.document)) {
+    showErrorMessage(terminalBufferMessage);
     return;
   }
 
