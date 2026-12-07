@@ -11,3 +11,4 @@ coverage/
 .claude/loop/
 handoff
 HANDOFF.md
+*.swp
