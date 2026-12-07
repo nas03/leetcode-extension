@@ -736,6 +736,18 @@ written before that day — is this list.
   whenever `items` are set, the focus going to the first row as it lists them — in the order set with nothing typed, by its own match score under
   typed text (BACKLOG P2-410) —; `keepScrollPosition` keeps the top, and `activeItems = [row]` scrolls to that row. The suite's window lists 15
   plain rows, 8 with a description and a detail, in a list 321 px high. Measured on 1.149.0 alone.
+  Of the order under typed text [executed 2026-12-07, macOS arm64, VS Code 1.149.0, on a list of VS Code's own with no command; a throwaway since
+  removed]: the score's is often the order set — three rows of the page of the problems 1 to 100, the longest line set first, were listed as set
+  under `s` and `u`, and 0015, 0018, the longest under `0`; the search's ten rows for 8 as set under `8`, its seven for `sum` as set under `sum`.
+  With a difficulty prefix typed, rows marked `alwaysShow` were listed as set — three, one of them a title that holds the prefix's letter
+  inside a word before a colon, none listed out of turn under `e:`, `m:`, `h:`, `e: e` and `e: heap`. The command's list keeps the order set
+  too: with
+  `m: 0` typed and three rows answered in the search's order, the search's first row had the focus [executed the same day on 1.149.0 and 1.74.0,
+  one run each, by a third reading of the suite's spec of BACKLOG P2-410 since removed]. `sortByLabel` set to `false` through a cast is honoured
+  by 1.149.0 for this extension, which declares no proposal [executed under a mutant since restored: that spec waited 2 s for the focus to reach
+  the row VS Code lists first under `0`, and it stayed elsewhere — which row had it was not read —, as the item's Why read on a list of VS Code's
+  own, the order set under that text]; not run on 1.74.0. It is a proposed API still (`quickPickSortByLabel`), and the decision of BACKLOG P2-410
+  leaves it unset.
 - A stand-in of VS Code in a spec of the launcher — `vsCode`, in INFRA-159's describe of `src/test/unit/brokenOutput.test.ts` — printed the pid of its
   helper, the line the spec waits for before it sends the launcher's stand-in its SIGTERM (answered at once with a SIGINT to VS Code's), and bound its
   own listener of SIGINT on the next line. With no listener bound a signal is the kernel's default: in the window between the two lines the stand-in

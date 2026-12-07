@@ -36,7 +36,7 @@ A powerful Cursor/VS Code extension that automatically fetches LeetCode problem 
 | 🧭 **Topics and Link** | The header of the problem's comments — a Python docstring, or the comments of another language — names the problem's topics and its URL on LeetCode; a setting leaves the header out (see [Settings](#settings)) |
 | 💻 **Starter Code** | Automatically includes LeetCode's code template in the language of the file — Python3 otherwise —, or in the one the setting `leetcode.language` names |
 | 🌳 **Auto-Uncomment Classes** | The `TreeNode`, `ListNode`, etc. definitions LeetCode ships as comments are uncommented |
-| ⭐ **Favourites** | Click the star of a problem in the list of `LeetCode: Fetch Problem` or `LeetCode: New Problem File` to keep it as a favourite: the favourites are listed before you type, and first among the problems a search finds (see [Favourites](#favourites)) |
+| ⭐ **Favourites** | Click the star of a problem in the list of `LeetCode: Fetch Problem` or `LeetCode: New Problem File` to keep it as a favourite: the favourites are listed before you type, and come first among the problems a search finds — though under text you have typed, in a search without `e:`, `m:` or `h:`, the order of the list is VS Code's own (see [Favourites](#favourites)) |
 | 🎯 **Prefix Search** | Search by problem number, by a title's text, or "number. title"; every search runs over the problem list in memory. Start with `e:`, `m:` or `h:` to search the Easy, Medium or Hard problems alone |
 | 🚀 **Fast & Cached** | Uses LeetCode's GraphQL API. Every search runs over LeetCode's problem list, which the extension keeps for 24 hours: the first search each day downloads the list (about 42 requests) and every later one asks LeetCode for nothing. A problem you fetched is kept for 5 minutes, so fetching it again needs no second request |
 | ✂️ **No Examples Clutter** | Automatically removes verbose example sections; a setting keeps them (see [Settings](#settings)) |
@@ -198,10 +198,11 @@ goes before any of the forms above: alone (`m:`), before a number (`h: 4`), a ti
 | `h: 8` | The Hard problems whose number starts with 8: 0084 first |
 | `m:` | Every Medium problem, lowest number first: 0002 and 0008 among them |
 
-The list shows at most 10 problems, lowest number first. Of those, VS Code shows only the lines that match
-what you typed: as you type on, a row whose line no longer does is hidden at once, by VS Code's own filter, which waits for no
-search. Every row of a search that starts with `e:`, `m:` or `h:` is an exception, and stays whatever you type: no
-line of a problem contains the prefix. The row of a failed search is one too: labelled
+The list shows at most 10 problems, lowest number first: that is the search's order. Of those, VS Code shows only the lines that
+match what you typed, and lists them in an order of its own, by its match score: as you type on, a row whose line no longer
+does is hidden at once, by VS Code's own filter, which waits for no search. Every row of a search that starts with `e:`, `m:` or
+`h:` is an exception, and stays whatever you type: no line of a problem contains the prefix. The row of a failed search is one
+too: labelled
 `Search error — press Enter to show the whole cause`, with the cause under it, and Enter on it shows the whole cause in an error
 notification (see "Troubleshooting").
 
@@ -244,9 +245,12 @@ VS Code session to the next, for every workspace, and with Settings Sync on they
   answered from it (see "Refresh Problem List"), with the title and the difficulty that list holds and whether it says the
   problem is Premium-only. Pick one as any other problem. A favourite you unstar there stays listed, with an empty star, until
   you type.
-- **In a search**, the favourites among the problems found come first, each part lowest number first. The search lists at
-  most 10 problems, and the favourites that match come before that limit: a favourite is listed even when more than 10
-  other problems with lower numbers match. The row you starred stays where it is until the next search.
+- **In a search**, the favourites among the problems found come first, each part lowest number first — that is the order the
+  extension sets its rows in. The search lists at most 10 problems, and the favourites that match come before that limit: a
+  favourite is listed even when more than 10 other problems with lower numbers match. In a search without `e:`, `m:` or `h:`
+  at its start, under text you have typed, the order is VS Code's own (see "Search Examples"): the favourites are among the
+  rows that match, and need not come first. They lead the list while nothing is typed. The row you starred stays where it is
+  until the next search.
 
 ### Daily Challenge
 
