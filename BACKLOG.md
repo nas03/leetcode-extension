@@ -10974,6 +10974,9 @@ says why nothing is changed.
 under whichever comes last, and a reader looking for the section finds two. No spec reads the CHANGELOG's headings.
 **Done when:** one `### Development` heading under `## [Unreleased]`, its bullets in the order they were added; a spec that reads the CHANGELOG
 refuses a second heading of one name under a version — or the record says why none is written.
+**Not to be built by the tooling lane:** built on `autonomy` by a subagent (`ed2ca3a`, 2026-12-06; taken off the lane's list there by
+`9673b8f`). A lane's branch that shows this item `[ ]` is behind `autonomy`: the lane's cut-off build of 2026-12-05 is parked on
+`wip/INFRA-165` (INFRA-229), and INFRA-161 is built there too (`24ec395`).
 **Notes:** every lane adds a bullet there: the integrator folds them at an integration, when no lane has the file open.
 **Done:** this commit — `## [Unreleased]` has one `### Development` and one `### Fixed`: `### Fixed` came twice as well (lines 7 and
 176), which the spec would have refused. The second of each is folded under the first, its bullets after the first's in their own order —
@@ -10986,6 +10989,63 @@ row on a fixture of its own and a check that `[Unreleased] › Development` was 
 adds a heading its section has turns `npm run check` red now, and folds it there, so the integrator has nothing to fold.
 Review: APPROVE; its should-fix — the fold keeps each section's order, not the order of adding, which the record says the file has
 none of — **to ratify**. Not read by the spec: a `## ` or `### ` line inside a code fence (the file has none).
+
+### [x] INFRA-229 · INFRA-165 was built twice: the lane's reading is on `wip/INFRA-165`; Markdown reads six shapes that no reading refuses `S`
+**Why:** On `autonomy` a subagent's build of INFRA-165 stands, `ed2ca3a` (2026-12-06 00:35): a describe of `src/test/unit/readme.test.ts`
+(`changelogHeadings`, `repeatedHeadings`) that knows a heading by its line's text — `startsWith('## ')` names the version,
+`startsWith('### ')` a heading —; `9673b8f` took the item off the tooling lane's list on `autonomy` twelve minutes before. The tooling lane's
+session of 2026-12-05 had built it too — `src/test/unit/changelog.test.ts`, 155 lines, its record saying a review was had — and was cut off
+before its commit. Its tree is parked on the branch `wip/INFRA-165` and on no lane branch: two builds of one item conflict at an integration
+(P2-424's record). Both readings know a heading by its text, so both stay green where Markdown shows a reader a second heading of one name
+[executed 2026-12-07, macOS arm64, vitest 5.1.2: a throwaway `it` of `src/test/unit/readme.test.ts`, since removed, holding each reading's
+functions as its file has them; `[]` from both for six texts — `### Fixed ###` beside `### Fixed`; `### Fix\-ed` beside `### Fix-ed`;
+`### Fix&#101;d` beside `### Fixed`; `###` and a tab before `Fixed`, beside `### Fixed`; a `### Fixed` four spaces from the margin under
+`- item`, beside one at the margin; a second `## [Unreleased]` whose sub-heading the first does not have]. That Markdown reads each as the
+heading it shows is by its rules as remembered — the closing sequence, escapes and entities, a tab after the hashes, a list item's content up
+to three spaces past its marker —; no renderer was run. None is in the file [read 2026-12-07 on `60750d5`: its 20 `### ` lines and 7 `## `
+lines listed by `git grep -n`, and `git grep` finding no indented `###`, no tab after hashes, no fence, no closing hashes, no escape and no
+entity in a heading line; `## [Unreleased]` once]. Three shapes part the two [executed, the same throwaway]: a `### Fixed` indented two
+spaces inside a list item, which `ed2ca3a`'s does not read; one inside a fenced block, which it counts — red where Markdown shows one
+heading —; a repeat after a `## 1.9` inside one, under which its version turns `1.9` — green where Markdown shows two. The parked reading
+reads all three as Markdown does — it refuses the first and the third, and does not count the second —; its record lists mutants for its
+fence rows.
+**Done when:** each of the six shapes is read as Markdown renders it — a row and a mutant of its own, in the reading that stands — or named in
+that spec's comment as a limit, with why; and the record under INFRA-165 says what became of `wip/INFRA-165`: its three shapes carried into
+the standing reading, or the branch dropped.
+**Notes:** The parked tree's gate, run again on that tree — `wip/INFRA-165`: `60750d5` and the four files — [executed 2026-12-07, macOS arm64:
+`npm run check` 64 files, 4235 tests; `npm run test:ext` on 1.149.0 369 passing, 8 pending, then 1 passing, `Exit code: 0` twice]; its
+record's mutants are that session's, not run again. The two builds fold the CHANGELOG alike [executed: `git diff ed2ca3a -- CHANGELOG.md` on
+the parked tree, no fold's line in a hunk], and both records read "in the order they were added" as none moved within its list, to ratify.
+Were the parked tree merged and not dropped [read from that diff]: its Development bullet and `ed2ca3a`'s stand about 380 lines apart, so
+a merge would keep both, and its CLAUDE.md names `changelog.test.ts`, which the standing build has not. The parked BACKLOG.md holds the
+building session's filing of the shapes as INFRA-228, an id the infra lane took meanwhile (`2963989`). Filed beside INFRA-165 in the infra
+inbox for the integrator to route: the tooling lane has no inbox heading.
+**Done:** this commit — closed unbuilt, a known limit (human, 2026-12-07 — the user's words: "Close them", under the feature freeze for release
+1.1, "focus on completing the project"): what the **Why:** above describes stands as it is, recorded here; nothing was changed for it.
+
+### [x] INFRA-230 · A round begun before an item went to a subagent still names it in the lane's `LOOP_ITEMS` — needs human `S`
+**Why:** An item the integrator hands to a subagent is taken off the lane's line of `scripts/lanes.conf` on `autonomy`, and the subagent's commit
+closes it there — the tooling lane's INFRA-165 and INFRA-161, by `9673b8f`, `ed2ca3a` and `24ec395` on 2026-12-06. A lane's `LOOP_ITEMS` is
+read once, at a round's start, from that file of the checkout that runs `scripts/lanes.sh` — the main one, on `autonomy` (its lines 16 to 18,
+68 to 69 and 175); the lane's own copy is read by nothing. So a round begun before the routing commit still names the item, and a lane is
+synced at a round's start alone (`sync_lanes`, lines 99 to 113): for the rest of that round its BACKLOG reads `[ ]` too, and an iteration by
+the skill's step 2 takes the item when its turn comes by file order — INFRA-165 first, INFRA-161 later — and builds it over the subagent's
+commit. Step 8's road is shut: a `[!]` record changes the item's heading line, which the subagent's commit also changes, and adds lines where
+its record does, so the lane's next sync would conflict and `sync_lanes` would die. Found by the review of INFRA-229's filing: the tooling
+lane's session of 2026-12-07, started by hand in such a round, read `git log HEAD..autonomy` before it committed anything and parked its
+cut-off build of INFRA-165 instead.
+**Done when:** needs human — both scripts are guardrails (CLAUDE.md, Autonomy rule 7) and the skill stands under `.claude/`: a rule for the
+integrator, a human's to write, that items go to subagents between rounds alone; or `.claude/skills/iterate/SKILL.md` gets a step before its
+step 2 — an item whose heading reads `[x]` on the integration branch, read by `git log --oneline HEAD..autonomy` and `git show
+autonomy:BACKLOG.md`, is not taken but named in the result —; or `scripts/lanes.sh` or `scripts/loop.sh` syncs a lane before each of its
+iterations. Until one is built, the blocks of INFRA-165 and INFRA-161 on the lane's branch carry a paragraph for its next session.
+**Notes:** [read 2026-12-07, not run: `scripts/lanes.sh` — the list read at 16 to 18 and 168, handed on at 175 as `LOOP_ITEMS`;
+`sync_lanes` at 99 to 113, called at 166 by `cmd_run`, which dies on a lane worktree that is dirty (103) and on a conflicting sync (107)]
+[executed 2026-12-07 in the tooling worktree, whose HEAD `60750d5` is what the sync at its round's start brought: `git log --oneline
+HEAD..autonomy` lists the three commits, and INFRA-165 and INFRA-161 read `[ ]` in its BACKLOG.md] Once that round is over the two paragraphs
+say nothing that the `[x]` on `autonomy` does not: the integrator's to drop at an integration.
+**Done:** this commit — closed unbuilt, a known limit (human, 2026-12-07 — the user's words: "Close them", under the feature freeze for release
+1.1, "focus on completing the project"): what the **Why:** above describes stands as it is, recorded here; nothing was changed for it.
 
 ### [x] INFRA-167 · A key of a notebook's reach that the log does not resolve ends the run, where the suggest widget's is one more try `S`
 **Why:** The review of INFRA-126. `reachFocusedSuggestion` presses ctrl+space through a `resolve` whose rejection is caught — a ctrl+space the
@@ -13348,7 +13408,7 @@ further on that the temporary folder of the run's own "goes whole when the call 
 Size: 232 raw lines — BACKLOG.md 63 (62 added, 1 removed), `src/test/unit/claudeMd.test.ts` 158 (156 added, 2 removed), CLAUDE.md 6,
 CHANGELOG.md 5 — an `M` by rule 8's count, filed as an `S`.
 
-### [ ] INFRA-204 · CLAUDE.md's two download rows state the deadline — "ten minutes" in each, `downloadDeadlineMs` in the probe's — and nothing holds either to the module `S`
+### [x] INFRA-204 · CLAUDE.md's two download rows state the deadline — "ten minutes" in each, `downloadDeadlineMs` in the probe's — and nothing holds either to the module `S`
 **Why:** The record of INFRA-120, which holds the two rows to the deadline's message and to nothing else in them. The row of `npm run test:ext`
 opens "The download has a deadline of ten minutes, the floor run's too (`src/test/vscodeDownload.ts`)"; the probe's says it fails "after ten
 minutes when VS Code's download has not finished" and names "`downloadDeadlineMs` is the one deadline". INFRA-40's reader holds the README's
@@ -13361,6 +13421,91 @@ signal, the 15 s of the library's timeouts — are for that change to count, and
 **Notes:** Filed beside INFRA-120 by the text lane, which has no inbox: the integrator lists it. The comment above the probe's spec of the
 deadline (`src/test/unit/keybindingProbe.test.ts`, "the ten minutes of npm run test:ext") and `vscodeDownload.test.ts`'s above its spec of the
 probe say CLAUDE.md states the time: by reading, not by a spec.
+**Done:** this commit — a describe of its own in `src/test/unit/claudeMd.test.ts`, beside INFRA-120's (2026-12-07).
+`downloadDeadlineMinutes(row)` reads the minutes a row gives the download, each time it states the deadline: the number before
+"minutes" — digits, or a number word, one to ten as `readme.test.ts` reads them, from a table of the spec's own, a spec importing
+no other spec —, where the row's words say it is the download's, in either of the two wordings the rows hold, "a deadline of <n>
+minutes" and "after <n> minutes when VS Code's download has not finished"; a row reworded states none and is refused by name. Each
+row is held twice: its minutes are `downloadDeadlineMs`, and `underDeadline` — given no deadline, as the launcher
+(`src/test/runTest.ts`) and the probe (line 1965 of the script) call it —, under the fake clock, is still going one millisecond
+short of them on a download that never ends and has failed at them (`againstMinutes`). Decision (the loop's, to ratify): the second
+holding, past the Done when's "held to `downloadDeadlineMs`" — the default of `underDeadline` changed alone would else leave the
+rows stale with this spec green, README's reader red (INFRA-40) —; and the reading is by the deadline's two wordings, not by every
+"<n> minutes" of a row, for a row may state other minutes: "about a minute", a run's length. [executed 2026-12-07, macOS arm64]
+The gap first: `300_000` in the module alone left `claudeMd.test.ts` green, 13 tests, before the describe. Mutants since, each
+restored and the diff read back: the module alone — `300_000`: 2 red, the rows' two, the readings green; the default of
+`underDeadline` alone — `900_000`: 3 red, the rows' two and the control of `againstMinutes`; the rows alone (CLAUDE.md) — "a
+deadline of five minutes": 1, the launcher's row; "after five minutes when": 1, the probe's row; the launcher's clause reworded,
+"The download is given ten minutes": 1, by the guard's message; the reading — its two wordings loosened to "a deadline of <n>
+minutes" or "after <n> minutes": 2 red, a job's "after 30 minutes" and a reworded clause read as the deadline's (1 on the first
+text, which stated no "after <n> minutes" that was not the deadline's: the example was strengthened and the mutant run again);
+`againstMinutes` — its reading before the deadline taken after it: 3 red. Review (loop-reviewer, foreground: 9.7 min / 193.1k
+tokens / 68 tool uses; it ran `npm run check` alone and no mutant, having no edit tool): APPROVE, no must-fix. One should-fix
+taken: on a red path the reading left `process.env.TMPDIR` at a folder it had just removed and the call pending — on the first
+text the default mutant's three reds were one assertion of the reading's and two errors my filter did not print, which the
+reviewer read as `mkdtempSync`'s `ENOENT` —; the clock is now moved past any deadline inside the reading, so the call ends there
+and the module puts back what it changed, and the folder is made before the clock is faked: since, that mutant's three reds are
+the reading's own, and the module mutant was run again, 2 red, and the reading's own before the deadline, 3 red [executed, the
+final tree]. A nit taken: the comment on
+`NUMBER_WORDS` says one to ten. A nit not taken: the rejection's message beside the state read — the deadline is the one
+failure a download that never ends meets in the module, and a red run's stack names the spec. The review's two findings beyond
+this item are INFRA-232 and INFRA-233. Gate before the review: `npm run check` 4290 tests in 63 files, exit 0; `npm run
+test:ext` on 1.149.0 376 passing, 8 pending, then 1 passing, `Exit code: 0` twice. Gate on the tree as committed, after it:
+`npm run check` 4290 tests in 63 files, exit 0; `npm run test:ext` on 1.149.0 381 passing, 3 pending, then 1 passing, `Exit
+code: 0` twice — five fewer pending, which specs ran not read; `npx vsce ls` the six. Counted, the other numbers the two
+rows state (the Done when's second sentence): seven statements are the code's, beside the ten minutes — the launcher's row: the
+5 s of the second signal, `forcefulCloseMs` of `src/test/brokenOutput.ts`; the probe's row: 30 s five times, each `DEADLINE` of
+`scripts/test/keybinding.test.js` — a window that stops answering, the Problems view's row, the terminal's element of keys, the
+first key's starting a chord with the extension and the built-in's chord without it —, and 5 s once, the palette's opening, a
+`5000` of its reach beside `waitFor`'s default there. Filed as INFRA-231: no spec reads them. The 15 s the item names is in
+neither row as the library's: the probe's row states it of the toast 1.74.0 keeps up — VS Code's own, no code's here —, and the
+library's timeouts of 15 s stand in the comment above `downloadDeadlineMs`, which no row restates. Every other number of the two
+rows is a record of a run — in an [executed …] bracket or a run's readings — or a count. 215 raw lines in four files for an S, 118 the spec's.
+
+### [ ] INFRA-231 · The other times CLAUDE.md's two download rows state — the 5 s of the second signal, the probe's 30 s and 5 s — no spec reads `S`
+**Why:** Counted while doing INFRA-204, which took the ten minutes of each row alone. In the row of `npm run test:ext`: "`interruptRun`
+emits SIGINT again 5 s after its interrupt where the launcher still runs" — `forcefulCloseMs`, `src/test/brokenOutput.ts`, which
+`brokenOutput.test.ts` runs and no spec reads the row's "5 s" against. In the probe's row five statements of 30 s — a window that
+stops answering, the Problems view's row, the terminal's element of keys, the first key's starting a chord with the extension, the
+built-in's chord without it —, each `DEADLINE` of `scripts/test/keybinding.test.js`, `REGISTER_DEADLINE` with them, and one of 5 s,
+the palette's opening, a `5000` of its reach beside `waitFor`'s default there. [read 2026-12-07: `git grep` of the specs that read
+these modules for `CLAUDE.md` — `readme.test.ts` reads its Layout alone — and of README for the times] INFRA-204's reading is by
+the deadline's two wordings, so it reads none of these; a constant changed alone would leave its row green [read, not run].
+**Done when:** each of these times is held to what the code gives — a row of a table in INFRA-204's describe for each statement: its
+wording, and the seconds the module gives, read as INFRA-204 reads the deadline's, under the fake clock where the code's is a wait —,
+seen red on each constant alone and on each statement alone; `npm run check` exits 0. What a row states of a measure — "this
+module's line on stderr 5.0 s on", "`head` left at 5.6 s" — is a record of a run and is not read.
+**Notes:** Filed beside INFRA-204 by the tooling lane, which has no inbox: the integrator lists it. The 15 s of the probe's row is
+the toast 1.74.0 keeps up: VS Code's own, no code's here. The probe's constants as its run is given them are
+`src/test/unit/keybindingProbe.test.ts`'s; this item is the rows' words.
+
+### [ ] INFRA-232 · The probe's own call of its download is read by no spec: a `{ deadline }` added there leaves its row stale, every spec green `S`
+**Why:** INFRA-204's review's finding. The row of the keybinding probe says it fails "after ten minutes when VS Code's download has not
+finished", and `claudeMd.test.ts` holds those minutes to `underDeadline` given no deadline — which is how the launcher
+(`src/test/runTest.ts`, its call pinned by `vscodeDownload.test.ts`: `{ cache }` alone) and the probe (`scripts/test/keybinding.test.js`,
+line 1965: `downloadVSCode((where) => …)`, nothing else) call it today. That line is read by no spec [read by the reviewer, 2026-12-07;
+not run]: `vscodeDownload.test.ts` pins the function's body, which hands a `deadline` on, and `keybindingProbe.test.ts` calls the
+function with nothing given, not the script's `main` — so a `{ deadline: … }` added at the call would give the probe's download
+another time with every spec green and the probe's row stale.
+**Done when:** a spec reads the probe's call and holds it to naming no `deadline` — in `vscodeDownload.test.ts`, beside its reading of
+the function —, red on a `{ deadline }` added at the call alone; `npm run check` exits 0.
+**Notes:** Filed beside INFRA-204 by the tooling lane, which has no inbox: the integrator lists it. The script is the infra lane's
+file; the reading is a spec's alone.
+
+### [ ] INFRA-233 · `readme.test.ts`'s reader of the download's deadline leaves `TMPDIR` at a deleted folder on its red path `S`
+**Why:** INFRA-204's review's finding, confirmed. The reader `downloadDeadline` (`src/test/unit/readme.test.ts`) runs `underDeadline`
+given no deadline under the fake clock and removes its folder in a `finally`; where the download is still going at the README's
+minutes — the default of the module changed alone —, the call is pending still, and the module puts `TMPDIR` back only once its call
+ends. [executed 2026-12-07, macOS arm64] With `deadline = 900_000` in `src/test/vscodeDownload.ts` alone, `npm test -- src/test/unit/readme.test.ts`:
+2 red in 72 — the reader's spec, and "is green with none of their specs run before it: it runs the body of each itself (INFRA-115)",
+by `Error: ENOENT: no such file or directory, mkdtemp '…/readme-download-oX3jl9/download-62423-ytBhbX/readme-download-XXXXXX'`:
+`os.tmpdir()` answered the deleted folder of the run's own. The second red is the reader's leak, not the catch-all's. INFRA-204's
+reading in `claudeMd.test.ts` had the same shape and was changed before its commit: the clock is moved past any deadline inside
+the reading, so the call ends there.
+**Done when:** the reader ends its call inside the reading — the clock moved past any deadline before its `finally` —, and under that
+mutant its spec alone is red, by its own assertion; `npm run check` exits 0.
+**Notes:** Filed beside INFRA-204 by the tooling lane, which has no inbox: the integrator lists it. Its timers are restored by the
+table's runner, `TMPDIR` by nothing.
 
 ### [x] INFRA-37 · npm 11.16.0 ran the one install script there is, although INFRA-32's decision says both stay off `S`
 **Decision (human, 2026-11-30):** let it run: INFRA-32's decision reads "no `allowScripts` entry; the script runs". Closed with that sentence.
@@ -14566,6 +14711,59 @@ leaves them as well. Of a killed instance alone VS Code left sockets too, `vscod
 argument, or a setting of the profile it hands VS Code —; if so, it does, with a spec; if not, the item is closed as VS Code's own, with a
 line for a human on the folders standing.
 **Notes:** Filed beside INFRA-159 by the tooling lane, which has no inbox; the integrator routes it.
+**Read (2026-12-07, macOS arm64, VS Code 1.149.0 — the floor, 1.74.0, in the third bullet alone —; by throwaway specs of the suite since removed,
+a throwaway in the launcher, and the logs of the launches' profiles: eight first launches, two second ones, one run of the floor. Times of day are
+local, UTC+7; those ending in Z are UTC):**
+- **What asks for it: the window itself, by VS Code's own code.** `window1/renderer.log` holds `[AgentHost:renderer] Acquiring MessagePort to agent
+host...` among its first lines, and `main.log` `[info] AgentHostProcessManager: agent host started` 3 to 97 ms later (three runs); in the one run
+read whole the renderer started the extension host 61 ms after that line and the suite's first line came 409 ms later still. No extension of the
+test host has a hand in it: of its 96 none has `agent` or `copilot` in its id, and in their manifests the description of `git.defaultCloneDirectory`
+alone names `chat.agentHost.defaultCloneDirectory`. At the end of a first launch main logs `AgentHostStarter: cannot create
+window connection: Agent Host process manager is shutting down.`
+- **What it does, with nobody asking:** `agenthost.log` — `Agent Host process started successfully`, `Registering agent provider: copilotcli`,
+`[Copilot] Starting CopilotClient...` and `Using bundled runtime path: …/node_modules.asar...`, `[CopilotDiscovery] Scan 1 started: …
+candidates=2033`, `[warm] Started pre-warmed session`; with nobody signed in (`[AgentHost] No signed-in session resolved for resource:
+https://api.github.com`). The `[AgentHost…]` lines an ext run prints are this process's by their tag — `[main <time>] [AgentHost:stderr]
+(node:<pid>)`, main's logger naming a child's stderr —, not by a match to `agenthost.log`; its `[ChatModelSelection] … agent-host-copilotcli`
+lines stand in `window1/renderer.log`: the workbench's, about a session keyed by that provider.
+- **The folder is the agent host's socket folder, one per profile.** `[WebSocketProtocol] Server listening on socket
+<tmp>/vscode-ah-46e90b1a4fff/2LHUQNOZcV8_NyCSD5_zew.sock`. The first launch's profile, shared by the runs, has had the one folder since
+2026-12-04T16:23:44Z: eight launches read it — two by `agenthost.log`, six by the launcher's snapshots —, a new socket at each start, removed at a
+close, the folder left empty. A fresh profile gets one of its own and leaves it empty: each of this launcher's second launches that was read
+(`vscode-ah-f4e258adad40`, `vscode-ah-020628e7714a`) had its socket in it while it ran and none after. So the count rises by one per
+`npm run test:ext` run that reaches its second launch — of every lane's, the temporary folder being shared: 122 at 02:25, the oldest born
+2026-12-04T00:56:58Z; 142 at 02:51. The floor (1.74.0) starts none: 142 before its run and 142 after, its logs naming no agent host.
+- **A setting of the profile: none that was read.** The completions of the profile's own `settings.json` answer 2051 items — 80 of them
+language names, not keys, and that no registered key is missing from them was not measured —: 86 name the agent host in key or description,
+and none says it stops the process; three descriptions match `disabl`, `prevent`, `not start`, `opt out` or `turn off` —
+`chat.copilot.exploreAgent.enabled`, `chat.editor.workingSet.enabled`, `sessions.keepAwakeWhileWorking`, each a feature. Executed: the
+shared profile was written — `chat.disableAIFeatures: true` ("Disable and hide built-in AI features provided by GitHub Copilot"), and `false`
+for `chat.remoteAgentHostsEnabled`, `chat.editor.preferCopilotHarness`, `chat.defaultToCopilotHarness`, `chat.editor.workingSet.enabled`,
+`chat.agentsWindowBanner.enabled`, `chat.canvases.enabled` — and the next first launch logged `agent host started` and the renderer's three
+`AgentHost:renderer` lines as before, its socket standing in the folder; the same throwaway then restored the profile to `{\n}`.
+**Blocked:** an argument of VS Code's was not read: the build is under `.vscode-test/`, where the loop's session may not read — Read and Bash
+were both refused on a path under it — unblocked when a human answers two things in this record: what `code --help` names for the agent
+host, and what a search of the app's `out/` for `vscode-ah-` says of what starts the process and of where the folder's name comes from. Then an
+argument that keeps it from starting → the launcher hands it to VS Code, with a spec; none → the item is closed as VS Code's own and
+GOTCHAS.md gets the four bullets above. A session will not come by itself — step 2 skips `[!]`, and on `autonomy` since `69f28c3` the item
+stands on the tooling lane's `#full tooling` line, which comes back once the candidate is pinned: the integrator marks it `[ ]` on a lane's
+line, or hands its id to a session.
+**Attempts:** 1 (nothing is parked)
+**For a human, the folders standing:** 142 `vscode-ah-*` in `$TMPDIR` at 02:51 (121 of 125 empty at 02:33). Three held a socket:
+`vscode-ah-eb22410aa03d` and `vscode-ah-14e854249661`, whose users were not read — another lane's first launch or a VS Code of the human's own
+—, and `vscode-ah-0c4f26a2cbd5`, whose modification time is 2026-12-04T15:03:59Z: a socket that has stood since and was there at every reading
+from 19:38Z; whether its instance was killed, closed or still runs was not read. `rm -rf "$TMPDIR"/vscode-ah-*` with no VS Code running removes
+them (not run), and each run of the suite that reaches its second launch adds one back. Not read: whether the probe's two instances leave two
+per run (as their row of CLAUDE.md says, fresh profiles), and what removed the 1066 of the Why — the oldest survivor was born about three days
+before, which fits macOS's removal of what the temporary folder has held unaccessed for three days, as remembered and not read. For the search,
+VS Code's public source is plainer than the app's `out/`: its CLI options are one table in `src/vs/platform/environment/node/argv.ts`, as
+remembered and not read.
+**Known limit (no defect a user meets, so no item of its own — the freeze of 2026-12-07):** the launcher's second launch leaves one empty
+folder per run, and the probe's two instances leave two as their row of CLAUDE.md says. Whether the launcher and the probe are to remove a
+folder neither made nor named — the one each launch's `agenthost.log` names, once VS Code has closed and the folder is empty — is a human's
+decision, moot if an argument keeps the agent host from starting: filed once the freeze is over, if the answer is yes. The launcher removes by
+the pid in the name (INFRA-20b), and these names carry none; for a builder: the second launch's `agenthost.log` goes with its profile —
+`removeBoth` in the `finally`, `removedOnExit` on the interrupt path —, so the name is read before the profile goes.
 **Done:** this commit — closed unbuilt, a known limit (human, 2026-12-07 — the user's words: "Close them", under the feature freeze for release
 1.1, "focus on completing the project"): what the **Why:** above describes stands as it is, recorded here; nothing was changed for it.
 
@@ -14718,6 +14916,8 @@ since INFRA-152; in the download `endAsSignalled` keeps the signal's own status 
 failed output (130; INFRA-150). A shell reading `$?` sees 1 for one phase and 143 for the other.
 **Done when:** a human decides — the interrupt's 1 everywhere, as the Done when of INFRA-152 has it ("as SIGINT does"), or the signal's status
 once the cleanup is over — and the decision is written here; if the latter, a spec of `src/test/unit/brokenOutput.test.ts` holds it.
+**Not to be built by the tooling lane:** built on `autonomy` by a subagent (`24ec395`, 2026-12-06; taken off the lane's list there by
+`9673b8f`). INFRA-165, above, was built there the same way.
 **Notes:** Filed beside INFRA-157 by the tooling lane, which has no inbox; the integrator routes it. Needs a human. The recommendation of
 INFRA-152's session: leave it at 1.
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** status 1 everywhere, as INFRA-152's Done when ("as SIGINT
