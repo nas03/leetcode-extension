@@ -182,7 +182,8 @@ interface OpenList {
 }
 
 /**
- * A list tag (`<ul>`, `<ol>`, `<li>` and their closing tags) as plain text, given the lists that are open around it.
+ * A list tag (`<ul>`, `<ol>`, `<li>` and their closing tags; one written self-closing, `<li/>`, is its opening tag, P2-412) as plain
+ * text, given the lists that are open around it.
  * An item always starts a line of its own, whether or not the HTML has a line break there: with a bullet, or with
  * its number in the ordered list it belongs to. An item of a nested list is indented by two spaces per list above
  * it, written as a mark (see `CODE_BLOCK`) because the cleanup of the whitespace in `htmlToText` would strip the
@@ -297,8 +298,9 @@ export function htmlToText(html: string, { keepExamples = false }: HtmlToTextOpt
     })
     // Handle tables - one row per line, its cells separated by ` | `
     .replace(/<table(?:\s[^>]*)?>([\s\S]*?)<\/table>/gi, (_, content) => table(content))
-    // Handle images - keep the address of the picture, which a docstring cannot show. It runs before the italic
-    // passage below, whose pattern takes `<img …>` for `<i>` too
+    // Handle images - keep the address of the picture, which a docstring cannot show. It runs before the step at the end that removes
+    // every tag left, which would take an image's address with it (P2-412: until it this blamed the italic passage's pattern, which
+    // took `<img …>` for `<i>` until P2-20 ended its name)
     .replace(/<img(?:\s[^>]*)?>/gi, image)
     // Handle inline code - wrap in single quotes to mark as code/parameter. The inline steps from here to the italic ones take
     // their tags in any case (P2-254)
@@ -309,9 +311,10 @@ export function htmlToText(html: string, { keepExamples = false }: HtmlToTextOpt
     .replace(/<sub(?:\s[^>]*)?>(.*?)<\/sub>/gi, '_$1')
     // A paragraph that is the whole content of a list item stays on the line of its marker: no line break between the two
     // (P2-19); so does a division, a block quote or a heading, and a run of them (P2-251), each written self-closing too, which
-    // the block-level step below would else end the line at — a paragraph's was removed at the end (P2-254). This step and the
-    // paragraph and line-break steps take their tags in any case (P2-251)
-    .replace(/(<li(?:\s[^>]*)?>)(?:\s*<(?:p|div|blockquote|h[1-6])(?:\s[^>]*)?\/?>)+/gi, '$1')
+    // the block-level step below would else end the line at — a paragraph's was removed at the end (P2-254). The `<li>` is taken
+    // written self-closing and tight too, `<li/>`, as the list step takes it (P2-412). This step and the paragraph and
+    // line-break steps take their tags in any case (P2-251)
+    .replace(/(<li(?:\s[^>]*)?\/?>)(?:\s*<(?:p|div|blockquote|h[1-6])(?:\s[^>]*)?\/?>)+/gi, '$1')
     // Paragraphs to newlines
     .replace(/<p(?:\s[^>]*)?>/gi, '\n')
     .replace(/<\/p>/gi, '\n')
@@ -325,8 +328,10 @@ export function htmlToText(html: string, { keepExamples = false }: HtmlToTextOpt
     // Italic/em - just keep the text
     .replace(/<em(?:\s[^>]*)?>(.*?)<\/em>/gi, '$1')
     .replace(/<i(?:\s[^>]*)?>(.*?)<\/i>/gi, '$1')
-    // Lists - a bullet or its number per item, a nested list indented
-    .replace(/<(\/)?(ul|ol|li)((?:\s[^>]*)?)>/gi, (_, closing, name, attributes) => listTag(openLists, closing !== undefined, name, attributes))
+    // Lists - a bullet or its number per item, a nested list indented. A tag written self-closing and tight, `<li/>`, is the tag its
+    // form without the slash is, as a browser opens an element at it; with a space or with attributes before its slash it was taken
+    // already (P2-412)
+    .replace(/<(\/)?(ul|ol|li)((?:\s[^>]*)?)\/?>/gi, (_, closing, name, attributes) => listTag(openLists, closing !== undefined, name, attributes))
     // Remove remaining HTML tags
     .replace(/<[^>]+>/g, '');
 

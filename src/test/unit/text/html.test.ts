@@ -502,6 +502,17 @@ describe('htmlToText: a tag whose name starts like another', () => {
   ])('is removed with its text kept beside %s', (_, html, expected) => {
     expect(htmlToText(html)).toBe(expected);
   });
+
+  // P2-412. Whether `<p/>` is a paragraph again is a human's to decide, P2-20's record having left it out (BACKLOG P2-476): these
+  // two rows state what is today, and the first flips with that decision. The slash is no whitespace, so the tight tag is left for
+  // the step that removes the tags at the end; with a space before its slash, as with an attribute, it ends the line as `<p>` does
+  it('leaves <p/> inline: no paragraph since the boundary above (a human\'s to decide, BACKLOG P2-476)', () => {
+    expect(htmlToText('<p/>a<p/>b')).toBe('ab');
+  });
+
+  it('ends a line at <p /> as at <p>', () => {
+    expect(htmlToText('<p />a<p />b')).toBe('a\nb');
+  });
 });
 
 describe('htmlToText: code blocks', () => {
@@ -741,6 +752,29 @@ describe('htmlToText: lists', () => {
     ['with attributes on its items', '<ul>\n\t<li class="x">a</li>\n</ul>', '• a'],
   ])('keeps the bullets of an unordered list %s', (_, html, text) => {
     expect(htmlToText(html)).toBe(text);
+  });
+
+  // P2-412. A list tag written self-closing and tight — `<li/>`, `<ul/>`, `<ol/>`, and a closing one, `</li/>` — is the tag its form
+  // without the slash is, as a browser opens an element at such a start tag; written with a space or with attributes before its
+  // slash it was taken already, by the attributes. Before it the list step's pattern took no slash, nor did the `<li…>` the list-item
+  // step opens with, and the tight form of each row but the control gave another text: `<ul><li/>one<li/>two</ul>` gave `onetwo`,
+  // `<ul><li/><p>one</p></li></ul>` `one`, without its marker, and `</li/>` ended no line. An item of no open list is a bullet as an
+  // item of an unordered list is, so the rows of `<ul/>` nest a list, whose indentation is the outer list's doing
+  it.each([
+    ['<li/>', '<ul><li/>one<li/>two</ul>', '<ul><li>one<li>two</ul>', '• one\n• two'],
+    ['<li/> before a paragraph that is the content of its item', '<ul><li/><p>one</p></li></ul>', '<ul><li><p>one</p></li></ul>', '• one'],
+    ['<ul/>', '<ul/><li>a<ol><li>b</li></ol></li></ul>', '<ul><li>a<ol><li>b</li></ol></li></ul>', '• a\n\n  1. b'],
+    ['<ul/> nesting a list', '<ul><li>one<ul/><li>two</li></li></ul>', '<ul><li>one<ul><li>two</li></ul></li></ul>', '• one\n\n  • two'],
+    ['<ol/>', '<ol/><li>a</li><li>b</li></ol>', '<ol><li>a</li><li>b</li></ol>', '1. a\n\n2. b'],
+    // The closing tags: before it each was removed like any other tag, and a list after it nested in the one not closed
+    ['</li/>', '<ul><li>a</li/><li>b</li></ul>', '<ul><li>a</li><li>b</li></ul>', '• a\n\n• b'],
+    ['</ul/>', '<ul><li>a</li></ul/><ol><li>b</li></ol>', '<ul><li>a</li></ul><ol><li>b</li></ol>', '• a\n\n1. b'],
+    ['</ol/>', '<ol><li>a</li></ol/><ul><li>b</li></ul>', '<ol><li>a</li></ol><ul><li>b</li></ul>', '1. a\n\n• b'],
+    // With attributes before its slash it was taken already
+    ['<ol start="3"/>', '<ol start="3"/><li>a</li></ol>', '<ol start="3"><li>a</li></ol>', '3. a'],
+  ])('takes %s as its form without the slash', (_, tight, plain, text) => {
+    expect(htmlToText(tight)).toBe(text);
+    expect(htmlToText(plain)).toBe(text);
   });
 });
 

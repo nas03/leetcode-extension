@@ -35,6 +35,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   now reported by the message that reports a line whose address names no problem, which gives what the line holds, and nothing is asked of
   LeetCode — an empty line while the space after `URL:` stands, for written `URL:` it is read as no `URL:` line still. The two link commands
   read such a line as before — as no address, falling back on the problem fetched last (BACKLOG P2-389).
+- **A list tag written self-closing and tight — `<li/>`, `<ul/>`, `<ol/>` — is read as the tag it is without the slash**: the extension
+  removed it like any other tag, so `<ul><li/>one<li/>two</ul>` came out as `onetwo`, without markers; a list so opened got bullets where it
+  was ordered, or lost its nesting; `<ul><li/><p>one</p></li></ul>` lost its marker; and `</li/>` ended no line. Each is now its opening tag,
+  as a browser reads it, and `</li/>`, `</ul/>` and `</ol/>` their closing tags; written with a space or with attributes before its slash a
+  tag was taken already. `<p/>` written tight is still no paragraph, as before. LeetCode has not been seen to send a tag this way
+  (BACKLOG P2-412).
 - **`LeetCode: New Problem File` no longer opens a second copy of a problem file that is open with unsaved edits when its folder is spelled
   another way**: a file that held the problem already and was open in VS Code with unsaved edits was opened a second time — clean, in front
   of the one with the edits — when the command's path spelled its folder through a symbolic link to it or in another letter case on a disk
@@ -248,6 +254,11 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ### Development
 
+- The unit spec `src/test/unit/text/comments.test.ts` of a re-fetch in MySQL — problem 175 written with its examples kept, its file saved
+  with the trailing whitespace trimmed, then fetched without the examples — takes the problem fetched without them and the old comments
+  from `problem175()`, which hands that problem out since this change and stands above the spec now; the spec of a change in them since
+  and the two KNOWN QUIRK specs took it from the helper already. It asserts nothing the helper asserts, and its answers are as they were.
+  No change to the extension's behaviour (BACKLOG P2-396).
 - The three regular expressions of `src/text/literal.ts` that read a literal — its whitespace, a number and a string — kept their cursor at the
   module's level, set through a parameter before each read: no copy's cursor was ever stale. Each is made where it is read, as every pattern of
   `src/text/examples.ts` that keeps a cursor has been since BACKLOG P2-383, and a unit spec holds the two modules to the rule: no pattern at
