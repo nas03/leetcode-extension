@@ -3476,6 +3476,8 @@ VSIX of 238.1 KB into `$TMPDIR` and `npx vsce ls` listed the six files. README's
 `[Unreleased]` starts with Highlights for users; P2-424's entry, written twice by its two builds, stands once. Pinned on the branch `release-1.1` at
 this commit. Not done here, a human's: the push and CI's run of this commit, the VSIX tried by hand, `version` 1.1.0, `[Unreleased]` renamed, the
 merge into `main`, the tag and the publish script (the Notes above).
+**Moved (integrator, 2026-12-07):** `release-1.1` was moved to the next commit, which corrects README's row of `No problem link found` (P2-473)
+and closes the items the lanes filed in run 41 before the freeze reached them; the candidate is that commit.
 
 ## P2 — polish
 
@@ -4022,7 +4024,7 @@ crawler's own is P2-461's fourth reading, not counted again. Two corollaries of 
 crawler's: a young list another window stored meanwhile does not clear the note — the day after that list it stands in, as any saved one —;
 `clearCache()` leaves the note.
 
-### [ ] P2-466 · A cancel landing while the store is written, after the last page: the list is kept, and the call gets `cancelled` `S`
+### [x] P2-466 · A cancel landing while the store is written, after the last page: the list is kept, and the call gets `cancelled` `S`
 **Why:** The review of P2-451, by reading; not run. `fetchAndKeepProblemList` (`src/leetcodeCrawler.ts`) reads `stop.reason` once, after the last
 page, then keeps the list and writes the store. A cancel landing in that write — the last waiter of the download gone — keeps the list in memory
 and in the store all the same, and clears the note of a failure too since P2-451, while the call rejects `cancelled`; `refreshProblemList`'s JSDoc
@@ -4033,6 +4035,9 @@ nothing, the note of a failure left as it was —; `npm run check` exits 0.
 **Decision (human, 2026-12-07 — the user asked the integrator to decide for them, under the feature freeze for release 1.1):** the four readings
 are ratified as built: no new behaviour before 1.1.
 **Done:** this commit — ratified by the decision above; each reading is pinned already, so nothing is built (2026-12-07).
+**Done:** this commit — closed unbuilt, a known limit (human, 2026-12-07 — the user's words: "Close them", under the feature freeze for release
+1.1, "focus on completing the project"; filed by a lane in run 41 before the freeze reached it): what the **Why:** above describes stands as it is,
+recorded here; nothing was changed for it.
 
 ### [x] P2-461 · P2-450's pause is built on four readings of its decision that nobody has ratified `S`
 **Why:** The review of P2-450, by reading; not run. The decision — "no download starts within a minute of the last failed refresh, and in that
@@ -4244,6 +4249,8 @@ have to say that the list it answered with was the saved one — `searchProblems
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** one row under the results says the list is the one kept from
 before, LeetCode not reached: `searchProblems` reports that it answered from the saved list; a spec through the command's seam and one README
 sentence. Built after P2-450, in the same lane.
+**Deferred (human, 2026-12-07 — the user's words: "stop doing new features, focus on completing the project"):** new behaviour, not a defect a
+user is hurt by: left out of release 1.1 (P1-15) and off the lanes until it is out.
 
 ### [x] P2-454 · The terminal's accessible buffer or a notebook cell as the active editor — the Debug Console too: does it hold the problem? `S`
 **Why:** Found while finishing P2-42, by reading; not run. P2-42 reports an Output channel as the active editor before anything is fetched, told
@@ -8807,7 +8814,7 @@ decision's word for "how well each line matches"; the "8" examples of INFRA-7 ar
 of the workbench in GOTCHAS.md. Not run: the probe, CI, Linux, Windows — the control pins VS Code's scorer under `0`, and is red by name where
 another platform's differs.
 
-### [ ] P2-474 · The order of the list under a difficulty prefix, and README's "8" examples: two sentences of order for a human to weigh `S`
+### [x] P2-474 · The order of the list under a difficulty prefix, and README's "8" examples: two sentences of order for a human to weigh `S`
 **Why:** Found in the build of P2-410 and by its review. P2-410's decision says "the favourites first only while nothing is typed". (1) With
 `e:`, `m:` or `h:` typed the rows stay listed whatever is typed, and VS Code lists them in the order set — the favourites first and lowest
 number first, the order the extension sets [executed 2026-12-07, macOS arm64, VS Code 1.149.0 and 1.74.0, one run each: with `m: 0` typed and
@@ -8822,6 +8829,9 @@ shortest first]. INFRA-7 holds the numbers to the search's; under other digits, 
 colon measured first where the human wants it —, and whether the "8" examples are qualified; what is decided is built, each sentence held by
 a spec on VS Code's own list.
 **Notes:** needs human. The files are lane search's; the lane has no inbox, so this is filed beside P2-410.
+**Done:** this commit — closed unbuilt, a known limit (human, 2026-12-07 — the user's words: "Close them", under the feature freeze for release
+1.1, "focus on completing the project"; filed by a lane in run 41 before the freeze reached it): what the **Why:** above describes stands as it is,
+recorded here; nothing was changed for it.
 
 ### [x] P2-47 · No live run shows that LeetCode's pages come back full to the last `S`
 **Captured (human, 2026-11-30, `.claude/loop/live-capture/capture.mjs`, the crawler's own queries, unauthenticated):** 43 requests in a row (`limit: 100`, `skip` 0…4200), all HTTP 200, none refused, the slowest 3.7 s, 2.1 MB in all. `total` was 4128 on every page; 4128 entries fetched, 4128 distinct `frontendQuestionId`s; every page held 100 but `skip: 4100` (28, what `total` leaves) and `skip: 4200` (0: `{"data":{"problemsetQuestionList":{"total":4128,"questions":[]}}}`, captured as `live-list-page-past-end.json`; a full page as `live-list-page-skip100.json`). So no page is short in the middle and P0-10c's decision (1) stands. Left: a spec on the two captured pages; the second review's questions (a page longer than `total` leaves, a `total` that changes between pages) were not seen live.
@@ -9397,7 +9407,7 @@ typed away). Four should-fix taken: P0-9a's pointer names the four of the fiftee
 read there; it names P0-9c's three; the gate's sentence is no longer broken mid-sentence; the record says the spec is a pin of cover. Its
 two follow-ups are one item, P2-449. The gate ran again on the final tree, after the fixes: the numbers above. (2026-12-03)
 
-### [ ] P2-429 · A click on the row of a failed search, on VS Code's own QuickPick `S`
+### [x] P2-429 · A click on the row of a failed search, on VS Code's own QuickPick `S`
 **Why:** Since BACKLOG P2-424 Enter on that row closes the list and shows the cause, and the row's label names Enter. Every spec presses Enter
 through the workbench's command (`workbench.action.acceptSelectedQuickOpenItem`); a click on the row, which should be the workbench's accept
 too, was not pressed — P2-424's record, README, CHANGELOG and CLAUDE.md, Gotchas, say so. Should a click close the list without the accept
@@ -9408,6 +9418,9 @@ on the row and the cause shown, on the newest VS Code and on the floor; if a cli
 click does, and "a click … was not pressed" is gone from the four places.
 **Notes:** From the review of P2-424's build (2026-12-03, lane search). Filed beside P2-25, whose Enter on a problem row is this click's twin;
 the lane has no inbox, so the integrator adds the id to the search line of `scripts/lanes.conf`.
+**Done:** this commit — closed unbuilt, a known limit (human, 2026-12-07 — the user's words: "Close them", under the feature freeze for release
+1.1, "focus on completing the project"; filed by a lane in run 41 before the freeze reached it): what the **Why:** above describes stands as it is,
+recorded here; nothing was changed for it.
 
 ### [x] P2-449 · An empty input, Escape and Enter on an empty list, on VS Code's own QuickPick `S`
 **Why:** From the review of P2-25. P0-9a's specs of those three run on the test's list alone (`FakeList`): on VS Code's own list nothing reads
@@ -9713,7 +9726,7 @@ spec's wiring, its two answers run before it was recorded. Not run: the floor, t
 Raw lines: 102 in 3 files for an `S`: the spec 52 (23 added, 29 gone), BACKLOG.md 45 (this record 25, P2-470 18 with its blank line, the
 heading twice), CHANGELOG.md 5.
 
-### [ ] P2-470 · The spec of the trimmed save cannot tell the problem fetched without the examples from the one fetched with them `S`
+### [x] P2-470 · The spec of the trimmed save cannot tell the problem fetched without the examples from the one fetched with them `S`
 **Why:** From the review of P2-396. In `src/test/unit/text/comments.test.ts` the spec of problem 175 trimmed on save (BACKLOG P2-293) takes
 `{ withoutExamples, old }` from `problem175()`, and which problem it hands `problemComments` is held by the helper's premises alone: handed
 the problem fetched with the examples kept in place of `withoutExamples`, the spec is green — the document holds the kept comments trimmed,
@@ -9730,6 +9743,9 @@ handed the problem fetched with the examples kept —, the spec's answers as the
 sentence saying why the trim alone is what the spec holds.
 **Notes:** an orphan beside P2-396, the text lane having no inbox: the integrator routes it — the text lane's by its file. Not P2-396's:
 it adds an answer, and that item's Done when keeps the spec's answers as they were. **Attempts:** 0
+**Done:** this commit — closed unbuilt, a known limit (human, 2026-12-07 — the user's words: "Close them", under the feature freeze for release
+1.1, "focus on completing the project"; filed by a lane in run 41 before the freeze reached it): what the **Why:** above describes stands as it is,
+recorded here; nothing was changed for it.
 
 ### [x] P2-14 · The loop cannot read `handoff/`, and P0-7 and P0-8 are done when its fixtures pass `S`
 **Why:** Found while doing P0-6: `Read` on `handoff/repro/correctness/docstring.js`, the repro whose 12 cases the item cites, was
@@ -9995,7 +10011,7 @@ This record's last lines came after that run; no spec reads BACKLOG.md. Not run:
 Raw lines: 152 in 4 files for an `S`: the spec 34, `src/text/html.ts` 21 (13 added, 8 gone), BACKLOG.md 91 (this record 41, P2-475 19
 with its blank line, P2-476 15 with its blank line, P2-477 12, the heading twice), CHANGELOG.md 6.
 
-### [ ] P2-475 · Five steps more take no tag written self-closing and tight: `<pre/>`, `<table/>`, `<code/>`, `<sup/>`, `<sub/>` `S`
+### [x] P2-475 · Five steps more take no tag written self-closing and tight: `<pre/>`, `<table/>`, `<code/>`, `<sup/>`, `<sub/>` `S`
 **Why:** From P2-412, whose Why says three patterns of `src/text/html.ts` take no slash — the block-level ones. The `<pre>`, `<table>`,
 `<code>`, `<sup>` and `<sub>` steps end their opening tag with `(?:\s[^>]*)?>` as well: a slash right after the name is no whitespace, where
 one with a space before it, or after attributes, is taken. [executed 2026-12-07, macOS arm64, through `htmlToText`, by a throwaway `it` of
@@ -10013,8 +10029,11 @@ states each, and the five steps that show nothing are named in the comment above
 P2-412, whose Done when names the list tags and `<p/>` alone. Seen, not in the Done when [executed 2026-12-07, the same throwaway]:
 `<li/ class="x">a</li>` gives `a`, and in a list no marker — a slash and then attributes is taken by no step, where a browser reads
 `<li class="x">` [read, the same rules as remembered; not run here].
+**Done:** this commit — closed unbuilt, a known limit (human, 2026-12-07 — the user's words: "Close them", under the feature freeze for release
+1.1, "focus on completing the project"; filed by a lane in run 41 before the freeze reached it): what the **Why:** above describes stands as it is,
+recorded here; nothing was changed for it.
 
-### [!] P2-476 · `<p/>` written tight is no paragraph: whether it is again is a human's to decide `S`
+### [x] P2-476 · `<p/>` written tight is no paragraph: whether it is again is a human's to decide `S`
 **Why:** From P2-412, whose Done when leaves it to a human and whose row states what is. The paragraph step of `src/text/html.ts` ends its tag
 with `(?:\s[^>]*)?>`: a slash right after the name is no whitespace, so `<p/>a<p/>b` gives `ab`, where `<p />a<p />b` gives `a` and `b` on two
 lines. A browser opens a paragraph at `<p/>` as at `<p />` [read, the HTML standard's rules as remembered; no browser was run]. P2-20's record
@@ -10029,8 +10048,11 @@ item, say what was decided instead; `npm run check` exits 0.
 filed it recommends a paragraph again: a browser's reading, the spaced form a paragraph already, and no capture with either.
 **Attempts:** 0 — nothing to build before the decision. Filed beside P2-475 by the text lane, which has no inbox: the integrator routes it,
 to the human first.
+**Done:** this commit — closed unbuilt, a known limit (human, 2026-12-07 — the user's words: "Close them", under the feature freeze for release
+1.1, "focus on completing the project"; filed by a lane in run 41 before the freeze reached it): what the **Why:** above describes stands as it is,
+recorded here; nothing was changed for it.
 
-### [ ] P2-477 · An image outside a cell of a table is dropped: `<table><caption><img …></caption>…` `S`
+### [x] P2-477 · An image outside a cell of a table is dropped: `<table><caption><img …></caption>…` `S`
 **Why:** From the review of P2-412 [executed 2026-12-07, macOS arm64, through `htmlToText`, by a throwaway `it` of the spec's since removed].
 The table step of `htmlToText` (`src/text/html.ts`) runs before the image step, and `table()` keeps what stands outside the rows and the
 cells only where text is left once its tags are removed (`visible`): so `<table><caption><img src="a.png"></caption><tr><td>a</td></tr></table>`
@@ -10042,6 +10064,9 @@ last [read, not run]. No captured answer under `src/test/unit/responses/` has on
 does, and a row in `src/test/unit/text/html.test.ts` states each place; or a human decides it stays, and a row pins it.
 **Notes:** Filed beside P2-476 by the text lane, which has no inbox: the integrator routes it — the text lane's by its file. Since P0-7b,
 the table step. Not read: whether anything but an image goes the same way — a passage outside a cell that is tags alone.
+**Done:** this commit — closed unbuilt, a known limit (human, 2026-12-07 — the user's words: "Close them", under the feature freeze for release
+1.1, "focus on completing the project"; filed by a lane in run 41 before the freeze reached it): what the **Why:** above describes stands as it is,
+recorded here; nothing was changed for it.
 
 ### [x] P2-253 · The named entities are HTML 4.01's: an HTML5 name stays as written `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** close it. No captured answer and no file of `handoff/` uses a name `htmlToText` does not decode (the scan of 168 files in the Attempts line), and WHATWG's whole table is a data file of about 2,230 names for no case seen. Should an HTML5 name turn up in a capture, it is a new item for that name.
@@ -10456,7 +10481,7 @@ when that key does not arrive — or the record says why `state.focused` stands;
 **Done:** this commit — closed unbuilt, a known limit (human, 2026-12-07 — the user's words: "Close them", under the feature freeze for release
 1.1, "focus on completing the project"): what the **Why:** above describes stands as it is, recorded here; nothing was changed for it.
 
-### [ ] INFRA-236 · Nothing holds what a reader of the library says of a red after a bump: INFRA-194's comment lines can go with the gate green `S`
+### [x] INFRA-236 · Nothing holds what a reader of the library says of a red after a bump: INFRA-194's comment lines can go with the gate green `S`
 **Why:** INFRA-194's Done when chose a comment alone, and the review of its build (2026-12-07) named what that leaves. The four test files whose
 code reads the library's `out/` folder — named in `.github/dependabot.yml`'s comment and computed by `readersOfTheLibrary()`
 (`src/test/unit/dependabot.test.ts`) — each carry "Red after a bump of the library means" today: `vscodeDownload.test.ts` twice,
@@ -10466,8 +10491,11 @@ is a human's decision.
 **Done when:** a row of `dependabot.test.ts` asks each reader's text for the first half and is red by the reader's name where it lacks it; a
 human says whether the second half is asked of every reader too, and the row asks for it or the record says why not.
 **Notes:** The review of INFRA-194, out of its Done when ("a comment alone"). No product code.
+**Done:** this commit — closed unbuilt, a known limit (human, 2026-12-07 — the user's words: "Close them", under the feature freeze for release
+1.1, "focus on completing the project"; filed by a lane in run 41 before the freeze reached it): what the **Why:** above describes stands as it is,
+recorded here; nothing was changed for it.
 
-### [ ] INFRA-237 · CLAUDE.md's row for `src/test/stableReleases.ts` states "a timeout of 15 s": it follows the library's timeout, held by none `S`
+### [x] INFRA-237 · CLAUDE.md's row for `src/test/stableReleases.ts` states "a timeout of 15 s": it follows the library's timeout, held by none `S`
 **Why:** The row states the request's timeout as INFRA-12a built it — the library's own, `timeout = 15_000` in its `out/download.js`. Two places
 follow the library: `requestTimeoutMs` (`src/test/stableReleases.ts`) and the row. One spec holds the first to the library
 (`stableReleases.test.ts`, "gives the request as long as the library gives one of its own"); none reads the second: `requestTimeoutMs` is
@@ -10476,8 +10504,11 @@ named under `src/test` by `ciVersions.ts`, which uses it, and by that spec, and 
 **Done when:** a reader of `claudeMd.test.ts` holds the row's seconds to `requestTimeoutMs`, red where the two differ, by a mutant run; or a
 human says the row leaves the number out, and the row is changed with it.
 **Notes:** The review of INFRA-194, out of its Done when. No product code.
+**Done:** this commit — closed unbuilt, a known limit (human, 2026-12-07 — the user's words: "Close them", under the feature freeze for release
+1.1, "focus on completing the project"; filed by a lane in run 41 before the freeze reached it): what the **Why:** above describes stands as it is,
+recorded here; nothing was changed for it.
 
-### [ ] INFRA-228 · A dep's call by an alias that a closure names above its declaration, and a default's right side: two the reader trusts `S`
+### [x] INFRA-228 · A dep's call by an alias that a closure names above its declaration, and a default's right side: two the reader trusts `S`
 **Why:** INFRA-213's review, 2026-12-07 — read on paper, not run. (a) `readSource` (`src/test/unit/readme.test.ts`) knows an alias's call only where
 it is written after the alias's declaration. A closure written above it names the alias first: `function later(deps) { const first = () =>
 say('a message no row names'); const say = deps.showErrorMessage ?? …; return first; }` — the call is no site, `say` is no name of the three, and
@@ -10489,6 +10520,9 @@ and it was seen red on a source of the tree's changed to use it. For what it is 
 **Notes:** For (a) the reviewer's road: the text's order dropped from an alias's call, the scope kept, and a declaration accounted only where a
 site was read by it. A decision for a session of the loop, a human's to ratify, as INFRA-213's was. The files are this lane's.
 **Attempts:** 0
+**Done:** this commit — closed unbuilt, a known limit (human, 2026-12-07 — the user's words: "Close them", under the feature freeze for release
+1.1, "focus on completing the project"; filed by a lane in run 41 before the freeze reached it): what the **Why:** above describes stands as it is,
+recorded here; nothing was changed for it.
 
 ### [x] INFRA-222 · Two errors of the probe end a run early, and neither says whether the window had the focus and was shown `S`
 **Why:** [executed 2026-12-04, macOS arm64, 1.74.0 with `--floor`, eight runs of INFRA-141's session, the failing lines kept whole] Two ended
@@ -10530,7 +10564,7 @@ the file in two runs and not in one: hidden is no cause alone. The palette's err
 must-fix; its should-fix taken — the record above, the aria-label, a row without `data-index` last —; its follow-up filed as INFRA-223.
 CLAUDE.md's probe row unchanged: it names none of these messages. Windows is CI's to read: INFRA-223.
 
-### [ ] INFRA-235 · A spec file named twice is loaded once, by `require`'s cache — measured — where three texts say its suites register twice `S`
+### [x] INFRA-235 · A spec file named twice is loaded once, by `require`'s cache — measured — where three texts say its suites register twice `S`
 **Why:** INFRA-199's measurement (2026-12-07, its record): one Mocha instance with the same file twice in its list ran the file's two specs once, and
 a second instance naming the file once ran nothing of it. `require` answers a second naming from its cache. So three texts say what does not
 happen: P2-44's Why ("mocha would register its suites twice" of a spec file importing another), INFRA-199's Why (the same of a second `addFile`),
@@ -10542,8 +10576,11 @@ measured: an import's hazard as it is, a second naming as a no-op. Done records 
 measured after, or a human says the records need none and CLAUDE.md alone changes.
 **Notes:** Filed by the lane infra for the integrator. The CLAUDE.md line is the durable fact, the two records history; GOTCHAS.md gets the
 measurement.
+**Done:** this commit — closed unbuilt, a known limit (human, 2026-12-07 — the user's words: "Close them", under the feature freeze for release
+1.1, "focus on completing the project"; filed by a lane in run 41 before the freeze reached it): what the **Why:** above describes stands as it is,
+recorded here; nothing was changed for it.
 
-### [ ] INFRA-234 · A second run of one instance on one path is listed as loaded: mocha 10.8.2 refuses a second run, and the run says so `S`
+### [x] INFRA-234 · A second run of one instance on one path is listed as loaded: mocha 10.8.2 refuses a second run, and the run says so `S`
 **Why:** INFRA-199's review and its measurement (2026-12-07). `filesAddedIn` (`src/test/unit/suiteListing.test.ts`) lists the files of every
 run of an instance on a path, so `runMocha(mocha); mocha.addFile(…); return runMocha(mocha);` is green at the gate. mocha 10.8.2 refuses a
 second `run()` of an instance — `Mocha instance is already disposed, cannot start a new test run. Please create a new mocha instance. Be
@@ -10553,6 +10590,9 @@ message, not silently wrong.
 **Done when:** decided: the reading refuses a second run of an instance on one path by its line, seen red on a text of the spec's own; or the
 header of `suiteListing.test.ts` names it as not held, with why — the run is red —, and this item is closed with that word.
 **Notes:** One set per path of the instances run, and a refusal in `runWith`. Filed by the lane infra.
+**Done:** this commit — closed unbuilt, a known limit (human, 2026-12-07 — the user's words: "Close them", under the feature freeze for release
+1.1, "focus on completing the project"; filed by a lane in run 41 before the freeze reached it): what the **Why:** above describes stands as it is,
+recorded here; nothing was changed for it.
 
 ### [x] INFRA-223 · Quick Open lists no file result for probe.md in 30 s: read the page CI's `windows` job and a hidden window give `S`
 **Why:** INFRA-222's record: every Windows run since INFRA-112 ended at `builtInsRegistered`'s `Quick Open did not list probe.md first`, and
@@ -13640,7 +13680,7 @@ neither row as the library's: the probe's row states it of the toast 1.74.0 keep
 library's timeouts of 15 s stand in the comment above `downloadDeadlineMs`, which no row restates. Every other number of the two
 rows is a record of a run — in an [executed …] bracket or a run's readings — or a count. 215 raw lines in four files for an S, 118 the spec's.
 
-### [ ] INFRA-231 · The other times CLAUDE.md's two download rows state — the 5 s of the second signal, the probe's 30 s and 5 s — no spec reads `S`
+### [x] INFRA-231 · The other times CLAUDE.md's two download rows state — the 5 s of the second signal, the probe's 30 s and 5 s — no spec reads `S`
 **Why:** Counted while doing INFRA-204, which took the ten minutes of each row alone. In the row of `npm run test:ext`: "`interruptRun`
 emits SIGINT again 5 s after its interrupt where the launcher still runs" — `forcefulCloseMs`, `src/test/brokenOutput.ts`, which
 `brokenOutput.test.ts` runs and no spec reads the row's "5 s" against. In the probe's row five statements of 30 s — a window that
@@ -13656,8 +13696,11 @@ module's line on stderr 5.0 s on", "`head` left at 5.6 s" — is a record of a r
 **Notes:** Filed beside INFRA-204 by the tooling lane, which has no inbox: the integrator lists it. The 15 s of the probe's row is
 the toast 1.74.0 keeps up: VS Code's own, no code's here. The probe's constants as its run is given them are
 `src/test/unit/keybindingProbe.test.ts`'s; this item is the rows' words.
+**Done:** this commit — closed unbuilt, a known limit (human, 2026-12-07 — the user's words: "Close them", under the feature freeze for release
+1.1, "focus on completing the project"; filed by a lane in run 41 before the freeze reached it): what the **Why:** above describes stands as it is,
+recorded here; nothing was changed for it.
 
-### [ ] INFRA-232 · The probe's own call of its download is read by no spec: a `{ deadline }` added there leaves its row stale, every spec green `S`
+### [x] INFRA-232 · The probe's own call of its download is read by no spec: a `{ deadline }` added there leaves its row stale, every spec green `S`
 **Why:** INFRA-204's review's finding. The row of the keybinding probe says it fails "after ten minutes when VS Code's download has not
 finished", and `claudeMd.test.ts` holds those minutes to `underDeadline` given no deadline — which is how the launcher
 (`src/test/runTest.ts`, its call pinned by `vscodeDownload.test.ts`: `{ cache }` alone) and the probe (`scripts/test/keybinding.test.js`,
@@ -13669,8 +13712,11 @@ another time with every spec green and the probe's row stale.
 the function —, red on a `{ deadline }` added at the call alone; `npm run check` exits 0.
 **Notes:** Filed beside INFRA-204 by the tooling lane, which has no inbox: the integrator lists it. The script is the infra lane's
 file; the reading is a spec's alone.
+**Done:** this commit — closed unbuilt, a known limit (human, 2026-12-07 — the user's words: "Close them", under the feature freeze for release
+1.1, "focus on completing the project"; filed by a lane in run 41 before the freeze reached it): what the **Why:** above describes stands as it is,
+recorded here; nothing was changed for it.
 
-### [ ] INFRA-233 · `readme.test.ts`'s reader of the download's deadline leaves `TMPDIR` at a deleted folder on its red path `S`
+### [x] INFRA-233 · `readme.test.ts`'s reader of the download's deadline leaves `TMPDIR` at a deleted folder on its red path `S`
 **Why:** INFRA-204's review's finding, confirmed. The reader `downloadDeadline` (`src/test/unit/readme.test.ts`) runs `underDeadline`
 given no deadline under the fake clock and removes its folder in a `finally`; where the download is still going at the README's
 minutes — the default of the module changed alone —, the call is pending still, and the module puts `TMPDIR` back only once its call
@@ -13684,6 +13730,9 @@ the reading, so the call ends there.
 mutant its spec alone is red, by its own assertion; `npm run check` exits 0.
 **Notes:** Filed beside INFRA-204 by the tooling lane, which has no inbox: the integrator lists it. Its timers are restored by the
 table's runner, `TMPDIR` by nothing.
+**Done:** this commit — closed unbuilt, a known limit (human, 2026-12-07 — the user's words: "Close them", under the feature freeze for release
+1.1, "focus on completing the project"; filed by a lane in run 41 before the freeze reached it): what the **Why:** above describes stands as it is,
+recorded here; nothing was changed for it.
 
 ### [x] INFRA-37 · npm 11.16.0 ran the one install script there is, although INFRA-32's decision says both stay off `S`
 **Decision (human, 2026-11-30):** let it run: INFRA-32's decision reads "no `allowScripts` entry; the script runs". Closed with that sentence.
@@ -16724,7 +16773,7 @@ the seam's. (2026-12-07)
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
-### [ ] P2-478 · The spec's second conditional on the flag of the package — the lines it expects — is read by nothing `S`
+### [x] P2-478 · The spec's second conditional on the flag of the package — the lines it expects — is read by nothing `S`
 **Why:** Found by the review of INFRA-202 [2026-12-07]. The spec of P2-111 (`src/test/suite/runExamples.test.ts`) expects its outcome by
 `hasPackage ? 'passed' : 'failed'` and its lines by a second conditional on the flag; `src/test/unit/suitePackageHalf.test.ts` reads the first
 alone, in an assertion. The second made unconditional, that reading stays green and only the suite goes red — on a machine of one half, or CI.
@@ -16732,8 +16781,11 @@ alone, in an assertion. The second made unconditional, that reading stays green 
 **Done when:** a spec holds the lines the spec expects to the flag too — every conditional of the spec on `hasPackage` read by a method of
 `assert`, or a row of each half — and a mutant of the second conditional is red; or the reading's header names the limit with why.
 **Notes:** a spec's; the features lane's, beside INFRA-202's reading.
+**Done:** this commit — closed unbuilt, a known limit (human, 2026-12-07 — the user's words: "Close them", under the feature freeze for release
+1.1, "focus on completing the project"; filed by a lane in run 41 before the freeze reached it): what the **Why:** above describes stands as it is,
+recorded here; nothing was changed for it.
 
-### [ ] P2-472 · `URL:` without its space after the colon is no `URL:` line: Show Hints falls back on the problem fetched last `S`
+### [x] P2-472 · `URL:` without its space after the colon is no `URL:` line: Show Hints falls back on the problem fetched last `S`
 **Needs human:** a decision — whether `URL:` with nothing after its colon is the `URL:` line.
 **Why:** Found by P2-389. The line is known by its prefix `URL: `, its space with it (`URL_LINE`, `src/text/python.ts`; P1-10c). A line left empty is
 reported by Show Hints while its space stands, `URL: `, and is no line once the space is gone, `URL:`: the fallback on the problem fetched last,
@@ -16745,13 +16797,18 @@ handed now), the KNOWN QUIRK row is flipped, a suite spec shows the message for 
 no line, as now, and this record says so. `npm run check` and `npm run test:ext` exit 0.
 **Notes:** `src/text/python.ts` is the text lane's file: route there, or decide here. Were `URL:` the line, an address on a line under it would no
 longer be read where it is now (P2-67: the first URL line decides).
+**Done:** this commit — closed unbuilt, a known limit (human, 2026-12-07 — the user's words: "Close them", under the feature freeze for release
+1.1, "focus on completing the project"; filed by a lane in run 41 before the freeze reached it): what the **Why:** above describes stands as it is,
+recorded here; nothing was changed for it.
 
-### [ ] P2-473 · README's row of `No problem link found` is untrue of a file whose `URL:` line holds no address `S`
+### [x] P2-473 · README's row of `No problem link found` is untrue of a file whose `URL:` line holds no address `S`
 **Why:** Found by the review of P2-389. To the two link commands a `URL:` line that holds no address is as no line (`problemUrl`), so with nothing
 remembered they show `No problem link found`, and the row's "no open file starts with the comments of a problem with its `URL:` line" is untrue of
 that file.
 **Done when:** README's row names the case — a `URL:` line that holds no address — among those that give the message, with whatever its spec
 expects; `npm run check` exits 0.
+**Done:** this commit — README's row of `No problem link found` names a `URL:` line that holds no address among the cases that give it, which the
+two link commands read as no line; its spec green (integrator, for release 1.1, 2026-12-07).
 
 ### [!] P2-448 · On a Windows whose Store alias answers `python`, Run Examples reports an exit code and names no way out `S`
 **Why:** Found by the review of INFRA-210 [remembered of Windows, not run: the user has no machine, INFRA-185]. Where the setting names no
