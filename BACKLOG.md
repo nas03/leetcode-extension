@@ -4349,6 +4349,11 @@ in the cell and the notebook's tab active afterwards, red before the change at t
 mocked: the command and its options in the active group and in another, none for a notebook shown; P2-434's KNOWN QUIRK row unchanged.
 README's sentence on a file switched away from, CHANGELOG, GOTCHAS.md. Known limit: a notebook closed meanwhile, or the cell's editor no
 longer listed, as before. Review: adversarial self-review (2026-12-07).
+**Review (integrator, 2026-12-07):** a `loop-reviewer` pass on merge `4d26519` approved, no must-fix. The floor was run on the merged tree: `npm run
+test:ext:floor` on 1.74.0, 404 passing, and 406 passing after the lanes' merges (`dac90c8`) — on 1.74.0 the spec cannot fail without the fix, its
+tab having been the active one there before too, so its proof rests on 1.149.0. Known limits, recorded under the freeze: with the notebook's tabs in
+two groups, both hidden, the first group that holds it is the one shown again, not the one the command ran in; whether `vscode.open` puts the focus
+in the cell's editor or in the notebook's list of cells was not read by keys.
 
 ### [x] P2-471 · On Windows, P2-57's spec read the store empty right after two fetches had kept the list in it `S`
 **Why:** CI run 47689371191, `windows-latest`, VS Code 1.149.0, 377 passing and 2 failing: in `src/test/suite/problemList.test.ts`, "a crawler
@@ -9752,6 +9757,11 @@ five suite specs in `fetchAndInsert.test.ts` — shebang, declaration, both, bot
 docstring's URL by `docstringUrl` and the cursor after it; all five red with the rule taken out (`0 * leadingLines`). README's
 Settings row, CHANGELOG, CLAUDE.md's Layout. Known limit: a title line of the extension's that itself matched the declaration's
 expression on line 1 or 2 would be read as one — no captured title holds `coding:` or `coding=`. Review: adversarial self-review (2026-12-07).
+**Review (integrator, 2026-12-07):** a `loop-reviewer` pass on merge `4d26519` approved, no must-fix. Known limits, recorded under the freeze: the
+rule applies in every language — in Rust one leading `#![…]` line stays on top, two such lines get the starter between them (above both before,
+broken as well); in a `#`-comment language with `leetcode.showHeader` off, a description line holding `coding:` or `coding=` and a word on line 1 or
+2 of an earlier fetch's comments reads as a declaration; at `cursor` with the cursor at (0,0) the problem still goes above a shebang, by design (the
+spec `leaves cursor to the cursor`).
 
 ### [x] P2-16 · Characters a browser shows differently: `&#128;`–`&#159;`, spaces and marks, names without a semicolon `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** the proposal below, group by group: (1) follow a browser — the Windows-1252 character for `&#128;`–`&#159;`; (2) every space-like character (U+00A0, U+2000–U+200A) a plain space before the whitespace cleanup, and `&zwnj;`, `&zwj;`, `&lrm;`, `&rlm;` dropped as the zero-width space is; (3) U+2028 and U+2029 a line break, every other control character but tab dropped; (4) follow a browser for the legacy names without a semicolon. Unblocked.
