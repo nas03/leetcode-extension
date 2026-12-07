@@ -176,12 +176,17 @@ src/leetcodeCrawler.ts  LeetCodeCrawler: fetchProblem, fetchDailyProblem, fetchH
                         crawler's memory alone; a cancelled download no failure; the command of the refresh never held back; P2-450, a
                         human's decision of 2026-12-04) —; with none kept the search rejects as before, at each search, and the
                         command of the refresh reports its failure (P2-48, a human's decision of 2026-11-30);
-                        `keptProblemList()`: that list while it is younger than a day, from memory or the store, else `undefined` —
-                        LeetCode asked for nothing, no download started (P2-122);
-                        `keepsProblemList()`: whether such a list is kept — what `keptProblemList()` hands out, asked without copying it —;
-                        a search answers at once while it is true, and while it is false — nothing kept, a download on its way or not —,
-                        the search downloads the list first, and the list says it waits (P2-49): false while a refresh is on its way when
-                        nothing is kept and true when a list is; false again once the list is a day old, from memory or from the store;
+                        `keptProblemList()`: that list while it is younger than a day, from memory or the store; else, since a download
+                        of it failed and until one ends well, the list saved, of any age — the list a search is served by in LeetCode's
+                        place (P2-451, a human's decision of 2026-12-04); else `undefined` — LeetCode asked for nothing, no
+                        download started (P2-122);
+                        `keepsProblemList()`: whether a list younger than a day is kept — what `keptProblemList()` hands out while one
+                        is, asked without copying it —;
+                        a search answers at once while it is true, and while it is false — nothing kept, a download on its way or not,
+                        the list saved after a failed download too (P2-451) —, the search downloads the list first — save within the
+                        minute after a failure while a list is saved (P2-450) —, and the list says it waits (P2-49): false while a refresh
+                        is on its way when nothing is kept and true when a list is; false again once the list is a day old, from memory or
+                        from the store;
                         `fetchHints(slug)` asks for a problem's `hints` alone, in a request of their own that keeps nothing (P1-10e) — as
                         captured 2026-11-30, a hint is HTML and is handed over as text (`htmlToText`, its examples kept); `[]` is no hints
                         and `null` a Premium-only problem's, reported `paid-only` (P2-73);

@@ -499,8 +499,9 @@ export class LeetCodeCrawler {
   /**
    * When the last download of the problem list failed, in milliseconds since the epoch (BACKLOG P2-450) — a failure of LeetCode's, never a
    * download cancelled. For `LIST_RETRY_PAUSE_MS` from then a search that has a list saved is answered from it at once, and no download
-   * starts (`currentProblemList`). In memory alone, as long as the crawler lives; a download that ends well leaves it, no search reading
-   * it again before the list it kept is a day old.
+   * starts (`currentProblemList`); and from then until a download ends well the list saved is what `keptProblemList()` hands out where no
+   * young one is kept (`listStandingIn`, BACKLOG P2-451). In memory alone, as long as the crawler lives; a download that ends well clears
+   * it, so that it says whether a download has failed since the last that ended well — a download cancelled after a failure leaves it set.
    */
   private listFailedAt?: number;
   private readonly listStore?: ProblemListStore;
@@ -552,7 +553,8 @@ export class LeetCodeCrawler {
   /**
    * Clear all caches. The problem list is forgotten in memory alone (BACKLOG P0-10c): the store keeps it, and the
    * next call takes it from there while it is younger than a day — or, older, when LeetCode cannot be asked for a new one
-   * (BACKLOG P2-48). A list fetched again on purpose is `refreshProblemList()`.
+   * (BACKLOG P2-48) — and, after a failed download, as the favourites' list (BACKLOG P2-451), the time of that failure not being
+   * forgotten here. A list fetched again on purpose is `refreshProblemList()`.
    */
   public clearCache(): void {
     this.problemCache.clear();
@@ -858,7 +860,8 @@ export class LeetCodeCrawler {
    * another call still waits for it; a call made after it starts a download of its own.
    *
    * Run on purpose, it asks LeetCode whenever it is run: the pause after a failed download (BACKLOG P2-450) holds back searches
-   * alone, and this command is the user's way to make the extension try. Its failure starts that pause for the searches after it.
+   * alone, and this command is the user's way to make the extension try. Its failure starts that pause for the searches after it,
+   * and with a list saved makes that the favourites' until a download ends well (BACKLOG P2-451), before any search ran.
    * @throws LeetCodeError For every failure, those of `fetchProblemList` when it fetches: a failed request (network,
    *   timeout, rate-limited, blocked, graphql), an answer without the list, with an empty one or in another shape,
    *   and one that lists fewer problems than it counts (blocked); `cancelled` once `cancellation` is
@@ -869,25 +872,31 @@ export class LeetCodeCrawler {
 
   /**
    * The problem list the crawler keeps when LeetCode answered it less than a day ago — from memory, or from the store when
-   * its list was fetched later (`keptListToServe`, BACKLOG P2-57) —, and `undefined` when it keeps none: none was fetched, or
-   * the last is older than a day. LeetCode is asked for nothing, and no download starts or is waited for: the list of
-   * "LeetCode: Fetch Problem" shows its favourites with the titles and the difficulties this list holds for them before
-   * anything is typed (BACKLOG P2-122), where a download would not be waited for. A download on its way changes none of that:
-   * the list kept so far is answered while one is on its way — through a refresh too —, and `undefined` while one is, when
-   * nothing is kept. Each call answers with a list of its own: changing it changes nothing the crawler keeps.
+   * its list was fetched later (`keptListToServe`, BACKLOG P2-57) —; and, with none that young, the list saved since a download
+   * of it failed, until one ends well (`listStandingIn`, BACKLOG P2-451): what a search is served in LeetCode's place then
+   * (BACKLOG P2-48), however old. `undefined` when it keeps neither: none was saved, or the last is older than a day and no
+   * download has failed since the last that ended well. LeetCode is asked for nothing, and no download starts or is waited for:
+   * the list of "LeetCode: Fetch Problem" shows its favourites with the titles and the difficulties this list holds for them
+   * before anything is typed (BACKLOG P2-122), where a download would not be waited for — by the list kept from before too,
+   * offline. A download on its way changes none of that: the list kept so far is answered while one is on its way — through a
+   * refresh too —, and `undefined` while one is, when nothing is kept. `keepsProblemList()` is another word: false for the list
+   * saved, which says that a search waits for LeetCode (BACKLOG P2-49). Each call answers with a list of its own: changing it
+   * changes nothing the crawler keeps.
    */
   keptProblemList(): ListedProblem[] | undefined {
-    return this.keptListToServe()?.problems.map(problem => ({ ...problem }));
+    return (this.keptListToServe() ?? this.listStandingIn())?.problems.map(problem => ({ ...problem }));
   }
 
   /**
-   * Whether the crawler keeps LeetCode's problem list — what `keptProblemList()` hands out, asked without copying it. A search
-   * answers from a kept list at once; with none kept, `searchProblems` downloads the list first, as the first search of a day
-   * does — unless a failed download's pause is on and a list is saved (BACKLOG P2-450): this reads false then, and the search
-   * answers from that list at once all the same. So the list of "LeetCode: Fetch Problem" asks this as a search is asked, and
-   * says that it waits for the download while this is false (BACKLOG P2-49). False while nothing is kept, a download on its
-   * way or not; true while a list fetched less than a day ago is kept, from memory or from the store (`keptListToServe`), a
-   * refresh on its way or not. LeetCode is asked for nothing, and no download starts.
+   * Whether the crawler keeps a problem list LeetCode answered less than a day ago: the list `keptProblemList()` hands out
+   * while one is, asked here without copying it. A search answers from a kept list at once; with none kept, `searchProblems` downloads
+   * the list first, as the first search of a day does — unless a failed download's pause is on and a list is saved (BACKLOG
+   * P2-450): this reads false then, and the search answers from that list at once all the same. So the list of "LeetCode:
+   * Fetch Problem" asks this as a search is asked, and says that it waits for the download while this is false (BACKLOG
+   * P2-49). False while nothing is kept, a download on its way or not; true while a list fetched less than a day ago is kept,
+   * from memory or from the store (`keptListToServe`), a refresh on its way or not. False for the list saved that
+   * `keptProblemList()` hands out after a failed download, within the pause and past it (BACKLOG P2-451): that list serves the
+   * favourites, and a search waits for LeetCode again past the pause. LeetCode is asked for nothing, and no download starts.
    */
   keepsProblemList(): boolean {
     return this.keptListToServe() !== undefined;
@@ -1052,10 +1061,24 @@ export class LeetCodeCrawler {
    * than a day is saved, and one dated in the future, which a clock put back: it is the list LeetCode answered last.
    * `undefined` when neither holds one of the list's shape. It is served by `currentProblemList` once the fetch of a list
    * failed, and for `LIST_RETRY_PAUSE_MS` after that with no fetch tried (BACKLOG P2-450), and dated as it was: the call after
-   * the pause fetches again.
+   * the pause fetches again. It is handed out by `keptProblemList()` from a failure on, for as long as one stands in
+   * (`listStandingIn`, BACKLOG P2-451).
    */
   private savedList(): StoredProblemList | undefined {
     return this.listTakenFrom(() => true);
+  }
+
+  /**
+   * The list a failed download of the problem list serves in LeetCode's place, for `keptProblemList()` (BACKLOG P2-451, a human's
+   * decision of 2026-12-04): the list saved (`savedList`), of any age, from a failure of LeetCode's on — a search's download or a
+   * refresh run on purpose, whichever failed last —, until a download ends well (`listFailedAt`). `undefined` while no download of LeetCode's
+   * has failed since the last that ended well — none was made, or none but a cancelled one since —, and with no list saved: nothing stands
+   * in then; a download cancelled after a failure is no answer of LeetCode's, and the list stands in as before. While a list LeetCode
+   * answered less than a day ago is kept — another window's refresh, stored meanwhile (BACKLOG P2-57) —, that is the list handed out, the
+   * young one read first (`keptProblemList`), and the favourites are shown by it.
+   */
+  private listStandingIn(): StoredProblemList | undefined {
+    return this.listFailedAt === undefined ? undefined : this.savedList();
   }
 
   /**
@@ -1094,6 +1117,8 @@ export class LeetCodeCrawler {
       throw stop.reason;
     }
     const fetched: StoredProblemList = { fetchedAt: Date.now(), problems };
+    // LeetCode answered: from here no list stands in for its, whichever failed before (BACKLOG P2-451)
+    this.listFailedAt = undefined;
     // Kept in memory first: a store that cannot keep the list is no failure of the fetch
     this.keptList = fetched;
     if (this.listStore !== undefined) {

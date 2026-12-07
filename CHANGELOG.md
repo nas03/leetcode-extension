@@ -41,6 +41,12 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   as a browser reads it, and `</li/>`, `</ul/>` and `</ol/>` their closing tags; written with a space or with attributes before its slash a
   tag was taken already. `<p/>` written tight is still no paragraph, as before. LeetCode has not been seen to send a tag this way
   (BACKLOG P2-412).
+- **Offline, the favourites were listed as they were starred, without their difficulty and without "(Premium)"**: once the kept problem
+  list is a day old and LeetCode does not deliver a new one, a search is answered from the list kept from before — but the favourites
+  listed before you type stayed as they were when you starred them, for as long as LeetCode stayed out of reach, although the list that
+  holds them had just answered a search. From the first search or refresh that LeetCode fails to answer, in that window and until
+  LeetCode answers again, the favourites are shown by the list kept from before too: each with the title and the difficulty that list
+  holds, and "(Premium)" where it says so (BACKLOG P2-451).
 - **`LeetCode: New Problem File` no longer opens a second copy of a problem file that is open with unsaved edits when its folder is spelled
   another way**: a file that held the problem already and was open in VS Code with unsaved edits was opened a second time — clean, in front
   of the one with the edits — when the command's path spelled its folder through a symbolic link to it or in another letter case on a disk

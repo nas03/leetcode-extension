@@ -1195,3 +1195,101 @@ describe("the two problems of this file are LeetCode's own (BACKLOG P2-380)", ()
         }
     });
 });
+
+// BACKLOG P2-451, a human's decision of 2026-12-04. Since BACKLOG P2-48 a search typed once the kept list is a day old is answered from the list
+// saved once LeetCode has failed to refresh it, and the favourites went on shown as they were kept — the title and the difficulty of the day
+// they were starred, nothing of Premium — until a young list was kept again: offline for a morning, all morning. The crawler now hands out the
+// list a failed download serves in LeetCode's place (`keptProblemList`, src/test/unit/leetcodeCrawler.network.test.ts), and the list shows the
+// favourites by it: with what the list kept from before says of them now, as the rows of a search do (BACKLOG P2-122, P2-55). The real crawler
+// over a page of the spec's own; what only VS Code's own list can show is the suite's (src/test/suite/pickProblem.test.ts)
+describe('the favourites before anything is typed, once LeetCode cannot refresh the list kept from before (BACKLOG P2-451)', () => {
+    // A day: a fetched list is kept for one (`PROBLEM_LIST_TTL` of the crawler). A minute: the pause after a failed download of the list
+    // (`LIST_RETRY_PAUSE_MS`), past which a search asks LeetCode again (BACKLOG P2-450)
+    const DAY = 24 * 60 * 60 * 1000;
+    const MINUTE = 60 * 1000;
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it('are shown by the list saved from the failure on — its title, its difficulty and whether it is Premium-only — where before they were as they were kept', async () => {
+        // LeetCode's answer to the problem-list query: two problems as the captured page of the problems 101 to 200 lists them. That it does
+        // is stated first — its difficulty and its flag are held to the page —; the titles are written as LeetCode writes them
+        const page = { data: { problemsetQuestionList: { total: 2, questions: [
+            { frontendQuestionId: '167', title: 'Two Sum II - Input Array Is Sorted', titleSlug: 'two-sum-ii-input-array-is-sorted', difficulty: 'Medium', paidOnly: false },
+            { frontendQuestionId: '170', title: 'Two Sum III - Data structure design', titleSlug: 'two-sum-iii-data-structure-design', difficulty: 'Easy', paidOnly: true },
+        ] } } };
+        for (const question of page.data.problemsetQuestionList.questions) {
+            expect(question.difficulty, question.frontendQuestionId).toBe(capturedDifficulties.get(question.frontendQuestionId));
+            expect(question.paidOnly, question.frontendQuestionId).toBe(capturedPaidOnly.get(question.frontendQuestionId));
+        }
+        let offline = false;
+        let release: () => void = () => undefined;
+        const gate = new Promise<void>((resolveGate) => { release = resolveGate; });
+        const transport = vi.fn<Transport>(async () => {
+            if (offline) {
+                // The first try of the download waits for the spec; it fails, as the two after it do at once
+                await gate;
+                throw new Error('Network Error');
+            }
+            return page;
+        });
+        const crawler = new LeetCodeCrawler({ transport, wait: noWait });
+        await crawler.fetchProblemList();
+        // Starred on a day LeetCode wrote the first title in lower case and called it Hard: four fields, nothing of Premium. So a favourite
+        // shown as kept differs from the list's row in all three — the title, the difficulty and the Premium mark
+        const list = ownList();
+        const run = opened(list, crawler, storeOf([
+            { questionId: '167', title: 'Two Sum II - Input array is sorted', titleSlug: 'two-sum-ii-input-array-is-sorted', difficulty: 'Hard' },
+            { questionId: '170', title: 'Two Sum III - Data structure design', titleSlug: 'two-sum-iii-data-structure-design', difficulty: 'Easy' },
+        ]));
+        const shown = (): (string | undefined)[] => list.items.map((row) => `${row.label} | ${row.description}`);
+        /** A favourite's row as the list shows it before anything is typed: the description as `premium` makes it. */
+        const rowOf = (id: string, title: string, difficulty: string, premium: boolean): string =>
+            `${id.padStart(4, '0')}. ${title} | Difficulty: ${difficulty}${premium ? ' (Premium)' : ''}`;
+        const byTheList = [
+            rowOf('167', 'Two Sum II - Input Array Is Sorted', 'Medium', false),
+            rowOf('170', 'Two Sum III - Data structure design', 'Easy', true),
+        ];
+        const asKept = [
+            rowOf('167', 'Two Sum II - Input array is sorted', 'Hard', false),
+            rowOf('170', 'Two Sum III - Data structure design', 'Easy', false),
+        ];
+        // While the list is young, LeetCode's own words for both
+        expect(shown()).toEqual(byTheList);
+
+        // A day passes, and LeetCode cannot be reached from then on. With nothing failed yet, the favourites are as they were kept
+        vi.setSystemTime(Date.now() + DAY);
+        offline = true;
+        list.type('');
+        expect(shown()).toEqual(asKept);
+
+        // A search waits for the download, which fails, and is answered from the list saved: the list of the command goes on saying
+        // that a search waits for LeetCode (BACKLOG P2-49)
+        await typed(list, 'two');
+        expect(labels(list)).toEqual(['0167. Two Sum II - Input array is sorted', '0170. Two Sum III - Data structure design', downloadingRow.label]);
+        release();
+        await settled();
+        await settled();
+        expect(labels(list)).toEqual(['0167. Two Sum II - Input Array Is Sorted', '0170. Two Sum III - Data structure design']);
+        expect(crawler.keepsProblemList()).toBe(false);
+
+        // The text cleared: the favourites by the list saved, no longer as they were kept
+        list.type('');
+        expect(shown()).toEqual(byTheList);
+
+        // A minute on, past the pause after the failure (BACKLOG P2-450): still that list — and the asking is no request
+        vi.setSystemTime(Date.now() + MINUTE);
+        list.type('');
+        expect(shown()).toEqual(byTheList);
+        // The download of the day before, and the refresh's three tries of its first page (BACKLOG P1-7)
+        expect(transport).toHaveBeenCalledTimes(4);
+
+        list.escape();
+        await run;
+    });
+});

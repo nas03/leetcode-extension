@@ -3998,6 +3998,34 @@ the heading said `S`.
 
 <!-- New items found by lane core; the integrator moves them into P0/P1/P2. -->
 
+### [x] P2-463 · P2-451's favourites are shown by the list saved until a download ends well: four readings of its decision that nobody ratified `S`
+**Why:** The review of P2-451, by reading; not run. The decision — "`keptProblemList()` also hands out the list a failed refresh served, so
+favourites show their difficulty and `(Premium)` offline; `keepsProblemList()` is unchanged" — did not say four things, and the loop read it so:
+(1) from the failure on until a download ends well — not within P2-450's minute alone: past the minute too the favourites are shown by the list
+saved, while a search waits for LeetCode again and the list says so; the other road is the pause's span alone, the favourites as kept between a
+failure's minute and the next; (2) a refresh run on purpose counts before any search was answered from the saved list; (3) a failure the clock
+reads before — put back since — is a failure still, where the pause holds nothing back for it (P2-461's third reading); (4) a download that ends
+well clears the time of the failure (`listFailedAt`), which P2-450's comment left in the crawler's memory for good. Each is pinned by a spec of
+`src/test/unit/leetcodeCrawler.network.test.ts`, (1) by the command's seam too (`src/test/unit/pickProblem.test.ts`) and by README's bullet.
+**Done when:** a human ratifies each reading or decides another way for it; one changed is built with its rows turned, and README's Favourites
+bullet with it; `npm run check` and `npm run test:ext` exit 0 after either.
+**Notes:** needs human, the decisions alone. The lane core's files, the crawler's. (1) is the material one. That the memory of the failure is the
+crawler's own is P2-461's fourth reading, not counted again. Two corollaries of that memory, built as they fall and each pinned by a spec of the
+crawler's: a young list another window stored meanwhile does not clear the note — the day after that list it stands in, as any saved one —;
+`clearCache()` leaves the note.
+
+### [ ] P2-466 · A cancel landing while the store is written, after the last page: the list is kept, and the call gets `cancelled` `S`
+**Why:** The review of P2-451, by reading; not run. `fetchAndKeepProblemList` (`src/leetcodeCrawler.ts`) reads `stop.reason` once, after the last
+page, then keeps the list and writes the store. A cancel landing in that write — the last waiter of the download gone — keeps the list in memory
+and in the store all the same, and clears the note of a failure too since P2-451, while the call rejects `cancelled`; `refreshProblemList`'s JSDoc
+says that nothing of a cancelled download is kept. The corner is P2-98's.
+**Done when:** a spec of the crawler's sends the cancel during the store's write and states what is kept — as today, with the JSDoc saying so, or
+nothing, the note of a failure left as it was —; `npm run check` exits 0.
+**Notes:** The lane core's file, the crawler's. For a session of the loop to decide, small as it is; to ratify.
+**Decision (human, 2026-12-07 — the user asked the integrator to decide for them, under the feature freeze for release 1.1):** the four readings
+are ratified as built: no new behaviour before 1.1.
+**Done:** this commit — ratified by the decision above; each reading is pinned already, so nothing is built (2026-12-07).
+
 ### [x] P2-461 · P2-450's pause is built on four readings of its decision that nobody has ratified `S`
 **Why:** The review of P2-450, by reading; not run. The decision — "no download starts within a minute of the last failed refresh, and in that
 minute the saved list answers at once" — did not say four things, and the loop read it so: (1) `refreshProblemList()` is never held back — the
@@ -4131,7 +4159,7 @@ the comment of `src/pickProblem.ts` on the row that says a search waits. Its fol
 by the table, where the heading said `S`: the specs 281, the crawler 101, over half of them JSDoc, the record 57, the rest documents; one change,
 reviewed whole.
 
-### [ ] P2-451 · The favourites are listed as kept, without the list's difficulty and Premium mark, once the list is a day old `S`
+### [x] P2-451 · The favourites are listed as kept, without the list's difficulty and Premium mark, once the list is a day old `S`
 **Why:** Found while building P2-48, by reading; not run. Since P2-48 a search is answered from the list saved the day before once LeetCode
 has failed to answer, but `keptProblemList()` (`src/leetcodeCrawler.ts`) answers `undefined` for a list older than a day, as it did before
 P2-48 (P2-122), and the list of "LeetCode: Fetch Problem" shows the favourites before anything is typed as that method lists them
@@ -4144,6 +4172,56 @@ the list still says the next search waits (P2-49) — or stays as it is; if it d
 **Decision (human, 2026-12-04 — the user asked the integrator to decide for them):** `keptProblemList()` also hands out the list a failed refresh
 served, so favourites show their difficulty and `(Premium)` offline; `keepsProblemList()` is unchanged, so P2-49's waiting row still shows; a spec
 states it and README's favourites bullet says so.
+**Done:** this commit — `keptProblemList()` (`src/leetcodeCrawler.ts`) hands out, where no list younger than a day is kept, the list saved since
+a download failed — `listStandingIn()`: `savedList()`, of any age, while `listFailedAt` is set —, until a download ends well, which clears the
+time of the failure (`fetchAndKeepProblemList`). `keepsProblemList()` is untouched. So the favourites of "LeetCode: Fetch Problem" are shown
+before anything is typed with the title, the difficulty and the Premium mark the list kept from before holds for them, from the first
+download LeetCode fails on — a search's, or "LeetCode: Refresh Problem List"'s. The spec of P2-48 that pinned `undefined` after a search was
+answered from the saved list is turned (`src/test/unit/leetcodeCrawler.network.test.ts`), five specs of P2-450's and P2-48's state the list at
+their failures, and a describe of its own holds it: a list a day old and one forty days old — within the minute of the failure and past it, while
+a search waits for a download and after that one fails —, whole and a list of its own; in the crawler that met the failure alone; in memory with
+no store until `clearCache()`; with no list saved; after LeetCode answers again — a store that cannot keep its list apart —, and a day after
+that with no failure since; with the clock put back. Through the command's seam (`src/test/unit/pickProblem.test.ts`): the day after, offline,
+the favourites as kept until a search is answered from the list saved, then by that list once the text is cleared, a minute on too — a
+favourite as kept differs in all three: its title, its difficulty and the Premium mark. README's Favourites bullet says so, CLAUDE.md's row for
+the crawler — one clause of it stale since P2-450 made true —, and `favouritesAsListed`'s doc. [executed 2026-12-05, vitest 5.1.2, by the session
+that built it — cut off before its commit] Red before the change: 14 — the turned spec, five more `it`s of P2-450's and P2-48's, the command's,
+and the describe's save its row of no list saved. Mutants, each red and the file restored from the index: the saved list not handed out (14,
+those fourteen again); the clear at a download that ends well out (1); handed out with no failure behind it (8, the old rows of a list a day old
+among them); the list in memory alone for it (1); a cancelled download noted (1); `keepsProblemList()` made true for it (9); the clear after the
+store's write, inside its `try` (1, the row of the store that cannot keep the list — the reviewer's gap); a `favouritesAsListed` that leaves the
+difficulty as kept (5, the seam's among them since its control keeps a difficulty of another day — the reviewer's). Not red, an equal mutant: the
+two readers the other way round — `savedList()` is the young list whenever one is kept and a failure stands, save by a clock's games. That
+session's gate: `npm run check` 4238 tests in 63 files — 4230 on the clean tree —; `npm run test:ext` on 1.149.0 369 passing, 8 pending, then
+1 passing, exit 0, as on the clean tree.
+**The commit's session** — `/iterate` on 2026-12-06 with the tree that session left dirty, none of its runs taken on its word. The tree as found
+green: `npm run check` 4238 tests in 63 files; `npm run test:ext` on 1.149.0 374 passing, 3 pending, then 1 passing, `Exit code: 0` twice — the
+pending count moves with the window's focus, the 377 one. The eight mutants run again, each red alone and by the same count. The follow-up on a
+cancel in the store's write is P2-466: P2-464 was taken on `autonomy` meanwhile, the features lane's. [executed 2026-12-06, vitest 5.1.2]
+**Review** (loop-reviewer, foreground: 10.9 min): APPROVE, no must-fix; its five should-fix are taken. `listStandingIn`'s JSDoc read `undefined`
+after "the last was cancelled", false of a cancel after a failure — no answer of LeetCode's, which leaves the list standing in —; a row of the
+describe states it since (1 red under a cancel that clears the time). `listFailedAt`'s JSDoc erred in the same corner; `keepsProblemList`'s
+"as `keptProblemList()` hands it out" read as without copying; `refreshProblemList`'s was silent on what its failure makes the favourites' — said
+since, `fetchProblemList`'s left silent; CLAUDE.md's clause on the false cases of `keepsProblemList()` was wrong in another corner — the pause
+holds a search back only with a list saved — and says so since. Its two follow-ups are built here, none filed: the two readers the other way
+round, an equal mutant above, are red by a row of the describe since — a young list in memory, one the store dates later, a failure standing
+(1) —; the day after a list another window stored meanwhile, the note standing and that list the favourites' still, an assertion of the spec
+that gives way to it; `clearCache()`'s JSDoc, and an assertion that a store hands the list back after it, the time of the failure staying (2).
+Gate after the last edit: `npm run check` 4240 tests in 63 files; `npm run test:ext` on 1.149.0 369 passing, 8 pending, then 1 passing, `Exit
+code: 0` twice; `npx vsce ls` the six. Not run: the floor (1.74.0), Linux, Windows.
+**Readings of the decision, built and pinned — a human's to ratify (P2-463):** the list is handed out from the failure on until a download ends
+well, not within P2-450's minute alone — past the minute too, while a search waits for LeetCode again and the list says so —; a refresh run on
+purpose counts before any search was answered from the saved list; a failure the clock reads before is a failure still; a download that ends well
+clears the time of the failure, which P2-450's comment left in the crawler's memory for good. That the memory is the crawler's own is P2-461's
+fourth reading, not counted again.
+**Review (loop-reviewer, the session that built it): APPROVE, no must-fix; its should-fix are taken.** The reader's doc said `undefined` while
+"the last download ended well or none was made", false of a cancelled download; the seam's control differed from the list's row in the title and
+the Premium mark alone; a `favouritesAsListed` that left the difficulty as kept stayed green — its favourite keeps a difficulty of another day
+since; the doc of that function; a comment claiming a pin that no mutant fails; the size, `L` by the table. Its follow-ups: P2-463, two
+corollaries added to it; P2-466, a cancel landing in the store's write; CLAUDE.md's clause stale since P2-450, in the row the item edits — made
+true by the commit's session, its first wording wrong in another corner. Left as true by that review: the JSDoc of `fetchProblemList` and
+`refreshProblemList`, silent on the standing-in. Size: 516 raw lines in 9 files for an `S`: the specs 341, the crawler 63 — over half of it JSDoc —,
+the record 52, P2-463 and P2-466 25, the rest documents; `L` by the table; one change, reviewed twice, whole.
 
 ### [ ] P2-452 · The list does not say that a search was answered from the list saved, the day after while LeetCode cannot be reached `S`
 **Why:** Found in the review of P2-48, by reading; not run. Since P2-48 a search typed once the kept list is a day old is answered from the list

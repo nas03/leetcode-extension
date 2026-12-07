@@ -343,7 +343,8 @@ export async function pickProblem(crawler: PickCrawler, deps: PickListDeps = {})
     quickPick.keepScrollPosition = false;
   };
   // Before anything is typed, and once the text is cleared: the favourites, in the order they were starred — each with the title and
-  // the difficulty the kept problem list holds for its slug (BACKLOG P2-122), as it was kept where the list does not hold it. LeetCode
+  // the difficulty the kept problem list holds for its slug (BACKLOG P2-122) — by the list saved too, from a failed download of the
+  // list on (BACKLOG P2-451) —, as it was kept where the list does not hold it. LeetCode
   // is asked for nothing: what the crawler keeps is read, and nothing at all when there is no favourite
   const showFavourites = (): void => {
     const starred = favourites() ?? [];
