@@ -808,6 +808,51 @@ suite('Show Hints (BACKLOG P1-10g)', () => {
     assert.deepStrictEqual(asked, []);
   });
 
+  // BACKLOG P2-389, found by P2-381. A `URL:` line that holds no address — `URL: see the contest page`, written by hand; one left empty —
+  // read as no `URL:` line, and the command fell back on the problem the crawler remembers, as a line whose address names no problem did
+  // before P2-381: another problem's hints, under a list titled with its slug. Since P2-389 the line is reported as P2-381 reports that
+  // one, by the same message, which gives what the line holds; the two link commands read it as before, as no address (`problemUrl`: the
+  // premise of each row). Each syntax named here, as P2-381's rows are; Pascal's Triangle's file with its line replaced, Two Sum remembered
+  const lineMessageTail = 'Show Hints asks LeetCode for the hints of the problem that line names, and for no other: the problem fetched last is not used in its place. Fetch the problem into the file again, or correct the line.';
+  for (const [language, slug, held, message] of [
+    ['python', 'python3', 'see the contest page', `No LeetCode problem is named by the URL line of the active file: see the contest page. ${lineMessageTail}`],
+    ['java', 'java', 'see the contest page', `No LeetCode problem is named by the URL line of the active file: see the contest page. ${lineMessageTail}`],
+    // A line left empty gives nothing after the message's colon
+    ['python', 'python3', '', `No LeetCode problem is named by the URL line of the active file. ${lineMessageTail}`],
+  ] as const) {
+    test(`with a URL line that holds no address — "${held}" in ${language} — it says so: LeetCode is asked for nothing, the problem the crawler remembers is not used, no list opens and no hint is revealed`, async () => {
+      const text = formatProblemContent({ ...pascalsTriangle, language: slug }).replace(`URL: ${pascalsTriangle.url}`, `URL: ${held}`);
+      assert.strictEqual(problemUrl(text), undefined, 'the premise: the two link commands read no address from the line, as from no line');
+      await showDocumentIn(language, text);
+      assert.strictEqual(vscode.window.activeTextEditor?.document.getText(), text, 'the premise: the file is the active one, as it was written');
+      const shown: Shown = { information: [], errors: [] };
+      const asked: Asked[] = [];
+      const { deps, lists } = onVSCode(shown, { on: false });
+      const crawler = await crawlerRememberingTwoSum(hints, asked, { on: false });
+
+      await endedWithNoList(track(showHints(crawler, deps)), shown, asked, lists);
+      assert.deepStrictEqual(shown, { information: [], errors: [message] });
+      assert.deepStrictEqual(lists, []);
+      assert.deepStrictEqual(asked, []);
+    });
+  }
+
+  // BACKLOG P2-389, as P2-381's above: with no problem remembered the line is what is wrong all the same, and the message is the line's
+  test('with a URL line that holds no address and no problem remembered, it says so by the same message: LeetCode is asked for nothing and no list opens', async () => {
+    await showDocument(pascalsTriangleFile.replace(`URL: ${pascalsTriangle.url}`, 'URL: see the contest page'));
+    const shown: Shown = { information: [], errors: [] };
+    const asked: Asked[] = [];
+    const { deps, lists } = onVSCode(shown, { on: false });
+
+    await endedWithNoList(track(showHints(crawlerOnNothing(asked), deps)), shown, asked, lists);
+    assert.deepStrictEqual(shown, {
+      information: [],
+      errors: [`No LeetCode problem is named by the URL line of the active file: see the contest page. ${lineMessageTail}`],
+    });
+    assert.deepStrictEqual(lists, []);
+    assert.deepStrictEqual(asked, []);
+  });
+
   test('reads the editor it is given in place of the active one', async () => {
     // The active file names no problem and the crawler remembers Two Sum: Pascal's Triangle can come from the editor given alone
     await showDocument('x = 1\n');

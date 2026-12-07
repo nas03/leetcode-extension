@@ -356,8 +356,8 @@ const NAMED_BY_HAND: Record<string, string> = {
   'terminalBufferMessage': "The terminal's accessible buffer cannot hold the problem",
   'unsupportedLanguageMessage(choice.unsupported)': '"leetcode.language" is set to',
   'folderInTheWayMessage(file)': "A folder is where the problem's file should go",
-  // `src/showHints.ts`: the address of the file's URL line is put into its message by a call
-  'address === undefined ? noProblemMessage : noProblemInLineMessage(address)': 'No LeetCode problem is named by the URL line of the active file',
+  // `src/showHints.ts`: what the file's URL line holds — its address, or a text that is none (BACKLOG P2-389) — is put into its message by a call
+  'line === undefined ? noProblemMessage : noProblemInLineMessage(line.text)': 'No LeetCode problem is named by the URL line of the active file',
   // `selected.cause` (`src/pickProblem.ts`): the cause of a failed search, shown whole on Enter — a message of LeetCode's, under the label of its row
   'selected.cause': 'Search error — press Enter to show the whole cause',
   // `src/problemFileDisk.ts`: the message of a failed folder creation, thrown on and shown by the seam behind `Error: `
@@ -2365,6 +2365,54 @@ describe('README.md', () => {
     expect(row).toContain('`LeetCode: Show Hints`');
     expect(row).toContain('The problem fetched last is not asked for in its place');
     expect(row).toContain('Nothing was asked of LeetCode');
+  });
+
+  // BACKLOG P2-389, found by P2-381. A `URL:` line that holds no address at all — `URL: see the contest page`, written by hand; one left
+  // empty — read as no `URL:` line, and the command fell back on the problem fetched last, as a line whose address names no problem did
+  // before P2-381. Since P2-389 the line is reported by P2-381's message, which gives what the line holds; the two link commands read the
+  // line as before, as no address (`problemUrl`). The section "Show Hints" and the row of Troubleshooting say so; the command itself is
+  // held to the file here, by what it asks LeetCode for
+  it('says in "Show Hints" that a URL line holding no address is reported too, and the command reports it without asking LeetCode (BACKLOG P2-389)', async () => {
+    const crawler = new LeetCodeCrawler({ transport: async () => ({ data: { question: twoSumQuestion } }) });
+    const python = formatProblemContent(await crawler.fetchProblem(1, 'Two Sum', 'two-sum'));
+    expect(problemUrl(python), 'the premise: the file names its problem in its URL line').toBe('https://leetcode.com/problems/two-sum/');
+    // The crawler remembers another problem than the file's, Pascal's Triangle: had the command fallen back on it, it would be asked for
+    const remembered = { ...await crawler.fetchProblem(1, 'Two Sum', 'two-sum'), url: 'https://leetcode.com/problems/pascals-triangle/' };
+    const tail = 'Show Hints asks LeetCode for the hints of the problem that line names, and for no other: the problem fetched last is not used in its place. Fetch the problem into the file again, or correct the line.';
+    for (const [held, expected] of [
+      ['see the contest page', `No LeetCode problem is named by the URL line of the active file: see the contest page. ${tail}`],
+      ['https://leetcode.com/two sum/', `No LeetCode problem is named by the URL line of the active file: https://leetcode.com/two sum/. ${tail}`],
+      // A line left empty names none all the same: the message gives nothing after its colon
+      ['', `No LeetCode problem is named by the URL line of the active file. ${tail}`],
+    ] as const) {
+      const file = python.replace('URL: https://leetcode.com/problems/two-sum/', `URL: ${held}`);
+      expect(file.split('\n').filter((line) => line.startsWith('URL: ')), 'the premise: the file holds one URL line').toEqual([`URL: ${held}`]);
+      expect(problemUrl(file), 'the premise: the link commands read no address from the line, as from no line').toBeUndefined();
+      // With another problem remembered — had the command fallen back on it, it would be asked for — and with nothing remembered: the
+      // line is what is wrong either way, and the message is the line's
+      for (const [what, lastFetchedProblem] of [['another problem remembered', () => remembered], ['nothing remembered', () => undefined]] as const) {
+        const asked: string[] = [];
+        const shown: string[] = [];
+        await showHints({ lastFetchedProblem, fetchHints: async (askedFor) => { asked.push(askedFor); return []; } }, {
+          activeEditor: () => ({ document: { getText: () => file } }),
+          withProgress: (task) => task(),
+          showErrorMessage: (message) => { shown.push(message); },
+          showInformationMessage: (message) => { shown.push(message); },
+        });
+        expect(asked, `"${held}", ${what}: the problem asked for`).toEqual([]);
+        expect(shown, `"${held}", ${what}: what was shown`).toEqual([expected]);
+      }
+    }
+
+    // Read as one line, wherever the paragraph is wrapped
+    const section = readme.slice(readme.indexOf('### Show Hints'), readme.indexOf('### Run Examples')).replace(/\n/g, ' ');
+    expect(section).toContain('A `URL:` line that holds no address');
+    expect(section).toContain('the problem fetched last is not used in its place');
+    // What the two link commands make of such a line is said beside it
+    expect(section).toContain('To the two link commands such a line is as no `URL:` line');
+    const row = table('| The message contains').find((line) => line.includes('`No LeetCode problem is named by the URL line of the active file`'));
+    expect(row, 'the Troubleshooting row of the message; the rest of it is the spec of P2-381\'s, above').toBeDefined();
+    expect(row).toContain('or one that holds no address');
   });
 
   // BACKLOG P2-308, from the review of P2-67. Since P1-1b a problem is written in the comments of its language — a Python docstring, a block

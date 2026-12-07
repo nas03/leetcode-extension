@@ -951,3 +951,9 @@ written before that day — is this list.
   editor VS Code no longer lists, which no run showed; a unit row pins it as a KNOWN QUIRK (`src/test/unit/fetchAndInsert.test.ts`), and since
   BACKLOG P2-469 (a human's decision) the seam shows the notebook again first — `vscode.open` of its URI in its tab's group (`notebookShownAgain`),
   its tab the active one afterwards in the suite's spec. Not read: Linux, Windows, a notebook in another group or closed meanwhile.
+- A line a spec of the suite prints with `console.log` stands in the run's log directly above that spec's title line [executed 2026-12-07,
+  macOS arm64, VS Code 1.149.0 and 1.74.0; BACKLOG INFRA-202; the line `[P2-111] …` of `src/test/suite/runExamples.test.ts`, printed after
+  the spec's probe of the interpreter and before its first run]: mocha's reporter prints a title when the test ends, so what the test prints
+  comes first — between the title line of the spec before and its own; the same place in `npm run test:ext` and in the floor's run. A spec
+  that would print after a point where it can skip prints nothing there (this one asks for its `python3` first). Not measured: CI, Linux,
+  Windows; a line printed from a hook; whether the launcher's pipes can bring a line and the reporter's own in another order.

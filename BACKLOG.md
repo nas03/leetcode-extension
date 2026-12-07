@@ -16214,6 +16214,35 @@ the seam's. (2026-12-07)
 
 <!-- New items found by lane features; the integrator moves them into P0/P1/P2. -->
 
+### [ ] P2-478 · The spec's second conditional on the flag of the package — the lines it expects — is read by nothing `S`
+**Why:** Found by the review of INFRA-202 [2026-12-07]. The spec of P2-111 (`src/test/suite/runExamples.test.ts`) expects its outcome by
+`hasPackage ? 'passed' : 'failed'` and its lines by a second conditional on the flag; `src/test/unit/suitePackageHalf.test.ts` reads the first
+alone, in an assertion. The second made unconditional, that reading stays green and only the suite goes red — on a machine of one half, or CI.
+[read from the AST by the reviewer, its probe not run]
+**Done when:** a spec holds the lines the spec expects to the flag too — every conditional of the spec on `hasPackage` read by a method of
+`assert`, or a row of each half — and a mutant of the second conditional is red; or the reading's header names the limit with why.
+**Notes:** a spec's; the features lane's, beside INFRA-202's reading.
+
+### [ ] P2-472 · `URL:` without its space after the colon is no `URL:` line: Show Hints falls back on the problem fetched last `S`
+**Needs human:** a decision — whether `URL:` with nothing after its colon is the `URL:` line.
+**Why:** Found by P2-389. The line is known by its prefix `URL: `, its space with it (`URL_LINE`, `src/text/python.ts`; P1-10c). A line left empty is
+reported by Show Hints while its space stands, `URL: `, and is no line once the space is gone, `URL:`: the fallback on the problem fetched last,
+which P2-389 ends for the first. An editor set to trim trailing whitespace on saving turns the first into the second. [executed 2026-12-07, by the
+unit spec of `urlLine` (`src/test/unit/text/comments.test.ts`, a KNOWN QUIRK row); not in VS Code] Not measured: how often a line is emptied.
+**Done when:** a human decides: `URL:` alone is the line — to Show Hints, the two link commands and the examples commands alike —,
+`URL_LINE` takes it (`URL:` alone, so that `URL:<address>` without its space stays no line, handing the link commands no address they are not
+handed now), the KNOWN QUIRK row is flipped, a suite spec shows the message for `URL:` in a docstring, red first, and README says so; or it is
+no line, as now, and this record says so. `npm run check` and `npm run test:ext` exit 0.
+**Notes:** `src/text/python.ts` is the text lane's file: route there, or decide here. Were `URL:` the line, an address on a line under it would no
+longer be read where it is now (P2-67: the first URL line decides).
+
+### [ ] P2-473 · README's row of `No problem link found` is untrue of a file whose `URL:` line holds no address `S`
+**Why:** Found by the review of P2-389. To the two link commands a `URL:` line that holds no address is as no line (`problemUrl`), so with nothing
+remembered they show `No problem link found`, and the row's "no open file starts with the comments of a problem with its `URL:` line" is untrue of
+that file.
+**Done when:** README's row names the case — a `URL:` line that holds no address — among those that give the message, with whatever its spec
+expects; `npm run check` exits 0.
+
 ### [!] P2-448 · On a Windows whose Store alias answers `python`, Run Examples reports an exit code and names no way out `S`
 **Why:** Found by the review of INFRA-210 [remembered of Windows, not run: the user has no machine, INFRA-185]. Where the setting names no
 interpreter, `interpreterOf` starts `python` on Windows since INFRA-210, as it started `python3` before. With the Microsoft Store's execution alias
@@ -16497,7 +16526,7 @@ with, so a drift between them turns one spec red and passes nothing silently.
 **Done:** this commit — closed unbuilt, a known limit (human, 2026-12-07 — the user's words: "Close them", under the feature freeze for release
 1.1, "focus on completing the project"): what the **Why:** above describes stands as it is, recorded here; nothing was changed for it.
 
-### [ ] P2-389 · A `URL:` line that holds no address reads as no line: Show Hints still asks for the problem fetched last `S`
+### [x] P2-389 · A `URL:` line that holds no address reads as no line: Show Hints still asks for the problem fetched last `S`
 **Why:** Found by P2-381. `headerUrl` (`src/text/python.ts`) gives `undefined` where the header has no `URL:` line and where its first one
 holds anything but an address (`URL: see the contest page`, `URL: https://leetcode.com/two sum/`), and `problemUrl` hands that on; so
 `showHints` cannot tell the two apart, and such a line — written by hand, as an explore card's address is — sends the command to the
@@ -16507,6 +16536,24 @@ one case, and README says so —; Show Hints reports the first as P2-381 reports
 `src/test/suite/showHints.test.ts`, README and CHANGELOG; the two link commands change nothing.
 **Notes:** `src/text/python.ts` is the text lane's file, and P2-381 stayed in `src/showHints.ts`: route there, or decide here. Not
 measured: how often such a line is written.
+**Done:** this commit — the Done when's first road, built here though `src/text/python.ts` is the text lane's file (its Notes; P2-381 had
+stayed in `src/showHints.ts`): `urlLine(text)` tells a `URL:` line that holds no address from no `URL:` line — what stands after `URL:`,
+and that again when it is an address; none where the file has no line —, read where and as `problemUrl` reads the comments, which with
+`docstringUrl` gives what it gave, the address alone: the two link commands and the examples commands change nothing. `showHints` reports
+such a line by P2-381's message with what the line holds in place of the address — `No LeetCode problem is named by the URL line of the
+active file: see the contest page. Show Hints asks …` —, LeetCode asked for nothing, no list, 0 resolved. A line left empty (`URL: `, its
+space kept) is reported too, with nothing after the colon: this session's decision. Specs: `urlLine`'s in `src/test/unit/text/comments.test.ts`;
+the command's in `src/test/unit/readme.test.ts` and four in `src/test/suite/showHints.test.ts` (`see the contest page` in a docstring and a
+Java block comment, an empty line; Two Sum remembered, and nothing). Mutants, each red and restored: the fallback kept — 2 red in unit, the
+rows in the suite by `endedWithNoList` (`Asked of LeetCode: two-sum, Lists made: 1`); `: .` for an empty line — 1 and 1; any text an
+address — 115; no line for a no-address line — 52; `problemUrl` handing on the text — 115; the no-problem message — 2. Gate on the final
+tree: check 63 files, 4393 tests; ext on 1.149.0 388 passing, then 1 passing, `Exit code: 0` twice (385 to 386 with some pending in the
+runs before the review's edits). Not run: the floor, the probe, CI, Linux, Windows. README, CHANGELOG, CLAUDE.md (the Layout rows of the two
+modules, the data flow). Found: P2-472 — needs a human —, P2-473. 398 raw lines in 9 files for an `S`.
+**Review:** loop-reviewer, foreground (10.0 min / 158.5k tokens / 31 tool uses): CHANGES REQUIRED — the must-fix taken (a pin read as endorsing
+`URL:` without its space: a KNOWN QUIRK row now, P2-472 named); four should-fix taken (README and CHANGELOG called an empty line reported,
+false once its space is trimmed; three doc comments stale or ambiguous; this record's facts). It ran the check and the two new unit describes;
+the fixes were not read again — the gate after them covers them.
 
 ### [x] P2-381 · A `URL:` line whose address names no problem at all (an explore card's): Show Hints still asks for the problem fetched last `M`
 **Why:** Found by P2-83. `problemSlug` reads the slug after the last `problems/` of an address's path since it, so a contest page's address names
@@ -16806,6 +16853,12 @@ number here. A step red on Ubuntu with `externally-managed-environment` is the r
 C:\Users\runneradmin\AppData\Roaming\Python\Python312\site-packages\…`. In each job the suite's spec `a real python3: a solution that uses
 sortedcontainers without importing it passes when the interpreter has the package, …` passed, and the run was 371 passing. The real package's
 three facts held where it was installed.
+**Where the run's log shows the half (INFRA-202, 2026-12-07):** since INFRA-202 the suite's spec prints a line of its own, naming the half
+it took — `[P2-111] the interpreter imports the package sortedcontainers: the spec takes its half that passes`, or `[P2-111] the interpreter
+cannot import the package sortedcontainers: the spec takes its half of a missing package, which says what to install` —, directly above
+the spec's title line, between it and the title of the spec before [executed 2026-12-07, macOS arm64, VS Code 1.149.0 and 1.74.0, on a
+machine whose python3 cannot import the package: the second line in each]. So the half is read there, no longer inferred from the step's
+proof; on CI, in each job's log of the extension tests, by a human's reading of the next run on a commit holding INFRA-202.
 
 ### [x] INFRA-201 · A spec on the package that starts another interpreter — INFRA-185's `python` on Windows — leaves CI's step behind: a step by system, and each job's step read `M`
 **Why:** Found by the review of P2-200 [2026-12-03]. The step of the package (`.github/workflows/ci.yml`) is one command in the three jobs, and the
@@ -16831,13 +16884,49 @@ of `windows` — `windows, on win32: …` —; the probe of `runnerPrelude.test.
 src/test/unit/text/runnerPrelude.test.ts`, `ci` and `floor` green before it —; and every interpreter of the two files by system with the
 Windows step on `python` — green, 62 passed: a step by system is read. The interpreter is escaped in the proof's pattern (the review's). CLAUDE.md's ci.yml row says so. `npm run check` exit 0 (2026-12-06).
 
-### [ ] INFRA-202 · The suite's spec on the package prints no line of the half it took: CI's log tells it by the step's proof alone `S`
+### [x] INFRA-202 · The suite's spec on the package prints no line of the half it took: CI's log tells it by the step's proof alone `S`
 **Why:** Found by the review of P2-200 [2026-12-03]. `src/test/suite/runExamples.test.ts` has one title for both halves of its spec on
 `sortedcontainers` (P2-111), so a run's log says nowhere whether its `passed` half ran: on CI it is inferred from the line the step of the
 package prints (P2-200), on a machine with the package from nothing.
 **Done when:** the spec prints a line naming the half it took — or its title says it —, a spec holds the line to the half, and the record of P2-200
 names where the run's log shows it.
 **Notes:** the file is the features lane's; for the integrator to route.
+**Done:** this commit — the spec prints a line naming the half it took, right after it has asked the interpreter and before its first run, so
+that a red run says its half too: `lineOfTheHalf(hasPackage)` (`src/test/suite/packageHalf.ts`, a module of the suite's that is no spec file, run
+by a unit spec on each half) — `[P2-111] the interpreter imports the package sortedcontainers: the spec takes its half that passes`, or
+`[P2-111] the interpreter cannot import the package sortedcontainers: the spec takes its half of a missing package, which says what to
+install`. Held by `src/test/unit/suitePackageHalf.test.ts`: the two lines pinned, and `src/test/suite/runExamples.test.ts` read as
+TypeScript — `lineOfTheHalf` imported by name from `./packageHalf`; one spec titled with `(P2-111)`, handed a function; in its own code
+one `console.log`, of `lineOfTheHalf(hasPackage)`, before its first `runExamples(`, a call by that name — without one the place of the line
+is not read —; and an outcome asserted by that flag, `hasPackage ? 'passed' : 'failed'`, in a method of `assert` —, with eighteen rows of the
+reading on text of its own. [executed 2026-12-07, macOS arm64, on the final tree; this machine's python3 cannot import the package] in the log
+of `npm run test:ext` on VS Code 1.149.0 the line stands directly above the spec's title line, between it and the title of the spec before:
+`[P2-111] the interpreter cannot import the package sortedcontainers: the spec takes its half of a missing package, which says what to
+install`; 388 passing, then 1 passing, `Exit code: 0` twice; in the floor's run, on VS Code 1.74.0 (v16.14.2), the same line in the same
+place; 388 passing, then 1 passing, `Exit code: 0` twice — and 385 passing and 3 pending in each of the two runs before the review's edits,
+the count the window's focus moves (GOTCHAS.md, the bullet on the focus). [mutants on the final reading, each restored from the
+index; the file alone, 21 specs] the line dropped — `the spec on the package prints 0 lines, not one`, 1 failed | 20 passed —;
+`lineOfTheHalf(!hasPackage)` — `its line is console.log(lineOfTheHalf(!hasPackage)), not console.log(lineOfTheHalf(hasPackage))` —; the line
+moved below the statement of its first run — `its line is printed after its first run of the examples, and a red run is to say its half
+too` (placed just above that statement, 21 passed: the reading is of the text's order, not of the moment the run starts); the import
+dropped, the run under another name and the outcome made `'passed'` — three named, `lineOfTheHalf is not imported by name from
+./packageHalf`, `its line's place is not read, for the spec calls no runExamples by that name, and a red run is to say its half too` and
+`the outcome the spec expects is not asserted by hasPackage, as an assertion handed hasPackage ? 'passed' : 'failed' has it` —; the two
+lines swapped in `lineOfTheHalf` — its two rows red, each by the other's line —; `its half` made `the half` in one — its row red. **Not
+read:** where the spec declares `hasPackage` and from what — the interpreter of its probe is the coupling spec's (`ciWorkflow.test.ts`),
+and whether it ends in 0 is nobody's; a probe that misled would make the spec red on the machine it did, its line wrong with it —; an
+assertion is known by `assert` alone, one made through another name red until the reading follows; and the spec's second conditional on
+the flag, its expected lines (P2-478). Not run: CI, Linux, Windows. **For a human:** the next run of CI on a commit holding this — the
+line in each job's log of the extension tests, above the spec's title, naming the half that passes where each job installs the package.
+README says where a run's log shows the half; P2-200's record says it too; CLAUDE.md's Layout names the module; GOTCHAS.md, where a line a
+spec prints stands.
+**Review (loop-reviewer, foreground): APPROVE, no must-fix; its three should-fix holes of the reading are closed, each with a row — a spec
+calling no `runExamples` by that name was green with its line's place unread; a `console.log` inside a function of the spec's own was read
+as printed; the flag's conditional was read as the expected outcome wherever it stood —, and its two others are taken: this record says
+the gate and the size, and the function is `lineOfTheHalf`, `halfLine` having read as half a line. Checked by it, no finding: the
+coupling's reading of the spec files on the package — neither new file holds the probe, and neither belongs in its table. Filed: P2-478.
+Gate on the final tree: `npm run check` exit 0, 4414 tests in 64 files; `npx vsce ls` the six; the two extension runs as above. Size: raw
+313 lines over 7 files for an `S` — BACKLOG.md 53, the unit spec 221, GOTCHAS.md 6 —, said here for a human to weigh.
 
 ### [x] INFRA-203 · The matrix job `ci` is asked by no spec whether it can fail the run: a `continue-on-error` of the job's own would leave a red gate, a red suite or a red probe green in the run `S`
 **Why:** Found by the second review of P2-200 [2026-12-03]. `src/test/unit/ciWorkflow.test.ts` asks of the `floor` job and of the `windows`

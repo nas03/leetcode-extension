@@ -330,7 +330,10 @@ imports or other code are not read. An address written by hand may lead to the p
 path. `LeetCode: Run Examples` and `LeetCode: Debug Examples` read the line the same way, and the two link commands use such an
 address as it is. A `URL:` line whose address names no problem — an explore card's page, `https://leetcode.com/explore/…`, pasted
 there by hand — is reported by `LeetCode: Show Hints` with a message, and the command asks LeetCode for nothing: the problem fetched
-last is not used in its place (see "Troubleshooting").
+last is not used in its place (see "Troubleshooting"). A `URL:` line that holds no address — `URL: see the contest page`, or
+one left empty — is reported by the same message, which gives what the line holds; an empty one while the space after `URL:` stands, for an
+editor set to trim trailing whitespace on saving leaves `URL:`, which is read as no `URL:` line. To the two link commands such a line is as
+no `URL:` line: they fall back on the problem fetched last, as "Problem Link" says.
 When the active file names none — `leetcode.showHeader` is off, another file is active, no file is open —, the problem is the
 one the extension fetched last since VS Code loaded it. With neither, the command says so and asks LeetCode for nothing. A
 problem LeetCode lists no hints for is reported by a message, and a failed request as `Error: ` with the cause (see
@@ -790,8 +793,9 @@ cut off is never cached.
 Each job also installs the package `sortedcontainers`, right after `npm ci`, for the `python3` that some of the tests start. An extension
 test that runs a solution using `SortedList`, `SortedDict` or `SortedSet` without an import checks it against the package itself where
 the interpreter has the package, and against the line that ends with `pip install sortedcontainers` where it has none — on CI, where each job
-installs it, it is meant to take the first; on a machine without the package, it takes the second. A unit test of the script that runs the
-examples checks both against a stand-in of the package.
+installs it, it is meant to take the first; on a machine without the package, it takes the second. The run's log says which half that test took,
+on a line of its own directly above the test's title. A unit test of the script that runs the examples checks both against a stand-in of the
+package.
 [`.github/dependabot.yml`](https://github.com/nas03/leetcode-extension/blob/main/.github/dependabot.yml)
 configures Dependabot to open pull requests once a week, for newer actions in that workflow and for newer dev
 dependencies; a maintainer reviews and merges them.
@@ -841,7 +845,7 @@ error notification, which stays in the notification centre. Before, a failed sea
 | `Could not open the link in a browser` | `LeetCode: Open Problem in Browser` handed the address to VS Code, which did not open it | Open the address in a browser yourself |
 | `Error: ` and then VS Code's message, from one of the two link commands or from `LeetCode: Show Hints` | The browser could not be opened for the address, or the clipboard could not be written. From `LeetCode: Show Hints`: VS Code's progress notification or its list failed | Nothing was opened, copied or shown. Try again |
 | `No problem found to show hints for` | `LeetCode: Show Hints` found no problem to ask about: no open file starts with the comments of a problem with its `URL:` line — `leetcode.showHeader` is off, or the comments stand under imports or other code —, and the extension has fetched no problem since VS Code loaded it. Nothing was asked of LeetCode | Fetch a problem first, or open a file that starts with such comments |
-| `No LeetCode problem is named by the URL line of the active file` | `LeetCode: Show Hints` found an address on the `URL:` line of the active file's comments that is no problem's page — an explore card's, `https://leetcode.com/explore/…`, pasted there by hand —. The problem fetched last is not asked for in its place, for the line is what the file says of its problem. The message gives the address. Nothing was asked of LeetCode | Fetch the problem into the file again, or correct the line to the address of the problem's page, `https://leetcode.com/problems/<slug>/` |
+| `No LeetCode problem is named by the URL line of the active file` | `LeetCode: Show Hints` found a `URL:` line in the comments of the active file that names no problem: one whose address is no problem's page — an explore card's, `https://leetcode.com/explore/…`, pasted there by hand —, or one that holds no address — `URL: see the contest page`, or one left empty, its space after `URL:` kept. The problem fetched last is not asked for in its place, for the line is what the file says of its problem. The message gives what the line holds. Nothing was asked of LeetCode | Fetch the problem into the file again, or correct the line to the address of the problem's page, `https://leetcode.com/problems/<slug>/` |
 | `No hints to show` | `LeetCode: Show Hints` asked LeetCode for the hints of the problem the message names, and LeetCode lists none for it | Nothing to fix |
 | `Error: ` and then `LeetCode has no problem "…"`, `is a LeetCode Premium problem`, `LeetCode's answer about the hints of` `"…"` `has an unexpected shape` or another of LeetCode's messages above, from `LeetCode: Show Hints` | The hints could not be fetched. The first: LeetCode has no problem by that name — the `URL:` line of the active file was written by hand, or the problem was removed or renamed. The second: the problem is a LeetCode Premium problem, and LeetCode gives its hints to subscribers only. The third: LeetCode's API changed in a way this version does not know. Another message: the request failed, as it can for a fetched problem | For a failed request, see that message's row above. For a problem LeetCode no longer has: fetch the problem again by its title, then run the command on that file. For a Premium problem: nothing to fix, pick another problem. For an answer of an unexpected shape: update the extension |
 | `Run Examples needs a Python file open in the editor` | `LeetCode: Run Examples` found no active editor | Open the Python file of your solution and run the command again |

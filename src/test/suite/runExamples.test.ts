@@ -15,6 +15,7 @@ import { LeetCodeCrawler } from '../../leetcodeCrawler';
 import type { LeetCodeExamples, LeetCodeProblem } from '../../leetcodeCrawler';
 import { LeetCodeError } from '../../leetcodeApi';
 import { capturedCrawler } from './captured';
+import { lineOfTheHalf } from './packageHalf';
 // The captures `capturedCrawler` reads here, `live-examples-<slug>.json`, each by its source as CLAUDE.md's "Network" convention asks (BACKLOG
 // P2-299, P2-398): a human's, made with a script of .claude/loop/live-capture/, unauthenticated, and what it holds in the record of the item named
 // with it — lru-cache, add-two-numbers and binary-tree-maximum-path-sum (2026-11-30, capture2.mjs; BACKLOG P2-87); rotate-array and
@@ -433,12 +434,15 @@ suite('runExamples (P1-11e)', () => {
 
   // BACKLOG P2-111: `SortedList`, `SortedDict` and `SortedSet` are given when the interpreter can import the package sortedcontainers; when it cannot, the line of
   // the `NameError` for one of them says what to install. Which of the two this machine's python3 does is asked of it, so that the spec says the same on either
+  // machine — and one title for both halves says nowhere which ran: the half it took is printed to the run's log before its first run (`lineOfTheHalf` of
+  // ./packageHalf; BACKLOG INFRA-202).
   test('a real python3: a solution that uses sortedcontainers without importing it passes when the interpreter has the package, and each line of its failure says what to install when it has not (P2-111)', async function (this: Mocha.Context) {
     if (!hasPython3) {
       this.skip();
     }
     this.timeout(20_000);
     const hasPackage = spawnSync('python3', ['-c', 'import sortedcontainers'], { timeout: 5000 }).status === 0;
+    console.log(lineOfTheHalf(hasPackage));
     fs.writeFileSync(solution(), `${twoSumHeader}class Solution:\n    def twoSum(self, nums: List[int], target: int) -> List[int]:\n`
       + '        assert list(SortedList([3, 1, 2])) == [1, 2, 3] and list(SortedDict(b=2, a=1)) == ["a", "b"] and sorted(SortedSet([3, 1, 1])) == [1, 3]\n'
       + '        seen = {}\n        for i, n in enumerate(nums):\n            if target - n in seen:\n                return [seen[target - n], i]\n            seen[n] = i\n');

@@ -2,7 +2,8 @@
 // Python docstring for Python3, a block comment or a line comment for the other languages of `./languages.ts` — above
 // LeetCode's starter code, with the class definitions LeetCode ships as Python comments (TreeNode, ListNode, etc.)
 // uncommented. And read back from a document: the URL of the header of the comments it starts with — `docstringUrl` from a Python docstring,
-// `problemUrl` from the comments of every language (BACKLOG P2-67).
+// `problemUrl` from the comments of every language (BACKLOG P2-67) —, and the header's `URL:` line itself, which tells a line that holds
+// no address from none (`urlLine`, BACKLOG P2-389).
 // Pure: no I/O, no `vscode` import. `LeetCodeProblem` is a type-only import: erased when compiled, so this
 // module never loads the crawler.
 import type { LeetCodeProblem } from '../leetcodeCrawler';
@@ -74,9 +75,9 @@ export function uncommentClassDefinitions(code: string): string {
 
 /**
  * How the header names where LeetCode shows the problem: the line `URL: <address>`, which `formatProblemContent` writes
- * into the comments of any language under `leetcode.showHeader` (`textLines`). `headerUrl` reads it back from the header
- * of those comments, through `docstringUrl` from a Python docstring alone and through `problemUrl` from every syntax
- * `LANGUAGES` names (BACKLOG P2-67).
+ * into the comments of any language under `leetcode.showHeader` (`textLines`). `headerUrlLine` reads it back from the header of those
+ * comments, through `docstringUrl` from a Python docstring alone and through `problemUrl` from every syntax `LANGUAGES` names (BACKLOG
+ * P2-67), and `urlLine` gives the line itself (BACKLOG P2-389).
  */
 const URL_LINE = 'URL: ';
 
@@ -446,19 +447,41 @@ function commentHeader(lines: readonly string[], comments: CommentStyle): string
   return header;
 }
 
+/** An address as a header's `URL:` line holds one: `http://` or `https://` and the rest of the address, with no space in it. */
+const ADDRESS = /^https?:\/\/\S+$/;
+
 /**
- * The address on the first of the header's lines that is its `URL:` line, the spaces around it taken off — when it is one: `http://` or
- * `https://` and the rest of the address, with no space in it. `undefined` when no line of the header is, and when the first that is holds
- * anything else: that is not handed on, to a browser or to the clipboard.
+ * What the header's `URL:` line holds (BACKLOG P2-389): `text`, what stands after `URL:` with the spaces around it taken off, and `address`
+ * — that text again when it is one; `undefined` where the line holds none, as a line written by hand can: `URL: see the contest page`, or
+ * one left empty. Who reads it is `urlLine`'s doc comment's to say.
  */
-function headerUrl(header: readonly string[]): string | undefined {
+export interface UrlLine {
+  readonly text: string;
+  readonly address: string | undefined;
+}
+
+/**
+ * The first of the header's lines that is its `URL:` line — what it holds, the spaces around it taken off, and whether that is an address
+ * (`UrlLine`) —, or `undefined` when no line of the header is. The first line that is the URL line decides, though it holds no address:
+ * the one after it is not turned to.
+ */
+function headerUrlLine(header: readonly string[]): UrlLine | undefined {
   for (const text of header) {
     if (text.startsWith(URL_LINE)) {
-      const address = text.slice(URL_LINE.length).trim();
-      return /^https?:\/\/\S+$/.test(address) ? address : undefined;
+      const held = text.slice(URL_LINE.length).trim();
+      return { text: held, address: ADDRESS.test(held) ? held : undefined };
     }
   }
   return undefined;
+}
+
+/**
+ * The address on the header's `URL:` line, when it holds one (`headerUrlLine`). `undefined` when no line of the header is, and when the
+ * first that is holds anything else: that is not handed on, to a browser or to the clipboard. The two are one case here; `urlLine` tells
+ * them apart.
+ */
+function headerUrl(header: readonly string[]): string | undefined {
+  return headerUrlLine(header)?.address;
 }
 
 /**
@@ -487,29 +510,53 @@ export function docstringUrl(text: string): string | undefined {
 const COMMENT_SYNTAXES: readonly CommentStyle[] = [...new Set([PYTHON.comments, ...LANGUAGES.map(language => language.comments)])];
 
 /**
+ * The header of the comments a document of `text` starts with: of the first syntax whose comments it does, as `problemUrl` and `urlLine`
+ * read them (how, `problemUrl`'s doc comment says); `undefined` where the document starts with none.
+ */
+function commentsHeader(text: string): string[] | undefined {
+  // Either line ending: a document with CRLF holds the same lines
+  const lines = text.split(/\r?\n/);
+  for (const comments of COMMENT_SYNTAXES) {
+    const header = commentHeader(lines, comments);
+    if (header !== undefined) {
+      return header;
+    }
+  }
+  return undefined;
+}
+
+/**
  * The URL in the header of the comments a document starts with — the `URL:` line `formatProblemContent` writes — in every syntax
  * `LANGUAGES` names (BACKLOG P2-67): under a line comment's prefix, between a block comment's opener and closer, or in a Python
- * docstring, which is `docstringUrl`'s. Or undefined when the document holds none to read. `text` is the whole document. It is what the
- * two link commands read (src/problemLink.ts, since P2-67) and Show Hints (src/showHints.ts, since P2-290): up to those each read
+ * docstring, which is `docstringUrl`'s. Or undefined when the document holds none to read, and when the line holds no address: the
+ * two are one case here, and `urlLine` tells them apart (BACKLOG P2-389). `text` is the whole document. It is what the
+ * two link commands read (src/problemLink.ts, since P2-67); Show Hints (src/showHints.ts) read it from P2-290 to P2-389, and reads
+ * the line itself since. Up to P2-67 the link commands, and up to P2-290 Show Hints, each read
  * a docstring alone, and in a file of any other language fell back on
  * the problem fetched last — another problem's link or hints, when another was fetched since.
  *
  * The comments are looked for where `problemComments` finds them — under blank lines and a shebang, and a docstring under comments
  * too, never under code — and the header is read as a docstring's is (`docstringUrl`): a blank line or the line that closes the comments
- * ends it, and only an address on its `URL:` line is handed on (`headerUrl`).
+ * ends it, and only an address on its `URL:` line is handed on (`headerUrlLine`'s `address`).
  *
  * Of the syntaxes whose comments the document starts with, the first is the one read. `#` opens a Python comment and the line comments
  * of Ruby, Bash and MySQL alike, so the docstring is asked first: a Python file is read by the docstring its `#` comments may stand
  * above, not by them.
  */
 export function problemUrl(text: string): string | undefined {
-  // Either line ending: a document with CRLF holds the same lines
-  const lines = text.split(/\r?\n/);
-  for (const comments of COMMENT_SYNTAXES) {
-    const header = commentHeader(lines, comments);
-    if (header !== undefined) {
-      return headerUrl(header);
-    }
-  }
-  return undefined;
+  return urlLine(text)?.address;
+}
+
+/**
+ * What the `URL:` line of the header of the comments a document starts with holds (`UrlLine`), in every syntax `LANGUAGES` names: the
+ * comments read as `problemUrl`'s doc comment says, which gives the address of this line alone. `undefined` when the document has no such
+ * line: it starts with no comments, or with a header that has none (BACKLOG P2-389).
+ *
+ * It is what Show Hints reads (src/showHints.ts). The two link commands need the address alone, and `problemUrl` gives it — for a line
+ * that holds no address as for no line, both leaving them the problem fetched last —; Show Hints reports the first and falls back on the
+ * second, so the two are told apart here. A line left empty is the URL line while its space stands (`URL: `); written `URL:` without it, no line is read.
+ */
+export function urlLine(text: string): UrlLine | undefined {
+  const header = commentsHeader(text);
+  return header === undefined ? undefined : headerUrlLine(header);
 }
