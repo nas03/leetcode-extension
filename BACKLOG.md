@@ -4249,7 +4249,7 @@ the throwaway's runs on both versions aside. Review: loop-reviewer, APPROVE, no 
 hidden one, `edit`'s `true` inferred from the success message, "5 s and more" where 5 s was polled; its follow-up, the unit file's header naming
 describes by position, stale before this item, not filed. (2026-12-07)
 
-### [ ] P2-469 · A notebook cell's editor hidden meanwhile takes the problem unseen: VS Code keeps listing it among the visible editors `S`
+### [x] P2-469 · A notebook cell's editor hidden meanwhile takes the problem unseen: VS Code keeps listing it among the visible editors `S`
 **Why:** P2-434's reading [executed 2026-12-06, macOS arm64, VS Code 1.149.0 and 1.74.0, a throwaway since removed]: with another file shown over
 a notebook in its group while LeetCode answered, the cell's editor the command read stayed among `visibleTextEditors` for the 5 s polled, no notebook
 editor visible, so `editorShowing` (`src/fetchAndInsert.ts`) took it at its first branch and the problem went into the hidden cell, the success
@@ -4264,6 +4264,13 @@ P2-185); the user is never left with a problem inserted where nothing shows it. 
 afterwards on both versions.
 **Notes:** needs human. Not read: whether the cell's editor ever leaves `visibleTextEditors` while its notebook is hidden, a notebook in another
 group, a notebook closed meanwhile, Linux, Windows.
+**Done:** this commit — `notebookShownAgain` (`src/fetchAndInsert.ts`), first in `editorShowing`: for a cell's document whose notebook no
+notebook editor shows and a tab holds, `vscode.open` of the notebook's URI in that tab's group, the focus by P2-185's rule; a refused
+command is let be. Suite (`fetchAndInsert.test.ts`): a one-cell `.ipynb` on disk, an untitled file shown over it meanwhile — the problem
+in the cell and the notebook's tab active afterwards, red before the change at the tab (1.149.0); the floor's run below. Unit, `vscode`
+mocked: the command and its options in the active group and in another, none for a notebook shown; P2-434's KNOWN QUIRK row unchanged.
+README's sentence on a file switched away from, CHANGELOG, GOTCHAS.md. Known limit: a notebook closed meanwhile, or the cell's editor no
+longer listed, as before. Review: adversarial self-review (2026-12-07).
 
 ### [x] P2-471 · On Windows, P2-57's spec read the store empty right after two fetches had kept the list in it `S`
 **Why:** CI run 47689371191, `windows-latest`, VS Code 1.149.0, 377 passing and 2 failing: in `src/test/suite/problemList.test.ts`, "a crawler

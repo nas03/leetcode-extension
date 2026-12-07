@@ -20,6 +20,7 @@ import { formatProblemContent } from '../../text/python';
 // Since BACKLOG P2-197 the describe before the last states which focus the seam asks for when it shows a diff editor again: with the diff's group standing for the file's.
 // Since BACKLOG P2-90 the last describe states where the cursor stands once the problem is in: the line after it, on the editor that took it.
 // Since BACKLOG P2-434 the last describe pins what the seam does with a notebook cell's editor, listed among the visible editors or not.
+// Since BACKLOG P2-469 it states too that a hidden notebook is shown again in front of its group before its cell takes the problem.
 
 /** VS Code's state, as the mocked module reads it: what a spec sets, and what the seam asked of `showTextDocument`. */
 const state = vi.hoisted(() => ({
@@ -44,6 +45,11 @@ const state = vi.hoisted(() => ({
     diffTabs: [] as { original: string; modified: string; label: string; viewColumn: number }[],
     /** Each call of `vscode.commands.executeCommand`: the command and what it was asked with. */
     commands: [] as { id: string; args: unknown[] }[],
+    /**
+     * The notebooks open (BACKLOG P2-469): each by the text of its URI, with the documents of its cells, the column of the group its tab is in and
+     * whether a notebook editor shows it — `vscode.open` of its URI shows it.
+     */
+    notebooks: [] as { uri: string; cells: FakeDocument[]; viewColumn: number; visible: boolean }[],
 }));
 
 /**
@@ -66,6 +72,14 @@ vi.mock('vscode', () => {
     class TabInputTextDiff {
         constructor(readonly original: { toString(): string }, readonly modified: { toString(): string }) {}
     }
+    class TabInputNotebook {
+        constructor(readonly uri: { toString(): string }, readonly notebookType: string) {}
+    }
+    /** A notebook as `vscode.NotebookDocument` gives what the seam reads: its URI and its cells' documents. */
+    const notebookOf = (notebook: { uri: string; cells: FakeDocument[] }) => ({
+        uri: { toString: () => notebook.uri },
+        getCells: () => notebook.cells.map((document) => ({ document })),
+    });
     /** `vscode.Range` as the seam makes one for a replace: from a line's character to another line's. */
     class Range {
         constructor(readonly startLine: number, readonly startCharacter: number, readonly endLine: number, readonly endCharacter: number) {}
@@ -77,6 +91,9 @@ vi.mock('vscode', () => {
     const window = {
         get visibleTextEditors() {
             return state.visible;
+        },
+        get visibleNotebookEditors() {
+            return state.notebooks.filter((notebook) => notebook.visible).map((notebook) => ({ notebook: notebookOf(notebook) }));
         },
         get activeTextEditor() {
             return state.active;
@@ -94,12 +111,18 @@ vi.mock('vscode', () => {
                     group: undefined as unknown,
                     input: new TabInputTextDiff({ toString: () => diff.original }, { toString: () => diff.modified }),
                 })),
+                ...state.notebooks.filter((notebook) => notebook.viewColumn === viewColumn).map((notebook) => ({
+                    label: notebook.uri,
+                    group: undefined as unknown,
+                    input: new TabInputNotebook({ toString: () => notebook.uri }, 'jupyter-notebook'),
+                })),
             ];
             const columns = [
                 1,
                 state.activeGroup,
                 ...state.diffTabs.map((diff) => diff.viewColumn),
                 ...state.tabbed.flatMap((tabbed) => typeof tabbed === 'string' ? [] : [tabbed.viewColumn]),
+                ...state.notebooks.map((notebook) => notebook.viewColumn),
             ];
             const groups = [...new Set(columns)].sort((a, b) => a - b)
                 .map((viewColumn) => ({ viewColumn, tabs: tabsOf(viewColumn) }));
@@ -123,10 +146,20 @@ vi.mock('vscode', () => {
         get textDocuments() {
             return state.documents;
         },
+        get notebookDocuments() {
+            return state.notebooks.map(notebookOf);
+        },
     };
     const commands = {
         executeCommand(id: string, ...args: unknown[]) {
             state.commands.push({ id, args });
+            if (id === 'vscode.open') {
+                // A notebook's URI: VS Code shows the notebook in front of its group (BACKLOG P2-469)
+                const notebook = state.notebooks.find((open) => open.uri === String(args[0]));
+                if (notebook !== undefined) {
+                    notebook.visible = true;
+                }
+            }
             if (id === 'vscode.diff') {
                 showDiffAgain(args[0] as { toString(): string }, args[1] as { toString(): string }, (args[3] as { viewColumn?: number } | undefined)?.viewColumn ?? 1);
             }
@@ -144,7 +177,7 @@ vi.mock('vscode', () => {
             .map((document) => new FakeEditor(document));
         state.visible = [...state.visible.filter((visible) => visible.viewColumn !== viewColumn), ...sides];
     }
-    return { Position, Range, Selection: MockSelection, TabInputText, TabInputTextDiff, TextEditorRevealType, window, workspace, commands };
+    return { Position, Range, Selection: MockSelection, TabInputNotebook, TabInputText, TabInputTextDiff, TextEditorRevealType, window, workspace, commands };
 });
 
 /** What the seam's step asked to have happen lands: as an edit's answer is made (`FakeEditor.edit`). */
@@ -1064,6 +1097,7 @@ describe('fetchAndInsert, a notebook cell\'s editor (vscode mocked)', () => {
         state.landing = undefined;
         state.diffTabs = [];
         state.commands = [];
+        state.notebooks = [];
     });
 
     /** A cell's editor as the command reads it: of no column, its document open, of the scheme `vscode-notebook-cell`, with no text tab and no diff of its own. */
@@ -1091,8 +1125,8 @@ describe('fetchAndInsert, a notebook cell\'s editor (vscode mocked)', () => {
         expect(shown.information).toEqual([]);
     });
 
-    // What VS Code was seen to do with the notebook hidden: the cell's editor still listed — it takes the problem though the notebook is behind
-    // another file, and the success message is shown (whether the notebook is shown again first is BACKLOG P2-469, a human's)
+    // What VS Code was seen to do with the notebook hidden: the cell's editor still listed — it takes the problem, and the success message is shown.
+    // No notebook of the cell is open here, so none is shown again (BACKLOG P2-469: the rows below)
     it('still among the visible editors, as VS Code kept it with the notebook hidden: the problem goes into the cell, and the success message is shown', async () => {
         const editor = cellEditor();
         state.visible = [editor];
@@ -1103,6 +1137,40 @@ describe('fetchAndInsert, a notebook cell\'s editor (vscode mocked)', () => {
         expect(editor.document.text).toBe(`${inserted}x = 1\n`);
         expect(state.shown).toEqual([]);
         expect(shown.errors).toEqual([]);
+        expect(shown.information).toEqual([insertedMessage]);
+    });
+    // BACKLOG P2-469 (a human's decision, 2026-12-07): the notebook hidden behind another file of its group is shown again in front of that group —
+    // `vscode.open` of its URI, in the group of its tab — before its cell takes the problem, with the focus where that group is VS Code's active one
+    // (P2-185's rule); a notebook a notebook editor shows is left as it is
+    it.each([
+        ['in the active group: shown again there, with the focus', 1, 1, false],
+        ['in another group than the active one: shown again there, without the focus', 2, 1, true],
+    ] as const)('hidden behind another file %s, and the cell takes the problem', async (_, viewColumn, activeGroup, preserveFocus) => {
+        const editor = cellEditor();
+        state.visible = [editor];
+        state.activeGroup = activeGroup;
+        state.notebooks = [{ uri: 'file:///folder/probe.ipynb', cells: [editor.document], viewColumn, visible: false }];
+
+        const shown = await insertWith(editor, () => {
+            // Before the edit, the notebook is in front again
+            expect(state.notebooks[0].visible).toBe(true);
+        });
+
+        expect(state.commands.map(({ id, args }) => [id, String(args[0]), args[1]])).toEqual([['vscode.open', 'file:///folder/probe.ipynb', { viewColumn, preserveFocus }]]);
+        expect(editor.document.text).toBe(`${inserted}x = 1\n`);
+        expect(shown.errors).toEqual([]);
+        expect(shown.information).toEqual([insertedMessage]);
+    });
+
+    it('shown by a notebook editor: nothing is shown again, and the cell takes the problem', async () => {
+        const editor = cellEditor();
+        state.visible = [editor];
+        state.notebooks = [{ uri: 'file:///folder/probe.ipynb', cells: [editor.document], viewColumn: 1, visible: true }];
+
+        const shown = await insertWith(editor, () => undefined);
+
+        expect(state.commands).toEqual([]);
+        expect(editor.document.text).toBe(`${inserted}x = 1\n`);
         expect(shown.information).toEqual([insertedMessage]);
     });
 });

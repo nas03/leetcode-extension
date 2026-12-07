@@ -5,6 +5,10 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ## [Unreleased]
 
 ### Fixed
+- **A notebook switched away from is shown again before its cell takes the problem**: run in a notebook's cell, with another file shown
+  over the notebook while LeetCode answered, the problem went into the hidden cell — on recent VS Code the notebook stayed behind the
+  other file, the success message naming a problem nowhere in sight. The notebook is now shown again in front of its group first, as a
+  text file is (BACKLOG P2-469).
 - **The view follows the cursor to the line after a problem that went in**: the cursor is put on the line after the problem, and in a
   long file whose view was away from there it stood out of sight. The editor now scrolls to that line, as little as it must; a view
   that shows it already does not move (BACKLOG P2-430).

@@ -143,7 +143,8 @@ add the line for your platform (only the Mac line was measured):
    over what you switched to there — and it takes the focus when that group had it, whatever had it in the group: a file, the
    Settings, a preview or a notebook; so what you type next goes into the problem's file. With the focus in another group, it does not. A file open in a diff editor alone —
    no tab of its own, as a changed file opened from Source Control has — counts as open too: the diff is shown again in front of
-   its group, and the problem goes into the file's side; the focus as just said. A focus that moved on from that
+   its group, and the problem goes into the file's side; the focus as just said. Run in a notebook's cell, the notebook is shown
+   again in front of its group before the cell takes the problem, the focus as just said. A focus that moved on from that
    group to the terminal or a QuickPick meanwhile is not told apart: the file shown again takes it there too. A file you closed
    meanwhile is not opened again, and that is reported. Something typed into the file as the problem goes in is no
    obstacle by itself: the problem is put in once more, by the file as it is by then — above what you typed, or by the

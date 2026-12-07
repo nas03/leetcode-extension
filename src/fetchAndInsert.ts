@@ -168,6 +168,36 @@ async function diffShownAgain(editor: vscode.TextEditor): Promise<vscode.TextEdi
 }
 
 /**
+ * Shows again the notebook a cell's `document` belongs to, in front of the group its tab is in, where another file was shown over it meanwhile
+ * (BACKLOG P2-469, a human's decision: as a text file switched away from is shown again, P2-41, P2-185) — by VS Code's command `vscode.open` of
+ * the notebook's URI in that group, with the focus when that group is VS Code's active one (`isActiveGroup`). VS Code keeps the cell's editor
+ * among the visible editors with its notebook hidden [executed 2026-12-06, VS Code 1.74.0 and 1.149.0; GOTCHAS.md], so without this the problem
+ * went into the hidden cell, and on 1.149.0 the notebook stayed behind the other file. Nothing is done for a document that is no notebook
+ * cell's, for a notebook a notebook editor shows, and for one no tab holds; a refused command is let be — the cell takes the problem as before.
+ */
+async function notebookShownAgain(document: vscode.TextDocument): Promise<void> {
+  if (document.uri.scheme !== 'vscode-notebook-cell') {
+    return;
+  }
+  const notebook = vscode.workspace.notebookDocuments.find((open) => open.getCells().some((cell) => cell.document === document));
+  if (notebook === undefined) {
+    return;
+  }
+  const uri = notebook.uri.toString();
+  if (vscode.window.visibleNotebookEditors.some((visible) => visible.notebook.uri.toString() === uri)) {
+    return;
+  }
+  const group = vscode.window.tabGroups.all.find((candidate) => candidate.tabs.some((tab) =>
+    tab.input instanceof vscode.TabInputNotebook && tab.input.uri.toString() === uri));
+  if (group === undefined) {
+    return;
+  }
+  // `Thenable` has no `catch`
+  await vscode.commands.executeCommand('vscode.open', notebook.uri, { viewColumn: group.viewColumn, preserveFocus: !isActiveGroup(group.viewColumn) })
+    .then(() => undefined, () => undefined);
+}
+
+/**
  * The editor to insert into once LeetCode has answered (BACKLOG P2-41, P2-180): `editor` while it is visible; when another file was shown in
  * its group meanwhile — VS Code then calls the editor closed and refuses an edit to it, though its document is still open — the
  * editor that shows that document elsewhere — in another group, or as a side of a diff editor in front of its own: either side, by a
@@ -182,6 +212,7 @@ async function diffShownAgain(editor: vscode.TextEditor): Promise<vscode.TextEdi
  * VS Code may keep the document of a file on disk after its tab was closed, and such a file is not opened again.
  */
 async function editorShowing(editor: vscode.TextEditor): Promise<vscode.TextEditor | undefined> {
+  await notebookShownAgain(editor.document);
   if (vscode.window.visibleTextEditors.includes(editor)) {
     return editor;
   }

@@ -462,6 +462,43 @@ suite('fetchAndInsert', () => {
         assert.deepStrictEqual(shown.information, ['Successfully fetched problem: Binary Tree Inorder Traversal (Easy)']);
     });
 
+    // BACKLOG P2-469 (a human's decision, 2026-12-07): a notebook whose cell the command ran in, hidden meanwhile behind another file of its group, is
+    // shown again in front of its group before the cell takes the problem, as a text file is. [executed 2026-12-06, VS Code 1.74.0 and 1.149.0, P2-434's
+    // record] VS Code kept the cell's editor among the visible editors with the notebook hidden, and the problem went into the hidden cell — on 1.149.0
+    // the notebook stayed behind the other file
+    test('a notebook whose cell the command ran in, hidden meanwhile behind another file, is shown again in front of its group and its cell takes the problem', async () => {
+        const folder = await mkdtemp(path.join(os.tmpdir(), 'leetcode-notebook-'));
+        const file = path.join(folder, 'probe.ipynb');
+        try {
+            const cell = { cell_type: 'code', execution_count: null, metadata: {}, outputs: [], source: ['x = 1'] };
+            await writeFile(file, JSON.stringify({ cells: [cell], metadata: {}, nbformat: 4, nbformat_minor: 5 }));
+            const uri = vscode.Uri.file(file);
+            await vscode.commands.executeCommand('vscode.open', uri);
+            await until(() => vscode.window.activeTextEditor?.document.uri.scheme === 'vscode-notebook-cell', 'the cell\'s editor active');
+            const editor = vscode.window.activeTextEditor as vscode.TextEditor;
+            const notebookTab = () => vscode.window.tabGroups.all.flatMap((group) => group.tabs)
+                .find((tab) => tab.input instanceof vscode.TabInputNotebook && tab.input.uri.toString() === uri.toString());
+            const other = await openUntitled('python', 'other\n');
+            const shown = nothingShown();
+
+            await fetchAndInsert(editor, selection, fetchedMeanwhile(shown, async () => {
+                await vscode.window.showTextDocument(other);
+                // The premise: the notebook is behind the other file, no notebook editor visible
+                await until(() => notebookTab()?.isActive === false && vscode.window.visibleNotebookEditors.length === 0, 'the notebook hidden');
+            }));
+
+            assert.strictEqual(editor.document.getText(), formatProblemContent(problem) + 'x = 1');
+            assert.strictEqual(other.getText(), 'other\n');
+            await until(() => notebookTab()?.isActive === true, 'the notebook\'s tab active');
+            assert.ok(vscode.window.visibleNotebookEditors.some((visible) => visible.notebook.uri.toString() === uri.toString()), 'the notebook visible');
+            assert.deepStrictEqual(shown.errors, []);
+            assert.deepStrictEqual(shown.information, ['Successfully fetched problem: Binary Tree Inorder Traversal (Easy)']);
+        } finally {
+            await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+            await removeFolder(folder);
+        }
+    });
+
     test('an editor switched away from twice while LeetCode answered is shown again and takes the problem; neither other file does', async () => {
         const { document, editor } = await openDocument();
         const column = editor.viewColumn;
