@@ -487,8 +487,9 @@ suite('fetchAndInsert', () => {
                 await until(() => notebookTab()?.isActive === false && vscode.window.visibleNotebookEditors.length === 0, 'the notebook hidden');
             }));
 
-            assert.strictEqual(editor.document.getText(), formatProblemContent(problem) + 'x = 1');
-            assert.strictEqual(other.getText(), 'other\n');
+            // A cell's text takes the platform's line endings — CRLF on Windows (CI run 47730674946; CLAUDE.md, Gotchas)
+            assert.strictEqual(editor.document.getText(), inLineEndingsOf(editor.document, formatProblemContent(problem) + 'x = 1'));
+            assert.strictEqual(other.getText(), inLineEndingsOf(other, 'other\n'));
             await until(() => notebookTab()?.isActive === true, 'the notebook\'s tab active');
             assert.ok(vscode.window.visibleNotebookEditors.some((visible) => visible.notebook.uri.toString() === uri.toString()), 'the notebook visible');
             assert.deepStrictEqual(shown.errors, []);
