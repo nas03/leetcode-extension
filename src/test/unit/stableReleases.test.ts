@@ -23,6 +23,10 @@ vi.mock('https', () => https);
 // __dirname = <repo>/src/test/unit when vitest runs the TypeScript sources.
 const root = resolve(__dirname, '..', '..', '..');
 // @vscode/test-electron's module of the download: where alone the address it asks the update service at, and its timeout of a request, are written.
+// Read in the library itself, as the download's helpers are in `vscodeDownload.test.ts`. Red after a bump of the library means read its `download`
+// again and remake the reading — the two specs of the first describe below: the address, the two ways it asks and the timeout —, and
+// `stableReleasesUrl` and `requestTimeoutMs` with it where the library's own ask has changed. The library gets no rule in `.github/dependabot.yml`
+// (INFRA-116): that red is the signal to read the library again, not to pin it.
 const librarySource = () => readFileSync(resolve(root, 'node_modules', '@vscode', 'test-electron', 'out', 'download.js'), 'utf8');
 // The floor of package.json as it is: what the step outputs for `floor`, read by the rule the step reads it with.
 const { engines } = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')) as { engines: { vscode: string } };

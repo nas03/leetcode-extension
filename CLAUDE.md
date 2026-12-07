@@ -465,10 +465,18 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   A spec states each `LeetCodeError` message and README Troubleshooting lists them, so a changed message updates its
   spec and the README in the same commit. `src/test/unit/readme.test.ts` checks both ways: every piece of a message its
   Troubleshooting table names occurs in the code, and every message the sources raise or show — each `new LeetCodeError(`,
-  each `new Error(`, and what is handed to `showErrorMessage`, `showWarningMessage` or `showInformationMessage` (INFRA-8,
-  INFRA-36) —, read as TypeScript: a string, a template, either branch of a conditional, a constant of the module's top level,
-  carries a piece of the table's first column, so a new message is red until the README has its row. One the spec cannot read
-  (a call, a concatenation, one branch of a conditional) is named with its row in the spec's `NAMED_BY_HAND`; a plain `Error` no
+  each error by another name, constructed or called (`Error(…)`, `new TypeError(…)`; INFRA-213), and what is handed to
+  `showErrorMessage`, `showWarningMessage` or `showInformationMessage` (INFRA-8,
+  INFRA-36) —, read as TypeScript: a string, a template, either branch of a conditional, a constant declared where it is read — a
+  function's own, where its name shadows the module's (INFRA-213) —,
+  carries a piece of the table's first column, so a new message is red until the README has its row. Since INFRA-213 a message of
+  a module that serves commands is held to a row that names one of them or no command (`COMMANDS_OF`), never to another command's
+  alone; every module that raises or shows a message is in that table or among those that serve none (`SERVES_NONE`), so a module new
+  to the tree is red until it is named by one; and every name of the three a source writes where the reader accounts for no call — a site's,
+  an alias's declaration's, the property a destructured name is given by, a property's value under one of the three names handing the call on's, a
+  type's — is red naming the line: a call in a shape the reader cannot read. One the spec
+  cannot read (a call, a concatenation, one branch of a conditional) is named with its row in the spec's `NAMED_BY_HAND`, by a
+  piece that names a failure; a plain `Error` no
   user sees, or a success message, in `WITHOUT_ROW` with why (CLAUDE.md, Gotchas).
 - Every user-visible change → `CHANGELOG.md` `## [Unreleased]`.
 
@@ -498,8 +506,12 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   none while the others ran and fails nothing in that run — the first [executed 2026-12-02, VS Code 1.148.0], the second read —. The
   first is red at `npm run check` since INFRA-118: `src/test/unit/suiteListing.test.ts` reads the entry as TypeScript — a call of
   `addFile` it cannot read is refused — and holds it to the folder each way: every `*.test.ts` of `src/test/suite/`, at any depth, named
-  under its own name, and every file named a spec file of the folder; and three listings it cannot tell from a loaded file are not refused
-  (INFRA-199). The second is red in the run since INFRA-198 (a human's decision of 2026-12-04): `runMocha` counts the tests that end by
+  under its own name — `addFile(path.resolve(__dirname, '<file>.js'))`, or with a folder of the folder between —, and every file the entry
+  loads a spec file of the folder; and since INFRA-199 the entry is read for what a run loads: the body of `run()` is walked path by path,
+  and a call of `addFile` that no path reaches — in a branch whose condition is a literal false, after a `return` — or after which no run
+  takes the instance it adds to is refused by its line, as a file named twice for one run is by a count; a branch whose condition the
+  reading cannot evaluate is taken either way, so one dead by `1 === 2` is not refused (the spec's header names what is not held).
+  The second is red in the run since INFRA-198 (a human's decision of 2026-12-04): `runMocha` counts the tests that end by
   the `file` mocha's interface sets on each, and rejects a run in which a file it added ran none — `No extension test ran from <file>,
   which the suite's entry names.` —, per launch over that launch's files, so `workspaceFolder.test.js` is held in the second launch alone
   and every file the entry names over the two; `suiteRun.test.ts` hands it files of its own [executed 2026-12-06, macOS arm64: with

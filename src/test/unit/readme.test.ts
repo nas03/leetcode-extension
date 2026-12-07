@@ -94,15 +94,14 @@ function table(header: string): string[] {
   return end < 0 ? lines : lines.slice(0, end);
 }
 
-// The messages the Troubleshooting table names: the backticked spans of its first column, with "…" and "(…)" (the
-// problem's title and number) removed. The other columns are written for the reader, not spelled by the code.
+/** The pieces of the table a row's first column holds: the backticked spans, with "…" and "(…)" (the problem's title and number) removed. */
+const spansOf = (row: string): string[] => [...row.split('|')[1].matchAll(/`([^`]+)`/g)]
+  .map((match) => match[1].replace(/"…"|\(…\)/g, '').trim())
+  .filter((piece) => piece !== '');
+
+// The messages the Troubleshooting table names: the pieces of each row's first column. The other columns are written for the reader, not spelled by the code.
 function troubleshootingPieces(): string[] {
-  const start = readme.indexOf('| The message contains');
-  const table = readme.slice(start, readme.indexOf('</details>', start));
-  const rows = table.split('\n').filter((row) => row.startsWith('| `'));
-  return rows.flatMap((row) => [...row.split('|')[1].matchAll(/`([^`]+)`/g)])
-    .map((match) => match[1].replace(/"…"|\(…\)/g, '').trim())
-    .filter((piece) => piece !== '');
+  return table('| The message contains').filter((row) => row.startsWith('| `')).flatMap(spansOf);
 }
 
 // The other way round (BACKLOG INFRA-8, INFRA-36). The spec above asks the code for each piece the table names; nothing asked the
@@ -136,106 +135,207 @@ function literal(node: ts.Expression, source: ts.SourceFile): string | undefined
 }
 
 /**
- * The expressions an argument ends in: itself; what parentheses hold; both branches of a conditional; what a constant of the
- * module's top level is declared with — one declared inside a function is not followed. So a call or a concatenation ends in
- * itself, which `literal` cannot read.
+ * What a name is declared with where it stands (INFRA-213): the initializer of the nearest declaration around it — a parameter's
+ * ends the search with nothing to follow; a block's or the module's gives what it was declared with, which a `declare` leaves out.
+ * Up to INFRA-36 a constant of the module's top level was followed under a name that a function shadows, its message read where the
+ * function's own is raised or shown.
  */
-function leavesOf(expression: ts.Expression, constants: Map<string, ts.Expression>): ts.Expression[] {
+function declaredFor(name: ts.Identifier): ts.Expression | undefined {
+  for (let node: ts.Node | undefined = name.parent; node; node = node.parent) {
+    if (ts.isFunctionLike(node) && node.parameters.some((parameter) => ts.isIdentifier(parameter.name) && parameter.name.text === name.text)) {
+      return undefined;
+    }
+    if (ts.isBlock(node) || ts.isSourceFile(node)) {
+      for (const statement of node.statements) {
+        if (ts.isVariableStatement(statement)) {
+          const declared = statement.declarationList.declarations.find(({ name: declared }) => ts.isIdentifier(declared) && declared.text === name.text);
+          if (declared) {
+            return declared.initializer;
+          }
+        }
+      }
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The expressions an argument ends in: itself; what parentheses hold; both branches of a conditional; what a name is declared with
+ * where it stands (`declaredFor`, each name followed once). So a call or a concatenation ends in itself, which `literal` cannot read.
+ */
+function leavesOf(expression: ts.Expression, followed: Set<number> = new Set()): ts.Expression[] {
   if (ts.isParenthesizedExpression(expression)) {
-    return leavesOf(expression.expression, constants);
+    return leavesOf(expression.expression, followed);
   }
   if (ts.isConditionalExpression(expression)) {
-    return [...leavesOf(expression.whenTrue, constants), ...leavesOf(expression.whenFalse, constants)];
+    return [...leavesOf(expression.whenTrue, followed), ...leavesOf(expression.whenFalse, followed)];
   }
-  const declared = ts.isIdentifier(expression) ? constants.get(expression.text) : undefined;
-  return declared ? leavesOf(declared, constants) : [expression];
+  const declared = ts.isIdentifier(expression) && !followed.has(expression.pos) ? declaredFor(expression) : undefined;
+  if (!declared) {
+    return [expression];
+  }
+  followed.add(expression.pos);
+  return leavesOf(declared, followed);
+}
+
+/** `a ?? b` or `a || b` (INFRA-213: a default may be written with either): either side may be the call. */
+function isChoice(node: ts.Node): node is ts.BinaryExpression {
+  return ts.isBinaryExpression(node) && (node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken
+    || node.operatorToken.kind === ts.SyntaxKind.BarBarToken);
+}
+
+/** The expression a call's name is read of: what parentheses hold, and under a `??` or `||` the left side. */
+function leftmost(expression: ts.Expression): ts.Expression {
+  while (ts.isParenthesizedExpression(expression) || isChoice(expression)) {
+    expression = ts.isParenthesizedExpression(expression) ? expression.expression : expression.left;
+  }
+  return expression;
 }
 
 /** The name a call is made by — `showErrorMessage` itself, a property of something (`deps.showErrorMessage`), or the dependency of a
- * default (`(deps.showErrorMessage ?? …)(…)`) —; nothing for any other callee. */
+ * default (`(deps.showErrorMessage ?? …)(…)`, `(deps.showErrorMessage || …)(…)`) —; nothing for any other callee. */
 function callName(callee: ts.Expression): string {
-  // What parentheses hold
-  while (ts.isParenthesizedExpression(callee)) {
-    callee = callee.expression;
-  }
-  if (ts.isBinaryExpression(callee) && callee.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken) {
-    return callName(callee.left);
-  }
-  return ts.isPropertyAccessExpression(callee) ? callee.name.text : ts.isIdentifier(callee) ? callee.text : '';
+  const read = leftmost(callee);
+  return ts.isPropertyAccessExpression(read) ? read.name.text : ts.isIdentifier(read) ? read.text : '';
 }
 
-/** Every message a TypeScript source raises or shows, in the order of its text. */
-function messagesIn(file: string, text: string): MessageSite[] {
-  // The fourth argument sets each node's parent, which a walk up from a declaration needs
+/**
+ * A source read as TypeScript: every message it raises or shows, in the order of its text, and — since INFRA-213 — each name of
+ * `SHOWN_BY` it writes where the reader accounts for no call of it, as `${line}: ${the name as written}`. The reader reads a call by its
+ * shape, and a line in a shape it cannot read shows a message no site sees: so the names are read too — a site's, an alias's declaration's, a
+ * property's value in an object literal handing the call on and a type's are accounted for, and any other is named.
+ */
+function readSource(file: string, text: string): { sites: MessageSite[]; unaccounted: string[] } {
+  // The fourth argument sets each node's parent, which a walk up from a name needs
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
-  const constants = new Map<string, ts.Expression>();
   const sites: { line: number; raised: boolean; how: string; node: ts.Expression }[] = [];
-  // The `const` statements of the module's top level
-  for (const statement of source.statements) {
-    if (ts.isVariableStatement(statement)) {
-      for (const { name, initializer } of statement.declarationList.declarations) {
-        if (ts.isIdentifier(name) && initializer) {
-          constants.set(name.text, initializer);
-        }
-      }
+  // The names the reader accounts for
+  const accounted = new Set<ts.Node>();
+  /** A name of `SHOWN_BY` written as a value — `deps.showErrorMessage`, `showErrorMessage` called by its own name, `deps['showErrorMessage']` —; a property's, a declaration's or an import's own name is none. */
+  const isName = (node: ts.Node): boolean =>
+    (ts.isPropertyAccessExpression(node) && SHOWN_BY.includes(node.name.text))
+    || (ts.isIdentifier(node) && !('name' in node.parent && node.parent.name === node)
+      && !ts.isImportSpecifier(node.parent) && !ts.isExportSpecifier(node.parent) && SHOWN_BY.includes(node.text))
+    || (ts.isStringLiteral(node) && ts.isElementAccessExpression(node.parent) && node.parent.argumentExpression === node && SHOWN_BY.includes(node.text));
+  /** The call an expression makes is accounted for: what its name is read of, where that is a name of `SHOWN_BY` */
+  const account = (expression: ts.Expression | undefined): void => {
+    const read = expression === undefined ? undefined : leftmost(expression);
+    if (read && isName(read)) {
+      accounted.add(read);
     }
-  }
-  // The names a dep's call is given under: `const report = deps.showErrorMessage ?? …` makes `report(…)` a call of `showErrorMessage` — called as itself, after
-  // its declaration, in the function it is declared in (the module's top level, for one declared there). Gathered in one pass and read in the next
-  const aliases: { name: string; call: string; declared: ts.Node; scope: ts.Node }[] = [];
-  const collect = (node: ts.Node): void => {
-    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
-      const aliased = callName(node.initializer);
-      if (SHOWN_BY.includes(aliased)) {
-        let scope: ts.Node = node;
-        while (!ts.isFunctionLike(scope) && !ts.isSourceFile(scope)) {
-          scope = scope.parent;
-        }
-        aliases.push({ name: node.name.text, call: aliased, declared: node, scope });
-      }
-    }
-    ts.forEachChild(node, collect);
   };
-  collect(source);
+  // The names a dep's call is given under: `const report = deps.showErrorMessage ?? …` makes `report(…)` a call of `showErrorMessage`, and so does
+  // `const { showErrorMessage: say } = deps` for `say(…)` — called as itself, after its declaration, in the function it is declared in (the module's
+  // top level, for one declared there). An alias of an alias is one too (INFRA-213) — each is declared before the next names it, as a `const` must
+  // be —, so the names are read as they are gathered
+  const aliases: { name: string; call: string; declared: ts.Node; scope: ts.Node }[] = [];
   /** The call of `SHOWN_BY` a callee makes: by its own name, or by the name it is an alias of. */
   const shownCallOf = (callee: ts.Expression): string => {
     const name = callName(callee);
     if (SHOWN_BY.includes(name)) {
       return name;
     }
-    const alias = ts.isIdentifier(callee) ? aliases.find((alias) => alias.name === callee.text && alias.declared.end <= callee.getStart(source) && callee.end <= alias.scope.end) : undefined;
+    const read = leftmost(callee);
+    const alias = ts.isIdentifier(read) ? aliases.find((alias) => alias.name === read.text && alias.declared.end <= read.getStart(source) && read.end <= alias.scope.end) : undefined;
     return alias?.call ?? '';
   };
-  // The default of a dep's call — the right side of a `??` whose left side names one of `SHOWN_BY`, `deps.showErrorMessage ?? ((message: string) =>
+  const collect = (node: ts.Node): void => {
+    if ((ts.isVariableDeclaration(node) || ts.isBindingElement(node)) && ts.isIdentifier(node.name)) {
+      // The property a binding names: the one spelled out — `const { showErrorMessage: say } = deps` —, else the name it binds
+      const aliased = ts.isVariableDeclaration(node) ? (node.initializer ? shownCallOf(node.initializer) : '')
+        : node.propertyName === undefined ? node.name.text
+          : ts.isIdentifier(node.propertyName) || ts.isStringLiteral(node.propertyName) ? node.propertyName.text : '';
+      if (SHOWN_BY.includes(aliased)) {
+        let scope: ts.Node = node;
+        while (!ts.isFunctionLike(scope) && !ts.isSourceFile(scope)) {
+          scope = scope.parent;
+        }
+        aliases.push({ name: node.name.text, call: aliased, declared: node, scope });
+        // A declaration's initializer, and the property a name destructured from deps is given by — `const { showErrorMessage: say } = deps` —
+        const given = ts.isVariableDeclaration(node) ? node.initializer : node.propertyName;
+        account(given !== undefined && !ts.isComputedPropertyName(given) ? given : undefined);
+      }
+    }
+    ts.forEachChild(node, collect);
+  };
+  collect(source);
+  // The default of a dep's call — the right side of a `??` or `||` whose left side names one of `SHOWN_BY`, `deps.showErrorMessage ?? ((message: string) =>
   // vscode.window.showErrorMessage(message))` — hands the message it is given on to VS Code: what is shown there is shown by the call that gave the message,
   // which is read where it stands, and is no message of the source's own. So a call under a default is no site; under any other `??` — the answer of a call,
   // taken as one of two — a call is a site as anywhere
-  const defaultOf = (node: ts.Node): ts.Node | undefined =>
-    ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken && SHOWN_BY.includes(callName(node.left)) ? node.right : undefined;
+  const defaultOf = (node: ts.Node): ts.Node | undefined => (isChoice(node) && SHOWN_BY.includes(callName(node.left)) ? node.right : undefined);
   const visit = (node: ts.Node, underDefault: boolean): void => {
-    // The compiler sees to the arguments — a kind and a message for a LeetCodeError, its message second; a message first for the rest
-    const args = ts.isCallExpression(node) || ts.isNewExpression(node) ? node.arguments ?? [] : [];
-    const constructed = ts.isNewExpression(node) ? node.expression.getText(source) : '';
-    const called = ts.isCallExpression(node) && !underDefault ? shownCallOf(node.expression) : '';
-    const raised = constructed === 'LeetCodeError' || constructed === 'Error';
-    const how = constructed === 'LeetCodeError' ? (ts.isStringLiteral(args[0]) ? args[0].text : args[0]?.getText(source)) ?? ''
-      : constructed === 'Error' ? 'Error' : called;
-    const message = constructed === 'LeetCodeError' ? args[1] : args[0];
-    if ((raised || SHOWN_BY.includes(called)) && message) {
-      sites.push({ line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1, raised, how, node: message });
+    if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
+      // The compiler sees to the arguments — a kind and a message for a LeetCodeError, its message second; a message first for the rest
+      const args = node.arguments ?? [];
+      const called = ts.isCallExpression(node) && !underDefault ? shownCallOf(node.expression) : '';
+      const raisedAs = callName(node.expression);
+      // An error by any name, as a class is named: constructed — `Error`, `LeetCodeError`, a built-in's —, or called as `Error` may be without `new` (INFRA-213)
+      const isLeetCodeError = raisedAs === 'LeetCodeError';
+      const raised = /^[A-Z]/.test(raisedAs) && raisedAs.endsWith('Error');
+      // A site's call, and a call under a default, which hands a message on
+      if (raised || called || underDefault) {
+        account(node.expression);
+      }
+      const how = isLeetCodeError ? (ts.isStringLiteral(args[0]) ? args[0].text : args[0]?.getText(source)) ?? '' : raised ? 'Error' : called;
+      const message = isLeetCodeError ? args[1] : args[0];
+      if ((raised || called) && message) {
+        sites.push({ line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1, raised, how, node: message });
+      }
+    }
+    // A property's value in an object literal hands the call on under its own name — a deps object made with
+    // `{ showErrorMessage: deps.showErrorMessage ?? … }`, its calls read where they are made. Under another key the call goes on under a name
+    // the reader does not read, so its name is read as any other's
+    if (ts.isPropertyAssignment(node) && ts.isObjectLiteralExpression(node.parent)
+      && (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) && SHOWN_BY.includes(node.name.text)) {
+      account(node.initializer);
     }
     const fallback = defaultOf(node);
     ts.forEachChild(node, (child) => visit(child, underDefault || child === fallback));
   };
   visit(source, false);
-  return sites.map((site) => {
-    const leaves = leavesOf(site.node, constants);
+  // In a type — `typeof vscode.window.showErrorMessage` — and in a doc comment a name calls nothing
+  const inType = (node: ts.Node): boolean => {
+    for (let up: ts.Node | undefined = node.parent; up; up = up.parent) {
+      if (ts.isTypeNode(up) || ts.isJSDoc(up)) {
+        return true;
+      }
+      if (ts.isStatement(up) || ts.isSourceFile(up)) {
+        return false;
+      }
+    }
+    return false;
+  };
+  const unaccounted: string[] = [];
+  const gather = (node: ts.Node): void => {
+    if (isName(node) && !accounted.has(node) && !inType(node)) {
+      // An element's access is named whole: `deps['showErrorMessage']`
+      const written = ts.isStringLiteral(node) ? node.parent.getText(source) : node.getText(source);
+      unaccounted.push(`${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}: ${written}`);
+    }
+    ts.forEachChild(node, gather);
+  };
+  gather(source);
+  const read = sites.map((site) => {
+    const leaves = leavesOf(site.node);
     return {
       file, line: site.line, raised: site.raised, how: site.how, argument: site.node.getText(source).replace(/\s+/g, ' ').trim(),
       messages: leaves.flatMap((leaf) => literal(leaf, source) ?? []),
       unreadable: leaves.some((leaf) => literal(leaf, source) === undefined),
     };
   });
+  return { sites: read, unaccounted };
+}
+
+/** Every message a TypeScript source raises or shows, in the order of its text. */
+function messagesIn(file: string, text: string): MessageSite[] {
+  return readSource(file, text).sites;
+}
+
+/** Each name of `SHOWN_BY` a source writes where the reader accounts for no call of it, as `${line}: ${the name as written}`: a message shown by a line the
+ * reader cannot read, to be written as it reads one or — a shape it should read — for the reader to be taught (INFRA-213). */
+function unaccountedIn(file: string, text: string): string[] {
+  return readSource(file, text).unaccounted;
 }
 
 /** Every TypeScript file under `src/` outside `src/test/`: the extension's sources, the specs left out. */
@@ -304,10 +404,52 @@ function namesNoFailure(piece: string): boolean {
   return NOT_A_FAILURE[piece] !== undefined || commandTitles.includes(piece);
 }
 
-/** Whether a row of the table names a piece of `message` — one that stands for a message by itself or, of those that name no failure, `Error:` beginning a message shown as an error. `how` is the message's. */
+/** Whether a piece of the table stands for `message` — it names a failure or, of those that name none, is `Error:` beginning a message shown as an error. `how` is the message's. */
+function stands(piece: string, message: string, how: string): boolean {
+  return message.includes(piece) && (!namesNoFailure(piece)
+    || (NOT_A_FAILURE[piece] === 'begins a message shown as an error' && SHOWN_AS_ERROR.includes(how) && message.startsWith(piece)));
+}
+
+/** Whether a row of the table names a piece of `message`: one of its pieces stands for it. */
 function hasRow(message: string, how: string, pieces: string[]): boolean {
-  return pieces.some((piece) => message.includes(piece) && (!namesNoFailure(piece)
-    || (NOT_A_FAILURE[piece] === 'begins a message shown as an error' && SHOWN_AS_ERROR.includes(how) && message.startsWith(piece))));
+  return pieces.some((piece) => stands(piece, message, how));
+}
+
+/** The commands whose messages a module shows or raises (INFRA-213): the seam of `LeetCode: Fetch Problem` serves two commands, as does the list, and `src/text/languages.ts`
+ * every command that asks for a language. A module in `SERVES_NONE` serves none and is held to any row — the crawler and the API raise for every command alike, and the
+ * rows of what they raise name the commands that show it. */
+const COMMANDS_OF: Partial<Record<string, string[]>> = {
+  'src/daily.ts': ['LeetCode: Fetch Daily Problem'],
+  'src/debugExamples.ts': ['LeetCode: Debug Examples'],
+  'src/fetchAndInsert.ts': ['LeetCode: Fetch Problem', 'LeetCode: Fetch Daily Problem'],
+  'src/newFile.ts': ['LeetCode: New Problem File'],
+  'src/pickProblem.ts': ['LeetCode: Fetch Problem', 'LeetCode: New Problem File'],
+  'src/problemFile.ts': ['LeetCode: New Problem File'],
+  'src/problemLink.ts': ['LeetCode: Open Problem in Browser', 'LeetCode: Copy Problem Link'],
+  'src/refreshList.ts': ['LeetCode: Refresh Problem List'],
+  'src/runExamples.ts': ['LeetCode: Run Examples'],
+  'src/showHints.ts': ['LeetCode: Show Hints'],
+  'src/text/languages.ts': ['LeetCode: Fetch Problem', 'LeetCode: Fetch Daily Problem', 'LeetCode: New Problem File'],
+};
+
+/** The modules that raise or show a message and serve no command of their own (INFRA-213): the API and the crawler raise for every command alike, and what the disk raises the
+ * seam reads by its code or shows behind `Error: `. Every module that raises or shows a message is in this list or in `COMMANDS_OF`: a module new to the tree is red until it is
+ * named by one — its commands told, or its serving none said. */
+const SERVES_NONE = ['src/leetcodeApi.ts', 'src/leetcodeCrawler.ts', 'src/problemFileDisk.ts'];
+
+/** The commands a row of the table names: a row says which command shows its message — `LeetCode: Run Examples` —, and one that names none is every command's. */
+const commandsOfRow = (row: string): string[] => commandTitles.filter((title) => row.includes(title));
+
+/** The commands named by the rows that stand for `message` of the module `file`, where each names one and none a command of the module's (INFRA-213): a message is held to
+ * a row of its own command's or of no command's — as `Error: ` is —, never to another command's alone. Empty where a row stands for it, and for a module that serves no
+ * command of its own, whose rows may name the commands that show what it raises. */
+function commandsOfAnotherRow(message: string, how: string, file: string): string[] {
+  const own = COMMANDS_OF[file];
+  if (own === undefined) {
+    return [];
+  }
+  const named = table('| The message contains').filter((row) => spansOf(row).some((piece) => stands(piece, message, how))).map(commandsOfRow);
+  return named.length > 0 && named.every((titles) => titles.length > 0 && titles.every((title) => !own.includes(title))) ? [...new Set(named.flat())] : [];
 }
 
 /** The readable messages of `sites` that no row names: where each is, how it is raised or shown, and the message. */
@@ -323,7 +465,7 @@ const messageSites = (): MessageSite[] => modules.flatMap((file) => messagesIn(f
 const shownAsErrors = (sites: MessageSite[]): MessageSite[] => sites.filter((site) => !site.raised && SHOWN_AS_ERROR.includes(site.how));
 
 describe('what a source raises or shows', () => {
-  it('is read as TypeScript: a string, a template, either branch of a conditional and a top-level constant — nothing else', () => {
+  it('is read as TypeScript: a string, a template, either branch of a conditional and a constant declared where it is read — nothing else', () => {
     const source = [
       "// new LeetCodeError('blocked', 'in a comment: not code')",
       'const SAID = `LeetCode said: ${said}`;',
@@ -354,14 +496,25 @@ describe('what a source raises or shows', () => {
       '(deps.showErrorMessage ?? ((message: string) => vscode.window.showErrorMessage(message)))(`Error: ${causeOf(error)}`);',
       "(deps.showErrorMessage('shown: a call under any other ??') ?? deps.showWarningMessage('shown: the ?? takes the answer of a call, and is no default'));",
       'report("called outside the function that declares the alias");',
-      'showInformationMessage: deps.showInformationMessage ?? (message => vscode.window.showInformationMessage(message)),',
+      // A property's value in an object literal hands the call on
+      'const handed = { showInformationMessage: deps.showInformationMessage ?? (message => vscode.window.showInformationMessage(message)) };',
+      "throw Error('a plain Error, called as it may be without new');",
+      "throw new TypeError('a built-in error by another name, read as a plain Error is');",
+      'const byBar = deps.showErrorMessage || ((message: string) => vscode.window.showErrorMessage(message));',
+      'byBar("a default written with ||");',
+      'const tell = deps.showWarningMessage ?? ((message: string) => vscode.window.showWarningMessage(message));',
+      'const say = tell;',
+      'say("called by an alias of an alias");',
+      'const { showErrorMessage: named } = deps;',
+      'named("called by a name destructured from deps");',
+      'function parametered(SHADOWED: string) { return new LeetCodeError(\'blocked\', SHADOWED); }',
     ].join('\n');
     const read = messagesIn('x.ts', source);
 
     // Line, whether raised, how, the messages and whether all of them were read — the lines of `source`, one-based; the file is left out. A call
-    // under a default of a dep — the right side of a `??` whose left side names one of `SHOWN_BY` — hands a message on and is no site; under any other `??` it is
+    // under a default of a dep — the right side of a `??` or `||` whose left side names one of `SHOWN_BY` — hands a message on and is no site; under any other `??` it is
     // one; `new Error()`, a `message` that is no argument of these calls and a call of another name are none either. A dep's call is known under the name it
-    // is given (`report`: called as itself, in the function that declares it) and by a default's dependency
+    // is given (`report`: called as itself, in the function that declares it), by a default's dependency and by the name of an alias (INFRA-213)
     expect(read.map(({ line, raised, how, messages, unreadable }) => [line, raised, how, messages, unreadable])).toEqual([
       [4, true, 'network', ['Could not reach LeetCode (unknown error).'], false],
       [5, true, 'network', ['Could not reach LeetCode.'], false],
@@ -370,8 +523,9 @@ describe('what a source raises or shows', () => {
       [8, true, 'blocked', ['LeetCode had a server error${http}.', 'LeetCode refused the request${http}.'], false],
       [9, true, 'blocked', ['LeetCode had a server error${http}.'], true],
       [10, true, 'blocked', [], true],
-      [11, true, 'blocked', ['declared at the top level'], false],
-      [12, true, 'blocked', [], true],
+      // A function's own constant is read where it stands, not the module's that its name shadows (INFRA-213)
+      [11, true, 'blocked', ['declared in a function'], false],
+      [12, true, 'blocked', ['declared in a function'], false],
       [13, true, 'Error', ['a plain Error, read since INFRA-36'], false],
       [14, true, 'blocked', [], true],
       [19, true, 'Error', ['declared at the top level'], false],
@@ -383,10 +537,64 @@ describe('what a source raises or shows', () => {
       [27, false, 'showErrorMessage', ['Error: ${causeOf(error)}'], false],
       [28, false, 'showErrorMessage', ['shown: a call under any other ??'], false],
       [28, false, 'showWarningMessage', ['shown: the ?? takes the answer of a call, and is no default'], false],
+      // INFRA-213: an error by any name, constructed or called; a default written with `||`; an alias of an alias; a name destructured from `deps`;
+      // and a parameter that shadows a constant: nothing declared to follow
+      [31, true, 'Error', ['a plain Error, called as it may be without new'], false],
+      [32, true, 'Error', ['a built-in error by another name, read as a plain Error is'], false],
+      [34, false, 'showErrorMessage', ['a default written with ||'], false],
+      [37, false, 'showWarningMessage', ['called by an alias of an alias'], false],
+      [39, false, 'showErrorMessage', ['called by a name destructured from deps'], false],
+      [40, true, 'blocked', [], true],
     ]);
     // The argument as typed is a name of `NAMED_BY_HAND`: its line breaks and indentation make it no other name, and a template keeps its backticks
     expect(read.find((site) => site.line === 14)?.argument).toBe('messageOf( outage)');
     expect(read.find((site) => site.line === 27)?.argument).toBe('`Error: ${causeOf(error)}`');
+  });
+  // BACKLOG INFRA-213. The reader reads a call by its shape, and what it cannot read is no site: a message shown by a line in such a shape was asked for no
+  // row and nothing was red. So each name of the three is read for where it stands, and one that no site, no alias's declaration, no property's value handing the
+  // call on and no type accounts for names its line. In the tree a line so written is made one the reader reads, or the reader is taught
+  it('names each place a source writes a message call by a shape the reader cannot read, and finds none in the tree (BACKLOG INFRA-213)', () => {
+    const unread = [
+      "deps['showErrorMessage']('by the access of an element');",
+      "(deps.show ?? deps.showErrorMessage)('the right side of a ?? whose left names none of the three');",
+      "deps.showErrorMessage.call(undefined, 'through .call');",
+      "deps.showErrorMessage.bind(deps)('through .bind');",
+      "(choice ? deps.showErrorMessage : keep)('a callee chosen by a conditional');",
+      'function defaulted(show = deps.showErrorMessage) { show("a default written in a parameter"); }',
+      'this.report = deps.showErrorMessage;',
+      'helper(deps.showErrorMessage);',
+      'const underAnotherKey = { show: deps.showErrorMessage };',
+    ].join('\n');
+    // None a site: the reader read nothing, and what is red is the names
+    expect(messagesIn('x.ts', unread)).toEqual([]);
+    expect(unaccountedIn('x.ts', unread)).toEqual([
+      "1: deps['showErrorMessage']",
+      '2: deps.showErrorMessage',
+      '3: deps.showErrorMessage',
+      '4: deps.showErrorMessage',
+      '5: deps.showErrorMessage',
+      '6: deps.showErrorMessage',
+      '7: deps.showErrorMessage',
+      '8: deps.showErrorMessage',
+      '9: deps.showErrorMessage',
+    ]);
+    // Accounted for: a site's call — by its own name, a dep's, vscode's —, an alias's declaration and the call of its default, the property a name
+    // destructured from deps is given by, a property's value in an object literal under one of the three names, and a type's
+    const accounted = [
+      "showErrorMessage('by its own name');",
+      "deps.showWarningMessage('by a dep');",
+      'vscode.window.showInformationMessage("by the window of vscode");',
+      'const report = deps.showErrorMessage ?? ((message: string) => vscode.window.showErrorMessage(message));',
+      'report("by an alias");',
+      'const handed = { showInformationMessage: deps.showInformationMessage ?? (message => vscode.window.showInformationMessage(message)) };',
+      'let typed: typeof vscode.window.showWarningMessage;',
+      'const { showErrorMessage: said } = deps;',
+      'said("by a name destructured from deps");',
+      "const quoted = { 'showInformationMessage': deps.showInformationMessage };",
+    ].join('\n');
+    expect(unaccountedIn('x.ts', accounted)).toEqual([]);
+    // The tree
+    expect(modules.flatMap((file) => unaccountedIn(file, read(file)).map((name) => `${file}:${name}`))).toEqual([]);
   });
 });
 
@@ -1591,6 +1799,47 @@ describe('README.md', () => {
     for (const piece of Object.values(NAMED_BY_HAND)) {
       expect(troubleshootingPieces(), `NAMED_BY_HAND: ${piece}`).toContain(piece);
     }
+    // A piece names a failure (INFRA-213): one that names none stands for no message, and `Error:` stands at a site shown as an error or at a plain Error, which a
+    // command shows behind the prefix — nowhere else is the way out a row of another kind
+    for (const [argument, piece] of Object.entries(NAMED_BY_HAND)) {
+      const sites = messageSites().filter((site) => site.unreadable && site.argument === argument);
+      expect(!namesNoFailure(piece) || (piece === 'Error:' && sites.length > 0 && sites.every((site) => site.how === 'Error' || SHOWN_AS_ERROR.includes(site.how))),
+        `NAMED_BY_HAND: ${argument} names no failure by ${piece}`).toBe(true);
+    }
+  });
+
+  // BACKLOG INFRA-213 (a). A message was held to a row of any command's: one shown by a module that serves other commands passed by the row of `LeetCode: Run Examples`. A
+  // row that names a command is that command's alone; one that names none is every command's
+  it('holds a message to a row that names one of its module\'s commands or none, and never to another command\'s alone (BACKLOG INFRA-213)', () => {
+    // The table's commands are the manifest's, and each command's is here with a module of the tree: a new command is added with its module
+    for (const [file, titles] of Object.entries(COMMANDS_OF)) {
+      expect(modules, file).toContain(file);
+      for (const title of titles ?? []) {
+        expect(commandTitles, `${file}: ${title}`).toContain(title);
+      }
+    }
+    for (const title of commandTitles) {
+      expect(Object.values(COMMANDS_OF).flat(), title).toContain(title);
+    }
+    // Every module that raises or shows a message is in `COMMANDS_OF` or, serving no command of its own, in `SERVES_NONE`: a module new to the tree is classified before a
+    // message of it passes, and a name in either that no message of the tree needs is red
+    const withMessages = [...new Set(messageSites().map(({ file }) => file))].sort();
+    expect(withMessages.filter((file) => COMMANDS_OF[file] === undefined), 'modules that raise or show a message and are in neither table: name their commands in COMMANDS_OF, or name them in SERVES_NONE').toEqual(SERVES_NONE);
+    expect(Object.keys(COMMANDS_OF).filter((file) => !withMessages.includes(file))).toEqual(['src/text/languages.ts']);
+    // Shown by a module that serves none of the commands its row names: named. By a module of that command's, with a message one of whose rows names none — as the rows
+    // of `Error: ` are, beside rows of four commands — and with one no row stands for: nothing
+    expect(commandsOfAnotherRow('Run Examples runs a file on disk: save the active file first.', 'showErrorMessage', 'src/debugExamples.ts')).toEqual(['LeetCode: Run Examples']);
+    expect(commandsOfAnotherRow('Debug Examples debugs Python alone: the active file is not a Python file.', 'showErrorMessage', 'src/debugExamples.ts')).toEqual([]);
+    expect(commandsOfAnotherRow('Error: no document', 'showErrorMessage', 'src/debugExamples.ts')).toEqual([]);
+    expect(commandsOfAnotherRow('No row stands for this message', 'showErrorMessage', 'src/debugExamples.ts')).toEqual([]);
+    // A module that serves no command of its own is held to any row: the crawler raises `LeetCode has no problem "…"`, whose rows are Show Hints' and Run Examples'
+    expect(commandsOfAnotherRow('LeetCode has no problem "two-sum" (1).', 'not-found', 'src/leetcodeCrawler.ts')).toEqual([]);
+    // The tree
+    const ofAnotherCommand = (message: string, how: string, file: string, line: number): string[] => {
+      const commands = commandsOfAnotherRow(message, how, file);
+      return commands.length === 0 ? [] : [`${file}:${line} (${how}): ${message} — its rows name ${commands.join(', ')}, none of this module's`];
+    };
+    expect(messageSites().flatMap(({ file, line, how, messages }) => messages.flatMap((message) => ofAnotherCommand(message, how, file, line)))).toEqual([]);
   });
 
   // BACKLOG P2-298. The catalogue is written by hand, and README's search text is held to what the search lists over it: so its difficulties
