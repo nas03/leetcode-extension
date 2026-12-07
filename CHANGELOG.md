@@ -5,6 +5,17 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 ## [Unreleased]
 
 ### Fixed
+- **A notebook switched away from is shown again before its cell takes the problem**: run in a notebook's cell, with another file shown
+  over the notebook while LeetCode answered, the problem went into the hidden cell — on recent VS Code the notebook stayed behind the
+  other file, the success message naming a problem nowhere in sight. The notebook is now shown again in front of its group first, as a
+  text file is (BACKLOG P2-469).
+- **The view follows the cursor to the line after a problem that went in**: the cursor is put on the line after the problem, and in a
+  long file whose view was away from there it stood out of sight. The editor now scrolls to that line, as little as it must; a view
+  that shows it already does not move (BACKLOG P2-430).
+- **A problem fetched at the top of a file no longer pushes its shebang or encoding declaration down**: with `leetcode.insertPosition`
+  at `top`, the problem went above the first line, so a file that started with `#!/usr/bin/env python3` no longer ran as a script and a
+  `# -*- coding: … -*-` line left the first two lines, where alone Python honours it. The problem now goes below them, and its docstring is
+  still the module's first statement (BACKLOG P2-15).
 - **README's links at its top went nowhere on GitHub**: the links to Features, Usage, Demo and Development named the headings without
   the emoji they begin with, where GitHub's anchor of `## 📸 Demo` is `#-demo`. Each link of README to a heading now takes GitHub's
   form (BACKLOG P2-467).

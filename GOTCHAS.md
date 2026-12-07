@@ -922,8 +922,9 @@ written before that day — is this list.
   BACKLOG P2-434; a throwaway spec of the suite since removed]: a notebook of one code cell opened by `vscode.open` of its `.ipynb` on disk has
   its cell's editor the active one — of no `viewColumn`, its document of the scheme `vscode-notebook-cell`, the group's tab the notebook's —;
   with an untitled file shown over it in its group, that editor was still listed right after the show and for the 5 s polled after it, with
-  no visible notebook editor and `activeTextEditor` the untitled file. So the seam, which asks first whether the editor the command read is
+  no visible notebook editor and `activeTextEditor` the untitled file. So the seam, which asked first whether the editor the command read is
   visible, put the problem into the hidden cell, with the success message; afterwards the notebook's tab was inactive on 1.149.0 and the active
   one again on 1.74.0. The seam's report of a closed file for a cell's editor — no text tab, no diff holds its document — is reached only by an
-  editor VS Code no longer lists, which no run showed; a unit row pins it as a KNOWN QUIRK (`src/test/unit/fetchAndInsert.test.ts`), and whether
-  the notebook is shown again first is BACKLOG P2-469, a human's. Not read: Linux, Windows, a notebook in another group or closed meanwhile.
+  editor VS Code no longer lists, which no run showed; a unit row pins it as a KNOWN QUIRK (`src/test/unit/fetchAndInsert.test.ts`), and since
+  BACKLOG P2-469 (a human's decision) the seam shows the notebook again first — `vscode.open` of its URI in its tab's group (`notebookShownAgain`),
+  its tab the active one afterwards in the suite's spec. Not read: Linux, Windows, a notebook in another group or closed meanwhile.

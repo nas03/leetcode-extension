@@ -4249,7 +4249,7 @@ the throwaway's runs on both versions aside. Review: loop-reviewer, APPROVE, no 
 hidden one, `edit`'s `true` inferred from the success message, "5 s and more" where 5 s was polled; its follow-up, the unit file's header naming
 describes by position, stale before this item, not filed. (2026-12-07)
 
-### [ ] P2-469 · A notebook cell's editor hidden meanwhile takes the problem unseen: VS Code keeps listing it among the visible editors `S`
+### [x] P2-469 · A notebook cell's editor hidden meanwhile takes the problem unseen: VS Code keeps listing it among the visible editors `S`
 **Why:** P2-434's reading [executed 2026-12-06, macOS arm64, VS Code 1.149.0 and 1.74.0, a throwaway since removed]: with another file shown over
 a notebook in its group while LeetCode answered, the cell's editor the command read stayed among `visibleTextEditors` for the 5 s polled, no notebook
 editor visible, so `editorShowing` (`src/fetchAndInsert.ts`) took it at its first branch and the problem went into the hidden cell, the success
@@ -4264,6 +4264,13 @@ P2-185); the user is never left with a problem inserted where nothing shows it. 
 afterwards on both versions.
 **Notes:** needs human. Not read: whether the cell's editor ever leaves `visibleTextEditors` while its notebook is hidden, a notebook in another
 group, a notebook closed meanwhile, Linux, Windows.
+**Done:** this commit — `notebookShownAgain` (`src/fetchAndInsert.ts`), first in `editorShowing`: for a cell's document whose notebook no
+notebook editor shows and a tab holds, `vscode.open` of the notebook's URI in that tab's group, the focus by P2-185's rule; a refused
+command is let be. Suite (`fetchAndInsert.test.ts`): a one-cell `.ipynb` on disk, an untitled file shown over it meanwhile — the problem
+in the cell and the notebook's tab active afterwards, red before the change at the tab (1.149.0); the floor's run below. Unit, `vscode`
+mocked: the command and its options in the active group and in another, none for a notebook shown; P2-434's KNOWN QUIRK row unchanged.
+README's sentence on a file switched away from, CHANGELOG, GOTCHAS.md. Known limit: a notebook closed meanwhile, or the cell's editor no
+longer listed, as before. Review: adversarial self-review (2026-12-07).
 
 ### [x] P2-471 · On Windows, P2-57's spec read the store empty right after two fetches had kept the list in it `S`
 **Why:** CI run 47689371191, `windows-latest`, VS Code 1.149.0, 377 passing and 2 failing: in `src/test/suite/problemList.test.ts`, "a crawler
@@ -4464,7 +4471,7 @@ is recorded as a known limit in GOTCHAS.md, in the diff editor's bullet, where i
 the human's road. Not read, as the decision leaves it: why P2-180's spec is pending on the floor in a window without the desktop's focus.
 No extension run — no suite file changed. Gate: `npm run check` exit 0 (4257 tests in 63 files). (2026-12-06)
 
-### [ ] P2-430 · The cursor is on the line after a problem that went in, and the view does not follow it: out of sight in a long file `S`
+### [x] P2-430 · The cursor is on the line after a problem that went in, and the view does not follow it: out of sight in a long file `S`
 **Why:** Found while building P2-90. The seam sets the cursor on the line after the problem through `editor.selection`, and a cursor set through
 the API does not scroll the editor to it (GOTCHAS.md, its last bullet; [executed 2026-12-03, VS Code 1.149.0]). In a file long enough that
 the view is away from the problem the cursor now stands out of sight, where before P2-90 it stayed in view on its line; the first keystroke goes
@@ -4477,6 +4484,14 @@ top —, and where something is: the seam reveals it on the editor that took the
 insert with the view scrolled away beforehand, README's paragraph on `leetcode.insertPosition` says so, and P2-90's record names the change.
 **Decision (human, 2026-12-07 — the user asked the integrator to decide for them):** `revealRange` of the line after the problem, as little as VS
 Code scrolls (`TextEditorRevealType.Default`): the cursor comes into sight and a view that already shows it does not move. A fix for release 1.1.
+**Done:** this commit — `fetchAndInsert` (`src/fetchAndInsert.ts`) reveals the line after the problem on the editor that took it,
+`revealRange(…, TextEditorRevealType.Default)`, right after it sets the cursor; a replaced description, which moves no cursor, reveals
+nothing. Suite (`fetchAndInsert.test.ts`): a view scrolled to the end of 400 lines (394 to 412 in the run) shows the line after the problem
+once it is in — red before the change —, and a view at the start does not move — red under `AtTop`. Unit, `vscode` mocked: the line and
+`Default` asked of the editor that took the problem, nothing of the one the command read when the file was shown again, of a replaced
+description or of an edit refused twice — three red before the change. README's paragraph of `leetcode.insertPosition`, CHANGELOG,
+CLAUDE.md's Layout, P2-90's record. Known limit: measured on 1.149.0, macOS arm64, in a window without the desktop's focus; the floor
+by its run alone. Review: adversarial self-review (2026-12-07).
 
 ### [x] P2-427 · A diff in front of the file's own group, its side the active editor, of no column: the file shown again takes no focus `S`
 **Why:** From the review of P2-191's record, by reading; not run. `editorShowing` (`src/fetchAndInsert.ts`) asks for the focus when VS Code's
@@ -7140,6 +7155,7 @@ to its end, 367 to 400, kept it with the cursor set to line 200, and kept it aft
 cursor to line 12]. In a long file whose view is away from the problem the cursor now stands out of sight, where before it stayed in view on its
 line; what is typed next goes to the problem all the same, and VS Code scrolls there on the first keystroke [read, not run]. Whether the seam
 reveals the line — as little as VS Code need scroll, or with the problem's first line at the top — is a human's call (P2-430, the inbox).
+**Built since (P2-430, 2026-12-07):** the seam reveals the line after the problem, as little as VS Code scrolls (`TextEditorRevealType.Default`).
 **Decision (the loop's, to be overturned):** the decision names the inserted problem and its Done when the insert: a replaced description moves
 no cursor. The user's solution is under a replaced description, and the cursor is where they write it; moved to the line after the new
 description, it would leave the solution for the top of the file at every fetch of the same problem. Ruled otherwise, the change is small: one
@@ -9512,7 +9528,7 @@ descriptions, as P0-5a did, or reports BLOCKED. Whoever reads `handoff/` also co
 **Done:** this commit — closed unbuilt, a known limit (human, 2026-12-07 — the user's words: "Close them", under the feature freeze for release
 1.1, "focus on completing the project"): what the **Why:** above describes stands as it is, recorded here; nothing was changed for it.
 
-### [ ] P2-15 · Inserting at (0,0) buries a shebang or an encoding declaration `S`
+### [x] P2-15 · Inserting at (0,0) buries a shebang or an encoding declaration `S`
 **Why:** Review of P0-6, which changes the docstring, not where it goes. `fetchAndInsert` inserts at (0,0) (`src/fetchAndInsert.ts`, "Insert
 at the beginning of the file"), so in a file that starts with `#!…` the shebang stops being its first line (the file no longer runs as a script),
 and a `# -*- coding: … -*-` line leaves the first two lines, where alone Python honours it (a file that really is not UTF-8 then fails to run).
@@ -9524,6 +9540,15 @@ first statement; an extension test in `src/test/suite/fetchAndInsert.test.ts` co
 function of the setting, the document's lines and the cursor. The `top` case is one branch there, which has the lines at hand: the shebang and the
 encoding line are read in that branch, and its unit specs are `src/test/unit/insertPosition.test.ts`'s. The seam needs no change. That the docstring
 is still the module's first statement below them is what `docstringUrl` reads already (it skips comment lines to find the docstring).
+**Done:** this commit — at `top` the text goes below a shebang on the first line and an encoding declaration Python honours (the first
+line, or the second under a blank or comment line; PEP 263's expression): `leadingLines`, `src/insertPosition.ts`, read by `insertion`'s
+`top` branch; a document that is no more than them gets the text on a new line (`lineBreakBefore`). `commentsStart` (`src/text/python.ts`)
+reads past the same lines in every syntax, so a re-fetch still replaces comments put under a `#` line comment's or a block's declaration
+(a docstring's opener skipped comments already). Specs: `insertPosition.test.ts` (18 specs), `comments.test.ts` (every language), and
+five suite specs in `fetchAndInsert.test.ts` — shebang, declaration, both, both with CRLF, a shebang with no line break — that read the
+docstring's URL by `docstringUrl` and the cursor after it; all five red with the rule taken out (`0 * leadingLines`). README's
+Settings row, CHANGELOG, CLAUDE.md's Layout. Known limit: a title line of the extension's that itself matched the declaration's
+expression on line 1 or 2 would be read as one — no captured title holds `coding:` or `coding=`. Review: adversarial self-review (2026-12-07).
 
 ### [x] P2-16 · Characters a browser shows differently: `&#128;`–`&#159;`, spaces and marks, names without a semicolon `S`
 **Decision (human, 2026-12-01 — the user asked the integrator to take its recommendation):** the proposal below, group by group: (1) follow a browser — the Windows-1252 character for `&#128;`–`&#159;`; (2) every space-like character (U+00A0, U+2000–U+200A) a plain space before the whitespace cleanup, and `&zwnj;`, `&zwj;`, `&lrm;`, `&rlm;` dropped as the zero-width space is; (3) U+2028 and U+2029 a line break, every other control character but tab dropped; (4) follow a browser for the legacy names without a semicolon. Unblocked.

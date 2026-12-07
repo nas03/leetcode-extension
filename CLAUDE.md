@@ -72,7 +72,8 @@ src/favourites.ts        the problems starred in the list (P1-6), kept in the ac
                         P2-122, P2-55) (pure: no `vscode` import — the store is the list's, `src/pickProblem.ts`)
 src/insertPosition.ts    insertPosition(setting): the position the setting `leetcode.insertPosition` names — `top` (the default) or `cursor`;
                         documentLines(text): a document's text as VS Code counts its lines (CRLF, CR and LF end one);
-                        insertion(position, lines, cursor): where the text goes in a document of `lines` — above the first line, or by
+                        insertion(position, lines, cursor): where the text goes in a document of `lines` — above the first line (below a leading
+                        shebang and encoding declaration, `leadingLines`, P2-15), or by
                         the cursor in whole lines: above the cursor's line when the cursor is at its start, otherwise below that line, on
                         a new line when no line follows it (pure; P1-4a); given `replacing` — the lines of the description of the same
                         problem at the start of the document (`problemComments`, `src/text/python.ts`) —, the text takes their place
@@ -83,7 +84,7 @@ src/fetchAndInsert.ts   fetchAndInsert(editor, problem, deps): the UI seam — f
                         `leetcode.insertPosition` says (`insertion`; `insertPositionSetting` reads the setting and `deps.insertPositionSetting`
                         replaces the reader; it and the cursor are read once LeetCode has answered; P1-4a). Once a problem is in whole, the cursor
                         stands on the line after it, at its start, on the editor that took it — one cursor, wherever it was; of a replaced description
-                        no cursor is moved (P2-90, a human's decision; the view does not follow it: BACKLOG P2-430).
+                        no cursor is moved (P2-90, a human's decision); the view follows the cursor, as little as VS Code scrolls (`revealRange`, P2-430).
                         Where the rule says so, the lines of the description the extension wrote for that problem are replaced by the
                         new comments (`formatProblemComments`): the code under them stays, the starter is not written again, and the
                         message says so (P1-4b). Of a problem that came in another language than the one asked for (`askedLanguage` beside `language`, P2-301)

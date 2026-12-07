@@ -143,7 +143,8 @@ add the line for your platform (only the Mac line was measured):
    over what you switched to there — and it takes the focus when that group had it, whatever had it in the group: a file, the
    Settings, a preview or a notebook; so what you type next goes into the problem's file. With the focus in another group, it does not. A file open in a diff editor alone —
    no tab of its own, as a changed file opened from Source Control has — counts as open too: the diff is shown again in front of
-   its group, and the problem goes into the file's side; the focus as just said. A focus that moved on from that
+   its group, and the problem goes into the file's side; the focus as just said. Run in a notebook's cell, the notebook is shown
+   again in front of its group before the cell takes the problem, the focus as just said. A focus that moved on from that
    group to the terminal or a QuickPick meanwhile is not told apart: the file shown again takes it there too. A file you closed
    meanwhile is not opened again, and that is reported. Something typed into the file as the problem goes in is no
    obstacle by itself: the problem is put in once more, by the file as it is by then — above what you typed, or by the
@@ -425,7 +426,7 @@ breakpoints. Nothing is written to `.vscode/launch.json`: the debug configuratio
 | `leetcode.requestTimeoutSeconds` | `15` | After how many seconds a request LeetCode has not answered is given up, by every command that asks LeetCode — and reported as `LeetCode did not answer in time` (see "Troubleshooting"). From `1` to `600`. A value the setting does not take — `0`, a negative number, more than `600`, a string — counts as `15` |
 | `leetcode.workspaceFolder` | *(empty)* | The folder `LeetCode: New Problem File` puts a problem's file in. An absolute path, or a path inside the workspace's first folder. Empty: a folder named `leetcode` in the workspace's first folder |
 | `leetcode.language` | `auto` | The language `LeetCode: Fetch Problem`, `LeetCode: Fetch Daily Problem` and `LeetCode: New Problem File` write a problem in: one of the values the setting offers, as LeetCode names them (`java`, `golang`, `cpp`, `python3`, …), or `auto` for the language of the file — Python3 for the file `LeetCode: New Problem File` makes |
-| `leetcode.insertPosition` | `top` | Where `LeetCode: Fetch Problem` and `LeetCode: Fetch Daily Problem` put a problem in the file that was active: `top`, above its first line; `cursor`, where the cursor is — above the line the cursor is on when the cursor is at its start, otherwise below that line. No line of the file is cut in two, and nothing of it is removed. Once the problem is in, the cursor stands on the line after it, at its start. The description of the same problem is replaced where the problem goes, not put in twice (see [Quick Start](#quick-start)) |
+| `leetcode.insertPosition` | `top` | Where `LeetCode: Fetch Problem` and `LeetCode: Fetch Daily Problem` put a problem in the file that was active: `top`, above its first line — below a shebang (`#!…`) and an encoding declaration (`# -*- coding: … -*-`) the file starts with, which stay its first lines; `cursor`, where the cursor is — above the line the cursor is on when the cursor is at its start, otherwise below that line. No line of the file is cut in two, and nothing of it is removed. Once the problem is in, the cursor stands on the line after it, at its start. The description of the same problem is replaced where the problem goes, not put in twice (see [Quick Start](#quick-start)) |
 
 `leetcode.keepExamples`, `leetcode.showHeader` and `leetcode.makeRunnable` are read each time a problem is fetched, so a
 change to one of them applies to the next problem you fetch.
@@ -474,7 +475,8 @@ a file that does not end with one. Nothing selected is removed, and of several c
 when LeetCode has answered, wherever it was moved to meanwhile. A value the setting does not offer — a typo, another case — is read
 as `top`, and nothing is reported. `LeetCode: New Problem File` writes a file of its own and does not read the setting.
 Once the problem is in, the cursor stands on the line after it, at its start — one cursor, wherever it was before —, ready to write
-under the problem. When the description of the same problem is replaced instead, the extension moves no cursor: VS Code puts it.
+under the problem. Where that line is out of sight, the editor scrolls to it, as little as it must; a view that shows it already does
+not move. When the description of the same problem is replaced instead, the extension moves no cursor: VS Code puts it.
 
 ## 📸 Demo
 

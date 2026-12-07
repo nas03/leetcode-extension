@@ -6,6 +6,7 @@
 // Pure: no I/O, no `vscode` import. `LeetCodeProblem` is a type-only import: erased when compiled, so this
 // module never loads the crawler.
 import type { LeetCodeProblem } from '../leetcodeCrawler';
+import { leadingLines } from '../insertPosition';
 import { lineBreaksOfPlainText } from './html';
 import { CommentStyle, LANGUAGES, languageBySlug, ProblemLanguage, PYTHON } from './languages';
 
@@ -329,11 +330,16 @@ function docstringOpener(lines: readonly string[]): number {
 /**
  * The line the comments `comments` name open on in a document of `lines`: the first that is neither blank nor a shebang — which a text
  * keeps on the first line of a file, above the description, where alone a kernel reads it (`formatProblemContent`) — and, for a docstring,
- * nor a comment, which Python lets stand above it, an encoding line among them (`docstringOpener`). `-1` when the document has no such
+ * nor a comment, which Python lets stand above it, an encoding line among them (`docstringOpener`) — and in every syntax not an encoding
+ * declaration the document starts with, below which a fetch at `top` puts the comments (`leadingLines`, BACKLOG P2-15). `-1` when the document has no such
  * line. `problemComments` and the two readers of the header's URL, `docstringUrl` and `problemUrl`, look for the comments from this line.
  */
 function commentsStart(lines: readonly string[], comments: CommentStyle): number {
-  return comments.kind === 'docstring' ? docstringOpener(lines) : lines.findIndex(line => line.trim() !== '' && !line.startsWith('#!'));
+  // Under the shebang and the encoding declaration a fetch at `top` keeps on top (`leadingLines`, BACKLOG P2-15): no line of the comments
+  const kept = leadingLines(lines);
+  return comments.kind === 'docstring'
+    ? docstringOpener(lines)
+    : lines.findIndex((line, index) => index >= kept && line.trim() !== '' && !line.startsWith('#!'));
 }
 
 /**

@@ -194,6 +194,36 @@ async function diffShownAgain(editor: vscode.TextEditor): Promise<vscode.TextEdi
 }
 
 /**
+ * Shows again the notebook a cell's `document` belongs to, in front of the group its tab is in, where another file was shown over it meanwhile
+ * (BACKLOG P2-469, a human's decision: as a text file switched away from is shown again, P2-41, P2-185) — by VS Code's command `vscode.open` of
+ * the notebook's URI in that group, with the focus when that group is VS Code's active one (`isActiveGroup`). VS Code keeps the cell's editor
+ * among the visible editors with its notebook hidden [executed 2026-12-06, VS Code 1.74.0 and 1.149.0; GOTCHAS.md], so without this the problem
+ * went into the hidden cell, and on 1.149.0 the notebook stayed behind the other file. Nothing is done for a document that is no notebook
+ * cell's, for a notebook a notebook editor shows, and for one no tab holds; a refused command is let be — the cell takes the problem as before.
+ */
+async function notebookShownAgain(document: vscode.TextDocument): Promise<void> {
+  if (document.uri.scheme !== 'vscode-notebook-cell') {
+    return;
+  }
+  const notebook = vscode.workspace.notebookDocuments.find((open) => open.getCells().some((cell) => cell.document === document));
+  if (notebook === undefined) {
+    return;
+  }
+  const uri = notebook.uri.toString();
+  if (vscode.window.visibleNotebookEditors.some((visible) => visible.notebook.uri.toString() === uri)) {
+    return;
+  }
+  const group = vscode.window.tabGroups.all.find((candidate) => candidate.tabs.some((tab) =>
+    tab.input instanceof vscode.TabInputNotebook && tab.input.uri.toString() === uri));
+  if (group === undefined) {
+    return;
+  }
+  // `Thenable` has no `catch`
+  await vscode.commands.executeCommand('vscode.open', notebook.uri, { viewColumn: group.viewColumn, preserveFocus: !isActiveGroup(group.viewColumn) })
+    .then(() => undefined, () => undefined);
+}
+
+/**
  * The editor to insert into once LeetCode has answered (BACKLOG P2-41, P2-180): `editor` while it is visible; when another file was shown in
  * its group meanwhile — VS Code then calls the editor closed and refuses an edit to it, though its document is still open — the
  * editor that shows that document elsewhere — in another group, or as a side of a diff editor in front of its own: either side, by a
@@ -208,6 +238,7 @@ async function diffShownAgain(editor: vscode.TextEditor): Promise<vscode.TextEdi
  * VS Code may keep the document of a file on disk after its tab was closed, and such a file is not opened again.
  */
 async function editorShowing(editor: vscode.TextEditor): Promise<vscode.TextEditor | undefined> {
+  await notebookShownAgain(editor.document);
   if (vscode.window.visibleTextEditors.includes(editor)) {
     return editor;
   }
@@ -263,7 +294,8 @@ async function editorShowing(editor: vscode.TextEditor): Promise<vscode.TextEdit
  * and the second would not, when nothing is written (BACKLOG P2-203). A failed fetch is reported as an error message,
  * and so is a document closed meanwhile and an edit refused twice or not tried again; nothing is inserted then. Once the problem is
  * in, the cursor stands on the line after it, at the line's start, wherever it was (BACKLOG P2-90, a human's decision; `lineAfter`,
- * src/insertPosition.ts); of a replaced description the cursor is left where VS Code puts it.
+ * src/insertPosition.ts), and the view follows it as little as VS Code scrolls (P2-430); of a replaced description the cursor is left
+ * where VS Code puts it.
  */
 export async function fetchAndInsert<TProblem>(
   editor: vscode.TextEditor | undefined,
@@ -371,6 +403,9 @@ export async function fetchAndInsert<TProblem>(
             if (replacement === undefined) {
                 const after = lineAfter(place, text);
                 target.selection = new vscode.Selection(after, 0, after, 0);
+                // A cursor set through the API scrolls nothing (GOTCHAS.md): the view follows it, as little as VS Code scrolls — a view that
+                // shows the line already does not move (BACKLOG P2-430, a human's decision)
+                target.revealRange(new vscode.Range(after, 0, after, 0), vscode.TextEditorRevealType.Default);
             }
         }
       }

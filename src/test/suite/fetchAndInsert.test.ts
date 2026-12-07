@@ -11,7 +11,7 @@ import * as vscode from 'vscode';
 import { FetchAndInsertDeps, fetchAndInsert, outputPanelMessage, ProblemSelection } from '../../fetchAndInsert';
 import { LeetCodeError } from '../../leetcodeApi';
 import { LeetCodeProblem } from '../../leetcodeCrawler';
-import { formatProblemContent } from '../../text/python';
+import { docstringUrl, formatProblemContent } from '../../text/python';
 import { asVSCodeWritesIt, inLineEndingsOf, removeFolder } from './everyOS';
 import { withOutputChannel } from './outputPanel';
 import { openUntitled } from './untitled';
@@ -460,6 +460,43 @@ suite('fetchAndInsert', () => {
         assert.deepStrictEqual(shown.fetched, [selection]);
         assert.deepStrictEqual(shown.errors, []);
         assert.deepStrictEqual(shown.information, ['Successfully fetched problem: Binary Tree Inorder Traversal (Easy)']);
+    });
+
+    // BACKLOG P2-469 (a human's decision, 2026-12-07): a notebook whose cell the command ran in, hidden meanwhile behind another file of its group, is
+    // shown again in front of its group before the cell takes the problem, as a text file is. [executed 2026-12-06, VS Code 1.74.0 and 1.149.0, P2-434's
+    // record] VS Code kept the cell's editor among the visible editors with the notebook hidden, and the problem went into the hidden cell — on 1.149.0
+    // the notebook stayed behind the other file
+    test('a notebook whose cell the command ran in, hidden meanwhile behind another file, is shown again in front of its group and its cell takes the problem', async () => {
+        const folder = await mkdtemp(path.join(os.tmpdir(), 'leetcode-notebook-'));
+        const file = path.join(folder, 'probe.ipynb');
+        try {
+            const cell = { cell_type: 'code', execution_count: null, metadata: {}, outputs: [], source: ['x = 1'] };
+            await writeFile(file, JSON.stringify({ cells: [cell], metadata: {}, nbformat: 4, nbformat_minor: 5 }));
+            const uri = vscode.Uri.file(file);
+            await vscode.commands.executeCommand('vscode.open', uri);
+            await until(() => vscode.window.activeTextEditor?.document.uri.scheme === 'vscode-notebook-cell', 'the cell\'s editor active');
+            const editor = vscode.window.activeTextEditor as vscode.TextEditor;
+            const notebookTab = () => vscode.window.tabGroups.all.flatMap((group) => group.tabs)
+                .find((tab) => tab.input instanceof vscode.TabInputNotebook && tab.input.uri.toString() === uri.toString());
+            const other = await openUntitled('python', 'other\n');
+            const shown = nothingShown();
+
+            await fetchAndInsert(editor, selection, fetchedMeanwhile(shown, async () => {
+                await vscode.window.showTextDocument(other);
+                // The premise: the notebook is behind the other file, no notebook editor visible
+                await until(() => notebookTab()?.isActive === false && vscode.window.visibleNotebookEditors.length === 0, 'the notebook hidden');
+            }));
+
+            assert.strictEqual(editor.document.getText(), formatProblemContent(problem) + 'x = 1');
+            assert.strictEqual(other.getText(), 'other\n');
+            await until(() => notebookTab()?.isActive === true, 'the notebook\'s tab active');
+            assert.ok(vscode.window.visibleNotebookEditors.some((visible) => visible.notebook.uri.toString() === uri.toString()), 'the notebook visible');
+            assert.deepStrictEqual(shown.errors, []);
+            assert.deepStrictEqual(shown.information, ['Successfully fetched problem: Binary Tree Inorder Traversal (Easy)']);
+        } finally {
+            await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+            await removeFolder(folder);
+        }
     });
 
     test('an editor switched away from twice while LeetCode answered is shown again and takes the problem; neither other file does', async () => {
@@ -1096,6 +1133,89 @@ suite('the setting leetcode.insertPosition, as fetchAndInsert reads it', () => {
             assert.strictEqual(editor.selections.length, 1);
         });
     }
+
+    // BACKLOG P2-15. At `top` the problem goes below a shebang and an encoding declaration the file starts with — a kernel reads a shebang on
+    // the first line alone, Python an encoding declaration on the first two alone (`insertion`, src/insertPosition.ts) —, and the docstring is
+    // the module's first statement still: Python lets comments stand above it, and the extension reads its header there (`docstringUrl`)
+    const SHEBANG = '#!/usr/bin/env python3';
+    const CODING = '# -*- coding: utf-8 -*-';
+    for (const [caseName, content, kept] of [
+        ['a shebang the file starts with', `${SHEBANG}\nx = 1\n`, [SHEBANG]],
+        ['an encoding declaration the file starts with', `${CODING}\nx = 1\n`, [CODING]],
+        ['a shebang and an encoding declaration the file starts with', `${SHEBANG}\n${CODING}\nx = 1\n`, [SHEBANG, CODING]],
+        ['a shebang and an encoding declaration a file with CRLF line endings starts with', `${SHEBANG}\r\n${CODING}\r\nx = 1\r\n`, [SHEBANG, CODING]],
+    ] as const) {
+        test(`at top, the problem goes below ${caseName}, and the docstring is its first statement`, async () => {
+            const { document, editor } = await openDocument(content);
+            assert.strictEqual(document.getText(), content);
+            editor.selection = new vscode.Selection(new vscode.Position(0, 0), new vscode.Position(0, 0));
+            const shown = nothingShown();
+
+            await fetchAndInsert(editor, selection, { ...fakeDeps(shown), insertPositionSetting: () => 'top' });
+
+            assert.deepStrictEqual(document.getText().split(/\r?\n/), [...kept, ...problemLines, 'x = 1', '']);
+            assert.strictEqual(problemLines[0], 'r"""', 'the problem opens with its docstring');
+            assert.strictEqual(docstringUrl(document.getText()), problem.url);
+            assert.deepStrictEqual(shown.errors, []);
+            assert.deepStrictEqual(shown.information, ['Successfully fetched problem: Binary Tree Inorder Traversal (Easy)']);
+            const after = kept.length + problemLines.length;
+            assert.deepStrictEqual([editor.selection.active.line, editor.selection.active.character], [after, 0]);
+        });
+    }
+
+    // A file that is a shebang alone, with no line break after it: the problem starts on a line of its own under it
+    test('at top, in a file that is a shebang alone with no line break, the problem goes on a new line under it', async () => {
+        const { document, editor } = await openDocument(SHEBANG);
+        const shown = nothingShown();
+
+        await fetchAndInsert(editor, selection, { ...fakeDeps(shown), insertPositionSetting: () => 'top' });
+
+        assert.deepStrictEqual(document.getText().split(/\r?\n/), [SHEBANG, ...problemLines, '']);
+        assert.strictEqual(docstringUrl(document.getText()), problem.url);
+        assert.deepStrictEqual(shown.errors, []);
+    });
+
+    // BACKLOG P2-430 (a human's decision, 2026-12-07): the view follows the cursor to the line after the problem, as little as VS Code scrolls
+    // (`revealRange`, `TextEditorRevealType.Default`). A cursor set through the API scrolls nothing [executed 2026-12-03, VS Code 1.149.0: a view
+    // at the end of 400 lines stayed there after the fetch; GOTCHAS.md], so the cursor stood out of sight; a view that shows that line already
+    // does not move
+    const longFile = Array.from({ length: 400 }, (_, index) => `line ${index}`).join('\n') + '\n';
+    const shows = (editor: vscode.TextEditor, line: number) => editor.visibleRanges.some((range) => range.start.line <= line && line <= range.end.line);
+
+    test('at top, the view scrolled away to the end of a long file comes to the line after the problem', async () => {
+        const { document, editor } = await openDocument(longFile);
+        editor.selection = new vscode.Selection(399, 0, 399, 0);
+        editor.revealRange(new vscode.Range(399, 0, 399, 0), vscode.TextEditorRevealType.AtTop);
+        const after = problemLines.length;
+        // The premise: the view is at the end of the file, away from the line the cursor will stand on
+        await until(() => editor.visibleRanges.length > 0 && editor.visibleRanges[0].start.line > after + 50, 'the view at the end of the file');
+        const shown = nothingShown();
+
+        await fetchAndInsert(editor, selection, { ...fakeDeps(shown), insertPositionSetting: () => 'top' });
+
+        assert.deepStrictEqual(document.getText().split(/\r?\n/).slice(0, after + 1), [...problemLines, 'line 0']);
+        assert.deepStrictEqual([editor.selection.active.line, editor.selection.active.character], [after, 0]);
+        await until(() => shows(editor, after), `the line after the problem (${after}) in view — ${JSON.stringify(editor.visibleRanges.map((range) => [range.start.line, range.end.line]))}`);
+        assert.deepStrictEqual(shown.errors, []);
+    });
+
+    test('at top, a view that shows the line after the problem already does not move', async () => {
+        const { editor } = await openDocument(longFile);
+        editor.selection = new vscode.Selection(0, 0, 0, 0);
+        await until(() => editor.visibleRanges.length > 0 && editor.visibleRanges[0].start.line === 0, 'the view at the start of the file');
+        const after = problemLines.length;
+        // The premise: the view, which stays at the start, shows that line once the problem is in
+        assert.ok(editor.visibleRanges[0].end.line > after + 2, `a view of more than ${after + 2} lines: ${editor.visibleRanges[0].end.line}`);
+        const shown = nothingShown();
+
+        await fetchAndInsert(editor, selection, { ...fakeDeps(shown), insertPositionSetting: () => 'top' });
+
+        // The view has the time a scroll takes to show itself — it would be done by then —, and is where it was
+        await pause(500);
+        assert.strictEqual(editor.visibleRanges[0].start.line, 0);
+        assert.ok(shows(editor, after));
+        assert.deepStrictEqual(shown.errors, []);
+    });
 
     // The cursor is one end of a selection — the one typing goes on from —, and the text selected is the user's: it stays
     test('with text selected, the end the cursor is at decides, and nothing selected is removed', async () => {

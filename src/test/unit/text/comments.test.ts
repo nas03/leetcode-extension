@@ -663,6 +663,15 @@ describe('the comments of a problem, found in a document and written again in th
     expect(problemComments(written(language.slug), ['#!/usr/bin/env bash', ...file(language.slug)])).toEqual({ start: 1, end: comments.length });
   });
 
+  // BACKLOG P2-15. A fetch at `top` puts the comments below a shebang and an encoding declaration the file starts with (`insertion`,
+  // src/insertPosition.ts): fetched again, they are found there — under a `#` line comment's declaration too, which is no line of theirs
+  it.each(LANGUAGES)('$name: finds its comments under a shebang and an encoding declaration, where a fetch at top puts them', (language) => {
+    const comments = commentsOf(language.slug);
+
+    expect(problemComments(written(language.slug), ['#!/usr/bin/env bash', '# -*- coding: utf-8 -*-', ...file(language.slug)])).toEqual({ start: 2, end: comments.length + 1 });
+    expect(problemComments(written(language.slug), ['# -*- coding: utf-8 -*-', ...file(language.slug)])).toEqual({ start: 1, end: comments.length });
+  });
+
   // The text as the extension writes it for a Bash starter that opens with a shebang: the shebang first, the comments under it
   it('bash: finds the comments of a text that opens with the shebang of its starter, under the shebang', () => {
     const withShebang = written('bash', { codeSnippet: '#!/usr/bin/env bash\necho hi' });

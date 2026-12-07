@@ -65,6 +65,50 @@ describe('where the problem goes in a document', () => {
   });
 });
 
+// BACKLOG P2-15. At `top` the text goes below a shebang and an encoding declaration the document starts with: a kernel reads a shebang on
+// the first line alone, and Python an encoding declaration on the first or the second line alone — on the second where the first is blank
+// or a comment [executed 2026-12-07, Python 3, a file of Latin-1 bytes: run with the declaration under a blank line and under a comment,
+// refused under `x=1`]. Below them the docstring is the first statement still, as Python lets comments stand above it
+describe('at top, below a shebang and an encoding declaration the document starts with', () => {
+  const CODING = '# -*- coding: latin-1 -*-';
+  it.each([
+    ['a shebang alone', ['#!/usr/bin/env python3', 'x = 1', ''], place(1, 0)],
+    ['an encoding declaration alone', [CODING, 'x = 1', ''], place(1, 0)],
+    ['the shorter form of the declaration', ['# coding=utf-8', 'x = 1'], place(1, 0)],
+    ['the declaration indented, as Python reads it', ['  # vim: set fileencoding=utf-8 :', 'x = 1'], place(1, 0)],
+    ['a shebang and an encoding declaration', ['#!/usr/bin/env python3', CODING, 'x = 1', ''], place(2, 0)],
+    ['a comment and an encoding declaration under it', ['# a comment', CODING, 'x = 1'], place(2, 0)],
+    ['a blank line and an encoding declaration under it', ['', CODING, 'x = 1'], place(2, 0)],
+    ['a shebang, a comment under it and a declaration on the third line, which Python does not read', ['#!/bin/sh', '# a comment', CODING], place(1, 0)],
+    // A document of a shebang alone, no line break after it: the text starts on a new line, as below any last line
+    ['a shebang that is the whole document, with no line break', ['#!/usr/bin/env python3'], place(0, 22, true)],
+    ['a shebang and a declaration that are the whole document, with no line break', ['#!/bin/sh', CODING], place(1, CODING.length, true)],
+  ] as const)('goes below %s', (_, lines, expected) => {
+    expect(insertion('top', lines, cursor(0, 0))).toEqual(expected);
+  });
+
+  // What Python does not honour stays under the text, as any line does
+  it.each([
+    ['a declaration on the third line', ['# a comment', '# another', CODING, 'x = 1']],
+    ['a declaration under code', ['x = 1', CODING]],
+    ['a shebang that is not on the first line', ['', '#!/usr/bin/env python3']],
+    ['a shebang indented', [' #!/usr/bin/env python3', 'x = 1']],
+    ['a comment that names no encoding', ['# coding is fun', 'x = 1']],
+    ['code that holds the words', ['coding = 1', 'x = 1']],
+  ] as const)('goes above the first line with %s', (_, lines) => {
+    expect(insertion('top', lines, cursor(0, 0))).toEqual(place(0, 0));
+  });
+  // A shebang alone on the first line is read once: the line under it is no shebang of the file's, however it reads
+  it('takes the first line alone for a shebang', () => {
+    expect(insertion('top', ['#!/bin/sh', '#!/bin/bash', 'x = 1'], cursor(0, 0))).toEqual(place(1, 0));
+  });
+
+  // At `cursor` the cursor decides, as before: a cursor at the document's start puts the text above the shebang
+  it('leaves `cursor` to the cursor', () => {
+    expect(insertion('cursor', ['#!/usr/bin/env python3', CODING, 'x = 1'], cursor(0, 0))).toEqual(place(0, 0));
+  });
+});
+
 // What the seam gives the rule for a document's lines. A line of VS Code's is ended by each of its three line breaks: a lone CR is
 // one, as CRLF and LF are. Split on LF and CRLF alone, a document with CR line breaks gives fewer lines than VS Code counts, and a
 // cursor on one of the missing lines reads a line that is not there
