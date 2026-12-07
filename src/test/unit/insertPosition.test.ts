@@ -164,7 +164,7 @@ describe('where the problem goes when the document holds its comments', () => {
 
   // README, Quick Start, tells the user the same: what is replaced and what stays, and where the cursor has to be at `cursor`
   it('is what the README tells the user of a problem fetched again', () => {
-    const readme = readFileSync(resolve(__dirname, '..', '..', '..', 'README.md'), 'utf8').replace(/\r\n/g, '\n');
+    const readme = readFileSync(resolve(__dirname, '..', '..', '..', 'docs', 'REFERENCE.md'), 'utf8').replace(/\r\n/g, '\n');
 
     // Either line break: the README is read as a reader sees it, wrapped as its editor left it
     const said = (sentence: string): RegExp => new RegExp(sentence.trim().split(/\s+/).map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'));
@@ -193,7 +193,7 @@ describe('the line the cursor stands on once the problem is in', () => {
 
   // README, Settings, tells the user the same
   it('is where the README says the cursor stands once the problem is in', () => {
-    const readme = readFileSync(resolve(__dirname, '..', '..', '..', 'README.md'), 'utf8').replace(/\r\n/g, '\n');
+    const readme = readFileSync(resolve(__dirname, '..', '..', '..', 'docs', 'REFERENCE.md'), 'utf8').replace(/\r\n/g, '\n');
 
     // Either line break: the README is read as a reader sees it, wrapped as its editor left it
     const said = (sentence: string): RegExp => new RegExp(sentence.trim().split(/\s+/).map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'));

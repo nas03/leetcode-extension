@@ -543,7 +543,7 @@ describe("the row that says a search waits for LeetCode's problem list (BACKLOG 
         const run = opened(list, crawlerAskedBy(asked, () => false));
         await typed(list, '8');
 
-        const readme = readFileSync(resolve(__dirname, '..', '..', '..', 'README.md'), 'utf8').replace(/\r\n/g, '\n');
+        const readme = readFileSync(resolve(__dirname, '..', '..', '..', 'docs', 'REFERENCE.md'), 'utf8').replace(/\r\n/g, '\n');
         expect(readme).toContain(`\`${list.items.at(-1)?.label}\``);
 
         list.escape();
@@ -1110,7 +1110,7 @@ describe('the row of a failed search (BACKLOG P2-424)', () => {
     it('is named in README as the list shows it', async () => {
         const { list, run } = await failed(new LeetCodeError('network', unreachable));
 
-        const readme = readFileSync(resolve(__dirname, '..', '..', '..', 'README.md'), 'utf8').replace(/\r\n/g, '\n');
+        const readme = readFileSync(resolve(__dirname, '..', '..', '..', 'docs', 'REFERENCE.md'), 'utf8').replace(/\r\n/g, '\n');
         expect(readme).toContain(`\`${list.items[0]?.label}\``);
 
         list.escape();

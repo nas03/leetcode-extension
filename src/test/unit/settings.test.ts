@@ -50,7 +50,7 @@ describe('leetcode.keepExamples', () => {
   });
 
   it('is documented in the README, with the default package.json declares', () => {
-    const row = read('README.md').split('\n').find((line) => line.startsWith('| `leetcode.keepExamples`'));
+    const row = read('docs/REFERENCE.md').split('\n').find((line) => line.startsWith('| `leetcode.keepExamples`'));
 
     expect(row, 'the row of `leetcode.keepExamples` in README.md').toBeDefined();
     expect(row).toContain(`| \`${property()?.default}\` |`);
@@ -97,7 +97,7 @@ describe('leetcode.workspaceFolder (BACKLOG P1-9e)', () => {
   });
 
   it('is documented in the README, with the default package.json declares', () => {
-    const row = read('README.md').split('\n').find((line) => line.startsWith('| `leetcode.workspaceFolder`'));
+    const row = read('docs/REFERENCE.md').split('\n').find((line) => line.startsWith('| `leetcode.workspaceFolder`'));
 
     expect(row, 'the row of `leetcode.workspaceFolder` in README.md').toBeDefined();
     // An empty string cannot be shown in a code span, so the row names it in words: the default is empty
@@ -114,13 +114,13 @@ describe('leetcode.showHeader (BACKLOG P1-10b)', () => {
   });
 
   it('is documented in the README, with the default package.json declares and how it is read', () => {
-    const row = read('README.md').split('\n').find((line) => line.startsWith('| `leetcode.showHeader`'));
+    const row = read('docs/REFERENCE.md').split('\n').find((line) => line.startsWith('| `leetcode.showHeader`'));
 
     expect(row, 'the row of `leetcode.showHeader` in README.md').toBeDefined();
     expect(row).toContain(`| \`${setting('leetcode.showHeader')?.default}\` |`);
     // Read as `leetcode.keepExamples` is: at every fetch, so that a change applies to the next one. The sentence names every
     // setting read that way, this one among them: one about another setting alone would pass a looser check
-    expect(read('README.md')).toMatch(/`leetcode\.keepExamples`, `leetcode\.showHeader` and `leetcode\.makeRunnable` are read each time a problem is fetched/);
+    expect(read('docs/REFERENCE.md')).toMatch(/`leetcode\.keepExamples`, `leetcode\.showHeader` and `leetcode\.makeRunnable` are read each time a problem is fetched/);
   });
 
   // That the one crawler `activate` makes reads the setting too is the spec of `leetcode.keepExamples` above: the one
@@ -157,12 +157,12 @@ describe('leetcode.makeRunnable (BACKLOG P1-5c)', () => {
   });
 
   it('is documented in the README, with the default package.json declares and how it is read', () => {
-    const row = read('README.md').split('\n').find((line) => line.startsWith('| `leetcode.makeRunnable`'));
+    const row = read('docs/REFERENCE.md').split('\n').find((line) => line.startsWith('| `leetcode.makeRunnable`'));
 
     expect(row, 'the row of `leetcode.makeRunnable` in README.md').toBeDefined();
     expect(row).toContain(`| \`${setting('leetcode.makeRunnable')?.default}\` |`);
     // Read at every fetch, as `leetcode.keepExamples` is: the sentence must name this setting
-    expect(read('README.md')).toMatch(/`leetcode\.makeRunnable` are read each time a problem is fetched/);
+    expect(read('docs/REFERENCE.md')).toMatch(/`leetcode\.makeRunnable` are read each time a problem is fetched/);
   });
 
   // BACKLOG P2-72, decided by a human on 2026-12-03: a Pandas starter is made runnable as Python3's is, and gets the typing
@@ -170,7 +170,7 @@ describe('leetcode.makeRunnable (BACKLOG P1-5c)', () => {
   // and the description named the Python3 starter alone; both say so now. What the crawler writes is held where it always was:
   // the spec of the captured Pandas starter, in `leetcodeCrawler.network.test.ts`
   it('says in the README and in its description that a Pandas starter is made runnable too, and that it gets no main block', () => {
-    const row = read('README.md').split('\n').find((line) => line.startsWith('| `leetcode.makeRunnable`'));
+    const row = read('docs/REFERENCE.md').split('\n').find((line) => line.startsWith('| `leetcode.makeRunnable`'));
     const description = setting('leetcode.makeRunnable')?.description;
 
     expect(row).toContain('A Pandas starter is made runnable too');
@@ -183,7 +183,7 @@ describe('leetcode.makeRunnable (BACKLOG P1-5c)', () => {
   // "Not built yet" for the second reason a database problem gets no main block — its `Input:` stands alone above a table. That the row's
   // first reason names the captured Pandas starters, and every one of them: `capturedStarters.test.ts`
   it('names Pandas beside Python3 in the features row, and points the row of the setting to "Not built yet" for a database problem\'s input (BACKLOG P2-421)', () => {
-    const readme = read('README.md');
+    const readme = read('docs/REFERENCE.md');
     const features = readme.split('\n').find((line) => line.startsWith('| 🏃 **A File That Runs**'));
     const row = readme.split('\n').find((line) => line.startsWith('| `leetcode.makeRunnable`'));
 
@@ -215,12 +215,12 @@ describe('leetcode.cacheTtlMinutes (BACKLOG P1-8a)', () => {
   });
 
   it('is documented in the README, with the default package.json declares and how it is read', () => {
-    const row = read('README.md').split('\n').find((line) => line.startsWith('| `leetcode.cacheTtlMinutes`'));
+    const row = read('docs/REFERENCE.md').split('\n').find((line) => line.startsWith('| `leetcode.cacheTtlMinutes`'));
 
     expect(row, 'the row of `leetcode.cacheTtlMinutes` in README.md').toBeDefined();
     expect(row).toContain(`| \`${setting('leetcode.cacheTtlMinutes')?.default}\` |`);
     expect(row).toContain('`0`');
-    expect(read('README.md')).toMatch(/`leetcode\.cacheTtlMinutes` is read each time a problem could be served from memory, so a\s+change applies at once/);
+    expect(read('docs/REFERENCE.md')).toMatch(/`leetcode\.cacheTtlMinutes` is read each time a problem could be served from memory, so a\s+change applies at once/);
   });
 });
 
@@ -236,12 +236,12 @@ describe('leetcode.requestTimeoutSeconds (BACKLOG P1-14)', () => {
   });
 
   it('is documented in the README, with the default package.json declares and how it is read', () => {
-    const row = read('README.md').split('\n').find((line) => line.startsWith('| `leetcode.requestTimeoutSeconds`'));
+    const row = read('docs/REFERENCE.md').split('\n').find((line) => line.startsWith('| `leetcode.requestTimeoutSeconds`'));
 
     expect(row, 'the row of `leetcode.requestTimeoutSeconds` in README.md').toBeDefined();
     expect(row).toContain(`| \`${setting('leetcode.requestTimeoutSeconds')?.default}\` |`);
     expect(row).toContain('`LeetCode did not answer in time`');
-    expect(read('README.md')).toMatch(/`leetcode\.requestTimeoutSeconds` is read at each request LeetCode is sent, so a change applies to the next one/);
+    expect(read('docs/REFERENCE.md')).toMatch(/`leetcode\.requestTimeoutSeconds` is read at each request LeetCode is sent, so a change applies to the next one/);
   });
 });
 
@@ -287,13 +287,13 @@ describe('leetcode.language (BACKLOG P1-1d)', () => {
   });
 
   it('is documented in the README, with the default package.json declares and how it is read', () => {
-    const row = read('README.md').split('\n').find((line) => line.startsWith('| `leetcode.language`'));
+    const row = read('docs/REFERENCE.md').split('\n').find((line) => line.startsWith('| `leetcode.language`'));
 
     expect(row, 'the row of `leetcode.language` in README.md').toBeDefined();
     expect(row).toContain(`| \`${setting('leetcode.language')?.default}\` |`);
     // Read when a command runs, not at every fetch as the three settings above are: the crawler is told the language. Every command
     // that reads it is named — three since BACKLOG P1-1f —, so that the sentence about one or two alone does not pass
-    expect(read('README.md')).toMatch(/`leetcode\.language` is read when `LeetCode: Fetch Problem`, `LeetCode: Fetch Daily Problem` or `LeetCode: New Problem File` runs/);
+    expect(read('docs/REFERENCE.md')).toMatch(/`leetcode\.language` is read when `LeetCode: Fetch Problem`, `LeetCode: Fetch Daily Problem` or `LeetCode: New Problem File` runs/);
     // Every command that writes in the language the setting chooses is named in the row, and none is said to always write Python3:
     // up to P1-1f the row said so of `LeetCode: New Problem File`
     expect(row).toContain('`LeetCode: Fetch Problem`, `LeetCode: Fetch Daily Problem` and `LeetCode: New Problem File`');
@@ -341,15 +341,15 @@ describe('leetcode.insertPosition (BACKLOG P1-4a)', () => {
   });
 
   it('is documented in the README, with the default package.json declares and how it is read', () => {
-    const row = read('README.md').split('\n').find((line) => line.startsWith('| `leetcode.insertPosition`'));
+    const row = read('docs/REFERENCE.md').split('\n').find((line) => line.startsWith('| `leetcode.insertPosition`'));
 
     expect(row, 'the row of `leetcode.insertPosition` in README.md').toBeDefined();
     expect(row).toContain(`| \`${setting('leetcode.insertPosition')?.default}\` |`);
     // Read when a problem is inserted, not at every fetch and not when the command runs: the cursor is read with it. Every command
     // that reads it is named
-    expect(read('README.md')).toMatch(/`leetcode\.insertPosition` is read when `LeetCode: Fetch Problem` or `LeetCode: Fetch Daily Problem` is about to insert a problem/);
+    expect(read('docs/REFERENCE.md')).toMatch(/`leetcode\.insertPosition` is read when `LeetCode: Fetch Problem` or `LeetCode: Fetch Daily Problem` is about to insert a problem/);
     // What becomes of a value the setting does not offer is said too, as the paragraph of `leetcode.language` says it of that one
-    expect(read('README.md')).toMatch(/value the setting does not offer[^.]* is read\s+as `top`/);
+    expect(read('docs/REFERENCE.md')).toMatch(/value the setting does not offer[^.]* is read\s+as `top`/);
     expect(row).toContain('`LeetCode: Fetch Problem` and `LeetCode: Fetch Daily Problem`');
   });
 });

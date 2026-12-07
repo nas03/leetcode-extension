@@ -57,7 +57,7 @@ describe('interpreterOf, where the setting names no interpreter (INFRA-210)', ()
 // README's "Run Examples" says the same, in its bullet "The interpreter": the setting's value first, and the fallback by system.
 describe('README, "Run Examples": the interpreter (INFRA-210)', () => {
   // __dirname = <repo>/src/test/unit when vitest runs the TypeScript sources. Whatever the checkout left: a reader sees no CRLF.
-  const lines = readFileSync(resolve(__dirname, '..', '..', '..', 'README.md'), 'utf8').replace(/\r\n/g, '\n').split('\n');
+  const lines = readFileSync(resolve(__dirname, '..', '..', '..', 'docs', 'REFERENCE.md'), 'utf8').replace(/\r\n/g, '\n').split('\n');
 
   it('names the fallback by system: `python3`, and `python` on Windows', () => {
     // The first line of the bullet, and the lines of its own under it: to the next bullet, or to the end of its section

@@ -63,7 +63,7 @@ const manifest = JSON.parse(read('package.json')) as Manifest;
 // trailing spaces of a line or keep them. A reader sees none of that, so none of it may fail a spec. Applied to
 // the README and to the text the code builds, so that both are compared as a reader sees them.
 const lines = (text: string): string => text.replace(/\r\n/g, '\n').replace(/[ \t]+$/gm, '');
-const readme = lines(read('README.md'));
+const readme = lines(read('docs/REFERENCE.md'));
 
 // The text between the fences of the n-th fenced block of the README in `language`; a block ends with a newline.
 function fencedBlock(language: string, n: number): string {
@@ -1612,7 +1612,7 @@ describe('README.md', () => {
     const end = readme.indexOf('## 📄 License');
     expect(start).toBeGreaterThan(-1);
     expect(end).toBeGreaterThan(start);
-    expect(readme.slice(start, end)).toContain('](BACKLOG.md)');
+    expect(readme.slice(start, end)).toContain('](../BACKLOG.md)');
   });
 
   describe('links within the page to a heading by GitHub\'s slug of it (BACKLOG P2-467)', () => {
@@ -2667,9 +2667,51 @@ describe('CHANGELOG.md (BACKLOG INFRA-165)', () => {
   it('has each heading once under each version', () => {
     const changelog = read('CHANGELOG.md');
     const headings = changelogHeadings(changelog);
-    // Read, not vacuous: [Unreleased] and its sections are among what the reading found.
-    expect(headings).toContain('[Unreleased] › Development');
-    expect(headings).toContain('[Unreleased] › Fixed');
+    // Read, not vacuous: the newest version's sections are among what the reading found — `[Unreleased]` while it stands,
+    // the version it is renamed to at a release (1.1.0's rename turned the old anchor red).
+    const newest = headings[0]?.split(' › ')[0];
+    expect(newest, 'the first `## ` heading of CHANGELOG.md').toBeDefined();
+    expect(headings).toContain(`${newest} › Development`);
+    expect(headings).toContain(`${newest} › Fixed`);
     expect(repeatedHeadings(changelog)).toEqual([]);
+  });
+});
+
+// README.md is the short guide since 2026-12-07 (the user: "less technical term, only guide"); the full text, which the specs
+// above hold to the code, is docs/REFERENCE.md. The guide still names every command and its two shortcuts, so it is held to
+// package.json here: a command added, renamed or rebound without its row in the guide is red.
+describe('README.md, the short guide', () => {
+  const guide = read('README.md').replace(/\r\n/g, '\n');
+  const manifest = JSON.parse(read('package.json')) as {
+    contributes: { commands: { command: string; title: string; category?: string }[]; keybindings: { command: string; key: string; mac: string }[] };
+  };
+  /** `ctrl+alt+j ctrl+l` as the guide writes it: each key of a chord in its own code span, `Option` for `alt` on a Mac. */
+  const written = (chord: string, mac: boolean): string =>
+    chord
+      .split(' ')
+      .map((press) => '`' + press.split('+').map((key) => (key === 'alt' && mac ? 'Option' : key === 'cmd' ? 'Cmd' : key.length === 1 ? key.toUpperCase() : key[0].toUpperCase() + key.slice(1))).join('+') + '`')
+      .join(' ');
+  const rowOf = (title: string): string | undefined => guide.split('\n').find((line) => line.startsWith(`| **LeetCode: ${title}** |`));
+
+  it('gives every contributed command a row of the commands table, by its title as the Command Palette shows it', () => {
+    const missing = manifest.contributes.commands.filter(({ title }) => rowOf(title) === undefined).map(({ title }) => title);
+    expect(missing).toEqual([]);
+    expect(manifest.contributes.commands.length).toBeGreaterThan(0);
+  });
+
+  it('writes in the row of each command its shortcut on Windows and Linux and on a Mac, as package.json binds them', () => {
+    const wrong = manifest.contributes.keybindings.flatMap(({ command, key, mac }) => {
+      const title = manifest.contributes.commands.find((entry) => entry.command === command)?.title ?? command;
+      const row = rowOf(title) ?? '';
+      return [written(key, false), written(mac, true)].filter((chord) => !row.includes(`| ${chord} |`)).map((chord) => `${title}: ${chord}`);
+    });
+    expect(wrong).toEqual([]);
+    expect(written('ctrl+alt+j ctrl+l', false)).toBe('`Ctrl+Alt+J` `Ctrl+L`');
+    expect(written('alt+cmd+j cmd+l', true)).toBe('`Option+Cmd+J` `Cmd+L`');
+  });
+
+  it('sends the reader to the full reference, which docs/REFERENCE.md is', () => {
+    expect(guide).toContain('https://github.com/nas03/leetcode-extension/blob/main/docs/REFERENCE.md');
+    expect(read('docs/REFERENCE.md')).toContain('## ❓ Troubleshooting');
   });
 });

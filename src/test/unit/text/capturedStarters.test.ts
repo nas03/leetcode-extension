@@ -254,7 +254,7 @@ describe("the starters of LeetCode's captured answers (BACKLOG P2-63)", () => {
     const pandas = PYTHON_STARTERS.filter(([, slug]) => slug === 'pythondata');
     expect(pandas.map(([, , , underClass]) => underClass)).toEqual(['no class', 'no class']);
     const [first, second] = pandas.map(([file]) => questionIn(file)?.title);
-    const row = readFileSync(resolve(__dirname, '..', '..', '..', '..', 'README.md'), 'utf8').split('\n').find(line => line.startsWith('| `leetcode.makeRunnable`'));
+    const row = readFileSync(resolve(__dirname, '..', '..', '..', '..', 'docs', 'REFERENCE.md'), 'utf8').split('\n').find(line => line.startsWith('| `leetcode.makeRunnable`'));
     expect(row).toContain(`the \`def\` of each of the two Pandas starters captured, those of ${first} and ${second}, stands in no class`);
   });
 

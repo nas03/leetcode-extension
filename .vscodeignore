@@ -12,6 +12,8 @@
 .vscode-test/**
 .claude/**
 .github/**
+# The full reference stays on GitHub: README links to it; the package ships the short README alone.
+docs/**
 src/**
 .gitignore
 **/.gitignore
@@ -36,6 +38,9 @@ node_modules/typescript/**
 # `*.log` stays as .gitignore's twin; manifest.test.ts pins both lines.
 *.log
 **/*.log
+# An editor's swap file (vim's `.CHANGELOG.md.swp`, left while a file is open) is never part of the package.
+*.swp
+**/*.swp
 bun.lock
 **/bun.lock
 package-lock.json

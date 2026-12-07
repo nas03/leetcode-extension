@@ -489,6 +489,11 @@ debugConfiguration(...))`; the report on the Debug Console (P1-12a, P1-12b). The
   piece that names a failure; a plain `Error` no
   user sees, or a success message, in `WITHOUT_ROW` with why (CLAUDE.md, Gotchas).
 - Every user-visible change → `CHANGELOG.md` `## [Unreleased]`.
+- **Two READMEs since 2026-12-07** (the user: "less technical term, only guide"): `README.md` is a short guide for users — what ships
+  in the VSIX and shows on the Marketplace —, held to `package.json`'s commands and shortcuts by `readme.test.ts`'s last describe;
+  `docs/REFERENCE.md` is the full text the README was, which every other reading of "README" in this file, in GOTCHAS.md, in BACKLOG
+  and in the specs means (`.vscodeignore` keeps `docs/` out of the package). A message's Troubleshooting row, a setting's row, a number
+  and the project tree go into `docs/REFERENCE.md`; the guide changes only where a user would see the difference.
 
 ## Testing
 
