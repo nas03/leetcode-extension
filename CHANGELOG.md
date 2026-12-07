@@ -4,6 +4,25 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
 
 ## [Unreleased]
 
+### Highlights
+
+- **A release of fixes, no new commands**: the commands of 1.0.5 now work in the places they did not — a stable 1.1.
+- **The problem goes where you can see it**: below a file's shebang and encoding declaration; the view follows the cursor
+  to the line after the problem; a file, a diff or a notebook you switched away from while LeetCode answered is shown again
+  first; the Output panel and a terminal's accessible buffer are refused before LeetCode is asked, where the problem went
+  nowhere and success was reported; `LeetCode: New Problem File` shows the copy of a file you have open instead of a second one.
+- **Search that holds up offline and reads as typed**: the list kept from the day before answers at once while LeetCode
+  cannot be reached, favourites keep their difficulty there, a title's words may stand apart, Premium-only problems say so,
+  the list says when it waits for LeetCode's list, and a search starts 50 ms after you stop typing.
+- **Show Hints and the link commands in every language**: they read a problem's link from the comments of any language, a
+  contest page's address included; a `URL:` line that names no problem is reported, not mistaken for the last problem fetched.
+- **Cleaner files**: one line ending and one final line break whatever LeetCode's starter has, a header that a line break or a
+  NUL in a field no longer breaks, hints as text instead of HTML, and no stray `pass` under a design problem's class.
+- **Run and Debug Examples run more problems**: those whose method returns how many first elements of an argument count, as
+  `Remove Element` does, are compared as LeetCode's judge compares them.
+- **Windows**: `LeetCode: Run Examples` starts `python` where no interpreter is set and keeps a solution's whole output, and
+  `LeetCode: New Problem File` no longer writes over a symbolic link.
+
 ### Fixed
 - **A notebook switched away from is shown again before its cell takes the problem**: run in a notebook's cell, with another file shown
   over the notebook while LeetCode answered, the problem went into the hidden cell — on recent VS Code the notebook stayed behind the
@@ -251,10 +270,6 @@ All notable changes to the "LeetCode Problem Fetcher" extension will be document
   that the `def` standing in no class is true of the two Pandas starters captured — Combine Two Tables' and Second Highest Salary's —, and
   the row points to "Not built yet" under Demo for the other reason a database problem gets no call: its `Input:` stands alone above a
   table (BACKLOG P2-421).
-- **Enter on the row of a failed search shows the cause whole**: the row shows the cause on one line, which VS Code ends with an ellipsis where
-  the cause is longer than the row is wide, and nothing of the failure was left once the list was closed. The row's label names Enter now,
-  `Search error — press Enter to show the whole cause`; Enter on the row closes the list, fetches nothing, and shows the cause as an error
-  notification, which stays in the notification centre (BACKLOG P2-424).
 
 ### Added
 

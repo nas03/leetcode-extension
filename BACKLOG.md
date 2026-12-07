@@ -3453,7 +3453,7 @@ P2-98 its follow-ups. `npm run check` exit 0, `npm run test:ext` exit 0 on VS Co
 
 ---
 
-### [ ] P1-15 · Release candidate 1.1: the user-visible items done, the tree packaged and checked, pinned for a human to release `S`
+### [x] P1-15 · Release candidate 1.1: the user-visible items done, the tree packaged and checked, pinned for a human to release `S`
 **Why:** The user's goal of 2026-12-07: a stable release 1.1. `[Unreleased]` holds the work since 1.0.5 — more languages, New Problem File, Show
 Hints, Run and Debug Examples, the kept problem list and many fixes —, more than a patch, and the lanes keep adding to it. A release needs the
 tree to stop moving on what users see, and a candidate a human can read, try and publish. The loop does not bump the version, tag or publish.
@@ -3468,6 +3468,14 @@ VSIX by hand (Fetch Problem, New Problem File, Daily, Show Hints, Run Examples);
 `[1.1.0] - <date>`; merge into `main`, tag `v1.1.0`, and run the human-only publish script of CLAUDE.md's Commands. Known limits left for after
 1.1, said in the summary where users meet them: Windows readings through CI alone (P2-448, P2-471), the captures only a human can make (P2-411,
 P2-393), and the test-hygiene items the lanes hold back until the release is out.
+**Done:** this commit — the candidate (integrator, 2026-12-07). The fourteen items of the 1.1 list are `[x]`: twelve built by six subagents of the
+integrator, merged into `autonomy` and gated there, P2-15, P2-430 and P2-469 reviewed by `loop-reviewer` (approve); P2-389, P2-412 and P2-451 by the
+lanes' run 41, merged by hand. On the integrated tree (`dac90c8`, then this commit's parent): `npm run check` 4530 tests; `npm run test:ext` on
+1.149.0 406 passing, 3 pending, then 1; `npm run test:ext:floor` on 1.74.0 406 passing, 3 pending, then 1 — all exit 0. The package script built a
+VSIX of 238.1 KB into `$TMPDIR` and `npx vsce ls` listed the six files. README's tables are held to `package.json` by its spec, green. CHANGELOG's
+`[Unreleased]` starts with Highlights for users; P2-424's entry, written twice by its two builds, stands once. Pinned on the branch `release-1.1` at
+this commit. Not done here, a human's: the push and CI's run of this commit, the VSIX tried by hand, `version` 1.1.0, `[Unreleased]` renamed, the
+merge into `main`, the tag and the publish script (the Notes above).
 
 ## P2 — polish
 
