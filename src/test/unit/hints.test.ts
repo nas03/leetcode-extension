@@ -16,6 +16,19 @@ import addTwoNumbersResponse from './responses/live-hints-add-two-numbers.json';
 import combineTwoTablesResponse from './responses/live-hints-combine-two-tables.json';
 import meetingRoomsResponse from './responses/live-hints-meeting-rooms.json';
 import twoSumResponse from './responses/live-hints-two-sum.json';
+// Captured from LeetCode on 2026-12-08, by a human, with the crawler's own query and unauthenticated (BACKLOG P2-393): every answer HTTP 200,
+// copied byte for byte into src/test/unit/responses/; made with capture7.mjs of .claude/loop/live-capture/. What the six show:
+//   live-hints-remove-duplicates-from-sorted-array.json, live-hints-remove-element.json: a hint holding an image (<img>, after <br> and CRLF)
+//   live-hints-find-minimum-in-rotated-sorted-array.json: a hint holding a numbered list (<ol>, its closing tag written <ol>)
+//   live-hints-longest-mirror-subsequence.json: a problem of December 2026, each hint in a <p>
+//   live-hints-alien-dictionary.json: "hints": null — a Premium-only problem, as every Premium one of the capture
+//   live-hints-second-highest-salary.json: "hints": [] — a free SQL problem
+import alienDictionaryResponse from './responses/live-hints-alien-dictionary.json';
+import findMinimumResponse from './responses/live-hints-find-minimum-in-rotated-sorted-array.json';
+import longestMirrorResponse from './responses/live-hints-longest-mirror-subsequence.json';
+import removeDuplicatesResponse from './responses/live-hints-remove-duplicates-from-sorted-array.json';
+import removeElementResponse from './responses/live-hints-remove-element.json';
+import secondHighestSalaryResponse from './responses/live-hints-second-highest-salary.json';
 
 // BACKLOG P1-10e, the request half of "LeetCode: Show Hints" (the command is P1-10h). LeetCode keeps a problem's hints behind
 // `hints` on `question(titleSlug:)`, and the crawler asks for that field alone, so that a field LeetCode may not serve fails
@@ -133,6 +146,24 @@ describe('fetchHints', () => {
       kind: 'paid-only',
       message: '"meeting-rooms" is a LeetCode Premium problem: its hints are only available to subscribers.',
     });
+  });
+
+  // [captured 2026-12-08, capture7.mjs] What a hint holds besides sentences, as `fetchHints` hands it over (BACKLOG P2-393)
+  it.each([
+    ['an image', removeDuplicatesResponse, ["In this problem, the key point to focus on is the input array being sorted. As far as duplicate elements are concerned, what is their positioning in the array when the given array is sorted? Look at the image below for the answer. If we know the position of one of the elements, do we also know the positioning of all the duplicate elements?\n\n[image: https://assets.leetcode.com/uploads/2019/10/20/hint_rem_dup.png]", "We need to modify the array in-place and the size of the final array would potentially be smaller than the size of the input array. So, we ought to use a two-pointer approach here. One, that would keep track of the current element in the original array and another one for just the unique elements.", "Essentially, once an element is encountered, you simply need to bypass its duplicates and move on to the next unique element."]],
+    ['an image after a line break', removeElementResponse, ["The problem statement clearly asks us to modify the array in-place and it also says that the element beyond the new length of the array can be anything. Given an element, we need to remove all the occurrences of it from the array. We don't technically need to remove that element per se, right?", "We can move all the occurrences of this element to the end of the array. Use two pointers!\n\n[image: https://assets.leetcode.com/uploads/2019/10/20/hint_remove_element.png]", "Yet another direction of thought is to consider the elements to be removed as non-existent. In a single pass, if we keep copying the visible elements in-place, that should also solve this problem for us."]],
+    ['a numbered list', findMinimumResponse, ["Array was originally in ascending order. Now that the array is rotated, there would be a point in the array where there is a small deflection from the increasing sequence. eg. The array would be something like [4, 5, 6, 7, 0, 1, 2].", "You can divide the search space into two and see which direction to go.\nCan you think of an algorithm which has O(logN) search complexity?", "1. All the elements to the left of inflection point > first element of the array.\n\n2. All the elements to the right of inflection point < first element of the array."]],
+    ['paragraphs', longestMirrorResponse, ["Try every possible position to split the array into a left part and a right part. To form an even-length mirror subsequence, select the same number of elements from each part so that their sums are equal.", "Build prefix and suffix subset-sum DP tables that track both the number of selected elements and their sum. The small element values keep the sum range manageable.", "For each split, find the largest count c for which some sum is reachable using c elements on both sides. This gives a candidate length of 2c.", "For odd lengths, choose an element as the ignored middle. Match states using elements strictly before and strictly after it, giving a candidate length of 2c + 1."]],
+  ])('resolves with the hints of a capture holding %s as text', async (_, body, text) => {
+    expect(await new LeetCodeCrawler({ transport: leetCode([], body) }).fetchHints('two-sum')).toEqual(text);
+  });
+
+  // [captured 2026-12-08, capture7.mjs] Null came for the three Premium-only problems asked — meeting-rooms-ii among them, whose hints the site
+  // lists to subscribers — and for none of the 406 free problems asked, SQL ones among them: so null is read as Premium (BACKLOG P2-393)
+  it('reports the Premium-only Alien Dictionary by its slug, and resolves the free SQL Second Highest Salary with no hints, as captured', async () => {
+    expect(alienDictionaryResponse).toEqual({ data: { question: { hints: null } } });
+    await expect(new LeetCodeCrawler({ transport: leetCode([], alienDictionaryResponse) }).fetchHints('alien-dictionary')).rejects.toMatchObject({ kind: 'paid-only' });
+    expect(await new LeetCodeCrawler({ transport: leetCode([], secondHighestSalaryResponse) }).fetchHints('second-highest-salary')).toEqual([]);
   });
 
   it('asks LeetCode on every call: no answer of it is kept', async () => {

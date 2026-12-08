@@ -90,6 +90,20 @@ describe('hintRows', () => {
     // the word would be 101 units and the rows three
     expect(hintRows(`${'y'.repeat(49)}$(${'z'.repeat(49)}`)).toEqual([`${'y'.repeat(49)}$`, `(${'z'.repeat(49)}`]);
   });
+
+  // BACKLOG P2-393: Remove Element's second hint as `fetchHints` hands it over (src/test/unit/hints.test.ts reads it from LeetCode's answer,
+  // captured 2026-12-08). The image's address, 65 characters, is cut across two rows as any word longer than a row is: no rule of its own
+  // (the integrator's decision for the user, 2026-12-08), pinned here so that a rule for it is made on purpose
+  it("cuts an image's address longer than a row as any such word, from a captured hint", () => {
+    const hint = 'We can move all the occurrences of this element to the end of the array. Use two pointers!\n\n'
+      + '[image: https://assets.leetcode.com/uploads/2019/10/20/hint_remove_element.png]';
+    expect(hintRows(hint)).toEqual([
+      'We can move all the occurrences of this element to',
+      'the end of the array. Use two pointers! [image:',
+      'https://assets.leetcode.com/uploads/2019/10/20/hin',
+      't_remove_element.png]',
+    ]);
+  });
 });
 
 describe('hintList', () => {

@@ -17076,7 +17076,7 @@ or a `suiteTeardown(` at column 0 of one, naming the file; red under a mutant th
 **Done:** this commit — closed unbuilt, a known limit (human, 2026-12-07 — the user's words: "Close them", under the feature freeze for release
 1.1, "focus on completing the project"): what the **Why:** above describes stands as it is, recorded here; nothing was changed for it.
 
-### [!] P2-393 · `hints` null is read as "a LeetCode Premium problem" on one capture alone, and a hint's other HTML on none `S`
+### [x] P2-393 · `hints` null is read as "a LeetCode Premium problem" on one capture alone, and a hint's other HTML on none `S`
 **Why:** Found by the review of P2-73. `fetchHints` (`src/leetcodeCrawler.ts`) reports `hints` null as `paid-only`, "is a LeetCode Premium
 problem". The captures (`src/test/unit/responses/live-hints-*.json`, 2026-11-30) show null for one Premium-only problem (`meeting-rooms`)
 and `[]` for two free problems without hints: a free problem LeetCode answers with null would be called Premium. So would
@@ -17093,6 +17093,22 @@ hints query: the "Premium" reading of `hints: null` and what `hintRows` does wit
 **Blocked:** a human captures the hints query byte for byte under `src/test/unit/responses/` for a recent, a contest, a SQL and a no-hints Premium
 problem, and any whose hints hold an image or a list; then decides whether a row too narrow for a placeholder is wanted. Unblocked when the capture
 is in `src/test/unit/responses/` and its record names it.
+**Captured (human, 2026-12-08, capture7.mjs of .claude/loop/live-capture/ — the crawler's hints query, unauthenticated, every answer HTTP 200):**
+six named problems, the four newest free ones (4133 to 4136, of December 2026), the daily (2256) and a scan of the first 400 free problems of the
+list. Null came for the three Premium-only problems asked — `meeting-rooms-ii`, whose hints the site lists to subscribers, `alien-dictionary`,
+`read-n-characters-given-read4` — and for none of the 406 free ones, two SQL problems among them (`[]`); of the 400 scanned 73 have hints and 327
+`[]`. Two hold an image (`remove-duplicates-from-sorted-array`, `remove-element`: `<br>` and `<img … width="500"/>`, after CRLF), one a numbered
+list (`find-minimum-in-rotated-sorted-array`: `<ol><li>`, its closing tag written `<ol>`), none a `<pre>`; the newest problems wrap each hint in
+`<p>`. Copied byte for byte into `src/test/unit/responses/` (`git diff --no-index` empty): the three with an image or a list, `alien-dictionary` and
+`second-highest-salary` for null and `[]`, `longest-mirror-subsequence` for `<p>`.
+**Done (2026-12-08, the integrator — the user asked the integrator to decide for them):** `hints` null stays read as Premium: the captures show it
+for Premium-only problems alone, so `fetchHints` and its message are unchanged. Specs on the captures in `src/test/unit/hints.test.ts`: the text
+`fetchHints` resolves with for the image, the list and the paragraphs — an image as `[image: <address>]`, the list numbered `1.` `2.`, no tag left —
+and null and `[]` of Alien Dictionary and Second Highest Salary; their rows in `SCRIPT_OF` (`captureHeaders.test.ts`, seven scripts now). A row too
+narrow for a placeholder: no rule of its own — the image's address, 65 characters, is cut across two rows as any word longer than 50 is, readable
+and not clickable; a spec in `src/test/unit/text/hints.test.ts` pins it on Remove Element's hint so a rule is made on purpose (decided under the
+freeze for release 1.1). `npm run check` green: 64 files, 4546 tests. No user-visible change: no CHANGELOG line. Not run: the extension suite (no
+suite file changed).
 
 ### [x] P2-394 · Two Sum's hints as text are written out twice: in the unit spec of `fetchHints` and in the suite's of Show Hints `S`
 **Why:** Found by the review of P2-73; not urgent. `twoSumHintsAsText` (`src/test/unit/hints.test.ts`,

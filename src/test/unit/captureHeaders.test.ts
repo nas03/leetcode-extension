@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 // BACKLOG P2-398, P2-436. CLAUDE.md's "Network" convention asks each capture's header to name its source (P2-299): the path under `handoff/repro/` for
 // one of the investigation of 2026-11-28 — `combine-two-tables.json`, `r07-details-paid-missing-ranges.json`, `r10-daily.json` —, and for one a
 // human made after that day the day and the script of `.claude/loop/live-capture/` that made it: `capture.mjs`, `capture2.mjs`, `capture3.mjs`,
-// `capture4.mjs`, `capture5.mjs` or `capture6.mjs`. Every file under `src/test` that reads a capture is read here as TypeScript, and its header
+// `capture4.mjs`, `capture5.mjs`, `capture6.mjs` or `capture7.mjs`. Every file under `src/test` that reads a capture is read here as TypeScript, and its header
 // is held to the source of each kind of capture it reads (P2-398) — a `live-*.json` a script, `capture<n>.mjs`, any other capture
 // `handoff/repro/` — and, for each capture it reads by name, to that capture's own source (P2-436): a `live-*.json` to the script that made it
 // (`SCRIPT_OF`, below), a capture of the investigation's to its own name. A file reads a capture where one of its strings names a file of
@@ -20,7 +20,7 @@ import { describe, expect, it } from 'vitest';
 // passes. Not seen: `capturedCrawler` imported
 // under another name or called through a property; a template whose `live-` is not at the start of its text or of a path's last part there
 // (`${dir}/live-${x}.json`); a folder of captures read whole with no capture named. This file names every capture in its table, and its own
-// header names all six scripts and the investigation's three.
+// header names all seven scripts and the investigation's three.
 
 /** The folder of the captures. */
 const RESPONSES = resolve(__dirname, 'responses');
@@ -79,6 +79,13 @@ const SCRIPT_OF: Record<string, string> = {
   'live-list-page-skip600.json': 'capture6.mjs',
   'live-list-page-skip700.json': 'capture6.mjs',
   'live-list-page-skip800.json': 'capture6.mjs',
+  // capture7.mjs, 2026-12-08 (BACKLOG P2-393)
+  'live-hints-alien-dictionary.json': 'capture7.mjs',
+  'live-hints-find-minimum-in-rotated-sorted-array.json': 'capture7.mjs',
+  'live-hints-longest-mirror-subsequence.json': 'capture7.mjs',
+  'live-hints-remove-duplicates-from-sorted-array.json': 'capture7.mjs',
+  'live-hints-remove-element.json': 'capture7.mjs',
+  'live-hints-second-highest-salary.json': 'capture7.mjs',
 };
 
 /** The kind of a capture by its source: `script` for a human's (`live-*.json`), `handoff` for one of `handoff/repro/`. */
@@ -239,9 +246,9 @@ describe('the header of a file that reads a capture (BACKLOG P2-398, P2-436)', (
 describe('each capture and its own source (BACKLOG P2-436)', () => {
   const file = (header: string, capture: string): string => `${header}\nimport a from './responses/${capture}';\nconst x = 1;`;
 
-  it('the table has a row for every human\'s capture of the folder and for no other file, and names the six scripts', () => {
+  it('the table has a row for every human\'s capture of the folder and for no other file, and names the seven scripts', () => {
     expect(Object.keys(SCRIPT_OF).sort()).toEqual(CAPTURES.filter(capture => kindOf(capture) === 'script').sort());
-    expect([...new Set(Object.values(SCRIPT_OF))].sort()).toEqual(['capture.mjs', 'capture2.mjs', 'capture3.mjs', 'capture4.mjs', 'capture5.mjs', 'capture6.mjs']);
+    expect([...new Set(Object.values(SCRIPT_OF))].sort()).toEqual(['capture.mjs', 'capture2.mjs', 'capture3.mjs', 'capture4.mjs', 'capture5.mjs', 'capture6.mjs', 'capture7.mjs']);
   });
 
   it.each(Object.entries(SCRIPT_OF))('%s: a header is held to %s, the script that made it', (capture, script) => {
