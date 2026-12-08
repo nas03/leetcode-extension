@@ -4387,7 +4387,7 @@ The next run, 47691351309 (bf2ddc1), was green in all four jobs: Windows 384 pas
 **Done:** this commit — closed unbuilt, a known limit (human, 2026-12-07 — the user's words: "Close them", under the feature freeze for release
 1.1, "focus on completing the project"): what the **Why:** above describes stands as it is, recorded here; nothing was changed for it.
 
-### [!] P2-197c · The specs of P2-197b are red by the seam's two mutants of the focus only in a window with the desktop's focus, all but one: a human's run `S`
+### [x] P2-197c · The specs of P2-197b are red by the seam's two mutants of the focus only in a window with the desktop's focus, all but one: a human's run `S`
 **Why:** P2-197b's two suite specs state where a key typed after the problem goes once a diff is shown again (`openDiffAlone`,
 `src/test/suite/fetchAndInsert.test.ts`), and its Done when asked red by the seam's two mutants of the focus in `diffShownAgain` (`src/fetchAndInsert.ts`).
 [executed 2026-12-03, macOS arm64, windows without the desktop's focus] By the loop's runs one cell of four is red: on 1.149.0 the mutant that always asks
@@ -4426,7 +4426,15 @@ the integrator's is taken.
 **Blocked:** the window the suite starts has not the desktop's focus in the loop's runs that tried — unblocked when a run has it, on either
 version: a human's at an unlocked desktop, or the integrator's, whose gate on `91a8626` passed the eight — by that record its window had the
 focus; then one mutant, one run, as the Notes say, and the runs are named under P2-197b.
-**Attempts:** 0 — nothing was built.
+**Attempts:** 1 — the runs below; no code changed.
+**Done (2026-12-08, the integrator, the user at the desk giving the window its focus — `/tmp/p2-197c.sh`, one mutant, one run,
+`src/fetchAndInsert.ts` restored by `git restore` after each, clean after the last):** on `10d16c0`, macOS arm64, VS Code 1.149.0. Baseline: 407
+passing, 2 pending, then 1 passing, exit 0 — both specs of `openDiffAlone` passed by keys, "over the focused file of the diff's group" and "the
+focus in another group", and the eight specs that need the desktop's focus less two ran. `preserveFocus: false` at line 192 (the focus always asked
+for): 408 passing, 1 failing, exit 1 — the second spec red at "the active editor is still the other group's file: all the API says of the focus
+not taken". `preserveFocus: true` (never asked for): 408 passing, 1 failing, exit 1 — the first spec red at "the key typed after the problem went
+into the file's side". So both mutants are red by the two specs in a window with the focus, as the Done when asks; the floor was not run under a
+mutant (either version, the Done when says). The title's "a human's run" held: the focus was the user's click. Named under P2-197b.
 
 ### [x] INFRA-218 · No spec holds a unit spec's listener of `process` to coming off: left on, vitest names no rejection nothing handles after it `S`
 **Why:** Measured while building P2-367 (GOTCHAS.md, the bullet on a listener a unit spec puts on `unhandledRejection`): while a listener of the
@@ -6397,6 +6405,9 @@ one was read by a line and one by an assert since removed; and "red in any windo
 on the reviewer's word showed the spec pending there, so the claim was false on 1.74.0. Six should-fix, five taken — the count of the changes to the parked
 specs, the hidden side as an asserted premise, the file's text before the first skip, a message that said more than its assert reads, a comment rewrapped —;
 the sixth, a skip by version so that the floor's own run shows the mutants red, refused for this item's size and for platforms not measured, and filed as P2-428.
+**Mutant runs (2026-12-08, P2-197c):** in a window with the desktop's focus, VS Code 1.149.0, both specs pass on the clean tree and each mutant of
+the focus in `diffShownAgain` turns one red — `false` the second at the active editor's answer, `true` the first at the key in the file's side
+(P2-197c's record).
 
 ### [x] P2-198 · Two layouts the decision of P2-186 does not name: the file as the original side of a diff, and a diff over the file's own group `S`
 **Why:** Found building P2-186, measured after it. (1) The seam finds the editor by document, whichever side holds it: with the file as the
