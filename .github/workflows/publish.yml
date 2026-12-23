@@ -1,0 +1,75 @@
+# Publishes the version package.json names to Open VSX, by trusted publishing: no access token is stored, Open VSX trusts a run of
+# this file. Started by a human alone, from the Actions tab, on `main`. The VS Code Marketplace is not published to here: its VSIX is
+# uploaded by hand.
+# Registered at https://open-vsx.org/user-settings/trusted-publishers with these values, which must stay as they are here:
+# owner `nas03`, repository `leetcode-extension`, workflow filename `publish.yml`, environment `open-vsx`.
+# src/test/unit/ciWorkflow.test.ts reads every workflow file: each job declares a timeout and starts with a checkout.
+name: Publish to Open VSX
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One publish at a time; one under way is never cancelled
+concurrency:
+  group: publish-open-vsx
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Check and package
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - run: npm ci
+
+      - run: npm run check
+
+      - run: npm run package -- --out extension.vsix
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vsix
+          path: extension.vsix
+          if-no-files-found: error
+          retention-days: 7
+
+  # A job of its own: every step of a job with `id-token: write` can ask for the token that publishes, so nothing of the build and none
+  # of the project's dependencies runs here.
+  publish:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: open-vsx
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          # No cache in the job that publishes
+          package-manager-cache: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: vsix
+
+      # The version is named, so a new release of the tool does not change what publishes; Dependabot does not see it here
+      - run: npx --yes ovsx@1.5.0 publish --packagePath extension.vsix --trusted-publishing
